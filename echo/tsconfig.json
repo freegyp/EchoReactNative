@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "allowJs": true, // 🔥 关键：允许处理 JS 文件
+    "baseUrl": ".",  // 🔥 关键：基准路径
+    "paths": {
+      "@/*": ["src/*"]
+    }
+  },
+  "extends": "expo/tsconfig.base"
+}

@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "echo",
+    "slug": "echo",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "schemes": ["echo"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.Pepster.echo",
+      "appleTeamId": "GYX2A4CSX7"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "edgeToEdgeEnabled": true,
+      "package": "com.Pepster.echo"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "35609626-8959-4709-8743-04ee01d00e42"
+      }
+    },
+    "owner": "pepster"
+  }
+}
