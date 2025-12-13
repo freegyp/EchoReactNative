@@ -1,4 +1,4 @@
-export const StageName = 'undecided';
+export const StageName = 'dev';
 
 export const THEME = {
     colors: {
