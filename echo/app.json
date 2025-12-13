@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "echo",
+    "name": "Echo",
     "slug": "echo",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icon2.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/splash-icon2.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },

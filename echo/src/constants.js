@@ -1,3 +1,5 @@
+export const StageName = 'undecided';
+
 export const THEME = {
     colors: {
         bg_contrast: '#ff9f89',    // 珊瑚蜜桃色
