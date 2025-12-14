@@ -9,9 +9,23 @@ import config from './amplify_outputs.json';
 
 import MainStack from '@/ui/navigators/MainStack';
 import { RegInfoContextProvider } from '@/wrappers/RegInfoContext';
+import { WSConnContextProvider } from '@/wrappers/WSConnContext';
+import { StageName } from '@/constants';
 
 
-Amplify.configure(config);
+Amplify.configure({
+  ...config,
+  API: {
+    REST: {
+      EchoBackend: {
+        endpoint: `https://wip9izzzk5.execute-api.us-east-1.amazonaws.com/${StageName}`,
+        region: 'us-east-1',
+        // 🚨 关键：把这里从 'AWS_IAM' 改成 'AMAZON_COGNITO_USER_POOLS'
+        authorizationType: 'AMAZON_COGNITO_USER_POOLS' 
+      }
+    }
+  },
+});
 
 export default function App() {
 
@@ -19,9 +33,11 @@ export default function App() {
     <Authenticator.Provider>
       <Authenticator>
         <RegInfoContextProvider>
-          <NavigationContainer>
-            <MainStack />
-          </NavigationContainer>
+          <WSConnContextProvider>
+            <NavigationContainer>
+              <MainStack />
+            </NavigationContainer>
+          </WSConnContextProvider>
         </RegInfoContextProvider>
       </Authenticator>
     </Authenticator.Provider>
