@@ -32,7 +32,7 @@ export const WSConnContextProvider = (props) => {
                     // 这里不需要复杂的 SigV4 签名，只需要把 Token 拼上去
                     // 或者让 react-use-websocket 的 queryParams 帮我们拼
                     // 注意：有些库版本处理 queryParams 有延迟，直接拼在 URL 最稳
-                    const BASE_URL = `wss://97nvt70ixj.execute-api.us-east-1.amazonaws.com/${StageName}`;
+                    const BASE_URL = `wss://0bncer6b3g.execute-api.us-east-1.amazonaws.com/${StageName}`;
                     setSocketUrl(`${BASE_URL}?token=${encodeURIComponent(token)}`);
                 }
             } catch (e) {

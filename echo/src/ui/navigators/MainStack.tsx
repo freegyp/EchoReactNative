@@ -26,6 +26,11 @@ export default function ChatsStack() {
         index: 0,
         routes: [{ name: 'Registration' }],
       });
+    }else{
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'MainTabs' }],
+      });
     }
   }, [profileReady]);
 

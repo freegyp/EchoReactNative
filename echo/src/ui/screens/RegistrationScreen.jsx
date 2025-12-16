@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   StyleSheet, View, Text, TouchableOpacity, TextInput, ScrollView, 
   SafeAreaView, StatusBar, Platform, KeyboardAvoidingView, Image 
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 import { THEME } from '@/constants';
 
 const styles = StyleSheet.create({
@@ -187,17 +188,14 @@ export function RegistrationScreen({ navigation }) {
     const [dob, setDob] = useState('');
     const [gender, setGender] = useState('');
     const insets = useSafeAreaInsets();
+
+    const { registerProfile }  = useRegInfoContext();
   
-    const handleRegister = () => {
-      // 简单的模拟验证：确保字段不为空
+    const handleRegister = useCallback(async () => {
       if (name && dob && gender) {
-        // 导航到主应用 (重置路由栈以防返回到注册页)
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'MainTabs' }],
-        });
+        await registerProfile({name, dob, gender});
       }
-    };
+    }, [name, dob, gender]);
   
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>

@@ -102,6 +102,11 @@ const styles = StyleSheet.create({
         marginLeft: 4,
         letterSpacing: 1,
     },
+    labelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 8,
+    },
     inputField: {
         backgroundColor: '#fff',
         padding: 16,
