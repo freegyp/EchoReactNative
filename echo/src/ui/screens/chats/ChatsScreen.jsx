@@ -12,13 +12,9 @@ import {
 } from 'lucide-react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useChatContext } from '@/wrappers/ChatContext';
 import { THEME } from '@/constants';
 
-const MOCK_SESSIONS = [
-    { id: 's1', title: "Weekend Plans 🍵", preview: "Observation: The group dynamic is shifting.", agent: "Bestie", time: "10:42 AM", unread: false },
-    { id: 's2', title: "Study Group 📚", preview: "Hey! For the knapsack problem, I found a trick.", agent: "Tutor", time: "Yesterday", unread: true },
-    { id: 's3', title: "Gym Check-in 💪", preview: "Don't forget mobility work!", agent: "Coach", time: "Mon", unread: false }
-];
 
 const styles = StyleSheet.create({
     container: {
@@ -127,42 +123,56 @@ const styles = StyleSheet.create({
 });
 
 export const ChatsScreen = ({ navigation }) => {
-    const insets = useSafeAreaInsets();
-  
-    return (
-        <View style={[styles.container, { paddingTop: insets.top }]}>
-            <View style={styles.header}>
-                <View>
-                <Text style={styles.headerTitle}>Messages</Text>
-                <View style={styles.headerSubtitleRow}>
-                    <Sun size={14} color="#fbbf24" />
-                    <Text style={styles.headerSubtitle}> Good Vibes Only • {MOCK_SESSIONS.length} New</Text>
-                </View>
-                </View>
-                <TouchableOpacity style={styles.addButton}>
-                <Plus size={24} color="#fff" strokeWidth={3} />
-                </TouchableOpacity>
-            </View>
+  const { 
+    sessions,
+    setSelectedSessionId,
+  } = useChatContext();
 
-            <ScrollView contentContainerStyle={styles.scrollContent}>
-                {MOCK_SESSIONS.map((session) => (
-                    <TouchableOpacity 
-                        key={session.id} 
-                        style={styles.sessionCard}
-                        onPress={() => navigation.navigate('ChatDetail', { session })}
-                    >
-                        {session.unread && <View style={styles.unreadDot} />}
-                        <View style={styles.sessionHeader}>
-                        <View style={styles.tagContainer}>
-                            <Text style={styles.tagText}>{session.agent}</Text>
-                        </View>
-                        <Text style={styles.timeText}>{session.time}</Text>
-                        </View>
-                        <Text style={styles.sessionTitle}>{session.title}</Text>
-                        <Text style={styles.sessionPreview} numberOfLines={2}>{session.preview}</Text>
-                    </TouchableOpacity>
-                ))}
-            </ScrollView>
-        </View>
-    );
+  const insets = useSafeAreaInsets();
+
+  const [selectedSession, setSelectedSession] = useState(null);
+
+  useEffect(() => {
+    if (selectedSession) {
+      setSelectedSessionId(selectedSession.id);
+      navigation.navigate('ChatDetail', { session:selectedSession });
+    }
+  }, [selectedSession, ])
+
+  return (
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+          <View style={styles.header}>
+              <View>
+              <Text style={styles.headerTitle}>Messages</Text>
+              <View style={styles.headerSubtitleRow}>
+                  <Sun size={14} color="#fbbf24" />
+                  <Text style={styles.headerSubtitle}> Good Vibes Only • {sessions.length} New</Text>
+              </View>
+              </View>
+              <TouchableOpacity style={styles.addButton}>
+              <Plus size={24} color="#fff" strokeWidth={3} />
+              </TouchableOpacity>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.scrollContent}>
+              {sessions.map((session) => (
+                  <TouchableOpacity 
+                      key={session.id} 
+                      style={styles.sessionCard}
+                      onPress={() => setSelectedSession(session)}
+                  >
+                      {session.unread && <View style={styles.unreadDot} />}
+                      <View style={styles.sessionHeader}>
+                      <View style={styles.tagContainer}>
+                          <Text style={styles.tagText}>{session.agent}</Text>
+                      </View>
+                      <Text style={styles.timeText}>{session.time}</Text>
+                      </View>
+                      <Text style={styles.sessionTitle}>{session.title}</Text>
+                      <Text style={styles.sessionPreview} numberOfLines={2}></Text>
+                  </TouchableOpacity>
+              ))}
+          </ScrollView>
+      </View>
+  );
 };

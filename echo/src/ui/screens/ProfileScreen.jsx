@@ -6,12 +6,16 @@ import {
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
 import { 
-  MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, 
-  MoreHorizontal, Lock, ChevronRight, Camera, Coffee, Sun, Calendar
+  MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, ArrowRight,
+  MoreHorizontal, Lock, ChevronRight, Camera, Coffee, Sun, Calendar, X, Check,
+  Mail, Phone, CheckCircle, MessageSquare, Link, Copy, Globe
 } from 'lucide-react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useRegInfoContext } from '@/wrappers/RegInfoContext';
+import { useContactsContext } from '@/wrappers/ContactsContext';
 import { THEME } from '@/constants';
 
 const styles = StyleSheet.create({
@@ -113,11 +117,32 @@ const styles = StyleSheet.create({
         borderRadius: 16,
         borderWidth: 1,
         borderColor: 'transparent',
+        textAlignVertical: 'top',
     },
     inputText: {
         fontSize: 16,
         fontWeight: 'bold',
         color: THEME.colors.text_primary,
+    },
+    sectionHeaderRow: { 
+      flexDirection: 'row', 
+      justifyContent: 'space-between', 
+      alignItems: 'center', 
+      marginTop: 24, 
+      marginBottom: 16 
+    },
+    smallAddButton: { 
+      width: 40, 
+      height: 40, 
+      borderRadius: 20, 
+      backgroundColor: THEME.colors.bg_contrast, 
+      alignItems: 'center', 
+      justifyContent: 'center', 
+      shadowColor: '#fed7aa', 
+      shadowOffset: { width: 0, height: 4 }, 
+      shadowOpacity: 0.5, 
+      shadowRadius: 8, 
+      elevation: 4 
     },
     sectionTitle: {
         fontSize: 18,
@@ -161,8 +186,33 @@ const styles = StyleSheet.create({
     },
 });
 
+const getPlatformIcon = (id) => {
+  switch(id) {
+    case 'whatsapp': return { icon: MessageCircle, color: THEME.colors.whatsapp, bg: THEME.colors.whatsapp_bg };
+    case 'wechat': return { icon: MessageSquare, color: THEME.colors.wechat, bg: THEME.colors.wechat_bg };
+    case 'instagram': return { icon: Camera, color: THEME.colors.instagram, bg: THEME.colors.instagram_bg };
+    case 'phone': return { icon: Phone, color: THEME.colors.phone, bg: THEME.colors.phone_bg };
+    case 'email': return { icon: Mail, color: THEME.colors.email, bg: THEME.colors.email_bg };
+    default: return { icon: Globe, color: THEME.colors.text_primary, bg: THEME.colors.bg_warm };
+  }
+};
+
 export function ProfileScreen() {
     const insets = useSafeAreaInsets();
+
+    const navigation = useNavigation();
+
+    const { profile, updateProfile } = useRegInfoContext();
+    const { curUserLinks } = useContactsContext();
+
+    const [name, setName] = useState("");
+    const [bio, setBio] = useState("");
+
+    useEffect(() => {
+      setName(profile.profile.basic_info.name);
+      setBio(profile.profile.basic_info.bio);
+    }, [profile, setName, setBio]);
+
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.header}>
@@ -170,75 +220,82 @@ export function ProfileScreen() {
           <Text style={styles.headerSubtitle}>Update your vibe ✨</Text>
         </View>
   
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          <View style={styles.avatarSection}>
-            <View style={styles.profileAvatarWrapper}>
-              <View style={styles.profileAvatar}>
-                <UserCircle size={48} color="#fb923c" />
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={styles.scrollContent}>
+            {/* <View style={styles.avatarSection}>
+              <View style={styles.profileAvatarWrapper}>
+                <View style={styles.profileAvatar}>
+                  <UserCircle size={48} color="#fb923c" />
+                </View>
+                <View style={styles.cameraIconBadge}>
+                  <Camera size={16} color="#fff" />
+                </View>
               </View>
-              <View style={styles.cameraIconBadge}>
-                <Camera size={16} color="#fff" />
-              </View>
+            </View> */}
+    
+            <View style={styles.formGroup}>
+              <Text style={styles.label}>DISPLAY NAME</Text>
+              <TextInput style={{...styles.inputField, ...styles.inputText}}>{name}</TextInput>
             </View>
-          </View>
-  
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>DISPLAY NAME</Text>
-            <View style={styles.inputField}>
-              <Text style={styles.inputText}>Yupeng</Text>
-            </View>
-          </View>
 
-          <View style={styles.formGroup}>
-            <View style={styles.labelRow}>
-              <Text style={[styles.label, { marginBottom: 0, marginRight: 6 }]}>DATE OF BIRTH</Text>
-              {/* 锁图标，提示不可修改 */}
-              <Lock size={12} color={THEME.colors.text_secondary} />
-            </View>
-            {/* 使用 bg_disabled 背景色和 text_disabled 文字色 */}
-            <View style={[styles.inputField, { backgroundColor: THEME.colors.bg_disabled }]}>
-              <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                <Calendar size={16} color={THEME.colors.text_disabled} style={{marginRight: 10}}/>
-                <Text style={[styles.inputText, { color: THEME.colors.text_disabled }]}>1991-08-18</Text>
+            <View style={styles.formGroup}>
+              <View style={styles.labelRow}>
+                <Text style={[styles.label, { marginBottom: 0, marginRight: 6 }]}>DATE OF BIRTH</Text>
+                {/* 锁图标，提示不可修改 */}
+                <Lock size={12} color={THEME.colors.text_secondary} />
+              </View>
+              {/* 使用 bg_disabled 背景色和 text_disabled 文字色 */}
+              <View style={[styles.inputField, { backgroundColor: THEME.colors.bg_disabled }]}>
+                <View style={{flexDirection: 'row', alignItems: 'center'}}>
+                  <Calendar size={16} color={THEME.colors.text_disabled} style={{marginRight: 10}}/>
+                  <Text style={[styles.inputText, { color: THEME.colors.text_disabled }]}>{profile.profile.basic_info.dob}</Text>
+                </View>
               </View>
             </View>
-          </View>
-  
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>STATUS</Text>
-            <View style={[styles.inputField, { height: 100 }]}>
-              <Text style={styles.inputText}>Building empires & drinking coffee. ☕️</Text>
+    
+            <View style={styles.formGroup}>
+              <Text style={styles.label}>BIO</Text>
+              <TextInput 
+                style={[styles.inputField, { height: 100 }, styles.inputText]}
+                multiline={true}
+              >
+                {bio}
+              </TextInput>
             </View>
-          </View>
-  
-          <Text style={styles.sectionTitle}>Linked Accounts</Text>
-          
-          <TouchableOpacity style={styles.linkCard}>
-            <View style={styles.linkInfo}>
-              <View style={styles.linkIcon}>
-                <MessageCircle size={20} color={THEME.colors.accent} />
-              </View>
-              <View>
-                <Text style={styles.linkPlatform}>WhatsApp</Text>
-                <Text style={styles.linkHandle}>+1 (757) 123-4567</Text>
-              </View>
+    
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>Linked Accounts</Text>
+              <TouchableOpacity 
+                style={styles.smallAddButton}
+                onPress={() => navigation.navigate('AddAccount')}
+              >
+                <Plus size={20} color="#fff" />
+              </TouchableOpacity>
             </View>
-            <ChevronRight size={18} color="#d6d3d1" />
-          </TouchableOpacity>
-  
-          <TouchableOpacity style={styles.linkCard}>
-            <View style={styles.linkInfo}>
-              <View style={styles.linkIcon}>
-                <MessageCircle size={20} color={THEME.colors.accent} />
-              </View>
-              <View>
-                <Text style={styles.linkPlatform}>WeChat</Text>
-                <Text style={styles.linkHandle}>yupeng_dev</Text>
-              </View>
-            </View>
-            <ChevronRight size={18} color="#d6d3d1" />
-          </TouchableOpacity>
-        </ScrollView>
+
+            {
+              curUserLinks.map((link) => {
+                const { icon: Icon, color, bg } = getPlatformIcon(link.iconId);
+
+                return (
+                  <TouchableOpacity key={link.id} style={styles.linkCard}>
+                    <View style={styles.linkInfo}>
+                      <View style={[styles.linkIcon, { backgroundColor: bg }]}>
+                        {/* <MessageCircle size={20} color={THEME.colors.accent} /> */}
+                        <Icon size={20} color={color} />
+                      </View>
+                      <View>
+                        <Text style={styles.linkPlatform}>{link.platform}</Text>
+                        <Text style={styles.linkHandle}>{link.handle}</Text>
+                      </View>
+                    </View>
+                    <ChevronRight size={18} color="#d6d3d1" />
+                  </TouchableOpacity>
+                );
+              })
+            }
+          </ScrollView>
+        </KeyboardAvoidingView>
       </View>
     );
   }

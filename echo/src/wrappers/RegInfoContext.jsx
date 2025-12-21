@@ -16,12 +16,12 @@ import React, {
   export const RegInfoContext = createContext(null);
 
   export const RegInfoContextProvider = (props) => {
-    const [profileReady, setProfileReady] = useState(true);
+    const [profileReady, setProfileReady] = useState(false);
     const [profile, setProfile] = useState(null);
 
     const fetchProfile = useCallback(async () => {
       const response = await ProfileAPI.fetchProfile();
-      // setProfile(response);
+      setProfile(response);
     }, []);
 
     const updateProfile = useCallback(async (prof) => {

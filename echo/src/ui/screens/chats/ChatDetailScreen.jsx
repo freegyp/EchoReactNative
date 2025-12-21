@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, } from 'react';
 import { 
   StyleSheet, View, Text, TouchableOpacity, TextInput, ScrollView, 
   SafeAreaView, StatusBar, Platform, KeyboardAvoidingView, Image 
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useChatContext } from '@/wrappers/ChatContext';
 import { THEME } from '@/constants';
 
 const styles = StyleSheet.create({
@@ -154,29 +155,25 @@ const styles = StyleSheet.create({
     },
 });
 
-const MOCK_CHAT_HISTORY = [
-    { role: 'user', content: "Vibe check: Why is she acting so cold?" },
-    { role: 'ai', content: "It's a defense mechanism. She's building a wall to see if you care enough to climb it." },
-    { role: 'user', content: "So what's the move?" },
-    { role: 'ai', content: "Kill her with kindness. But keep your own boundaries. Be the warm sun. ✨" }
-  ];
-
 export function ChatDetailScreen({ route, navigation }) {
     const { session } = route.params;
     const [input, setInput] = useState('');
-    const [messages, setMessages] = useState(MOCK_CHAT_HISTORY);
+    const { 
+      messages,
+      sendMessage,
+    } = useChatContext();
     const scrollViewRef = useRef();
     const insets = useSafeAreaInsets();
   
-    const handleSend = () => {
+    const handleSend = useCallback(async () => {
+      console.log("Sending input: " + input);
+
       if (!input.trim()) return;
-      setMessages(prev => [...prev, { role: 'user', content: input }]);
+      
+      await sendMessage(input);
+
       setInput('');
-      // Simulate AI reply
-      setTimeout(() => {
-        setMessages(prev => [...prev, { role: 'ai', content: "That's exactly right. Trust your gut! ✨" }]);
-      }, 1000);
-    };
+    }, [sendMessage, input, setInput,]);
   
     useEffect(() => {
       // Scroll to bottom when messages change

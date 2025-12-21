@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { ChatDetailScreen } from '@/ui/screens/chats';
 import BottomTabs from './BottomTab';
 import { RegistrationScreen } from '@/ui/screens/RegistrationScreen';
+import { AddAccountScreen } from '../screens/AddAccountScreen';
 
 import { THEME } from '@/constants';
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
@@ -11,6 +12,7 @@ import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 type RootStackParamList = {
   MainTabs: undefined;
   ChatDetail: any;
+  AddAccount: any;
   Registration: undefined;
 };
 
@@ -38,6 +40,7 @@ export default function ChatsStack() {
     <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME.colors.bg_paper } }}>
       <Stack.Screen name="MainTabs" component={BottomTabs} />
       <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
+      <Stack.Screen name="AddAccount" component={AddAccountScreen} />
       <Stack.Screen name="Registration" component={RegistrationScreen} />
     </Stack.Navigator>
   );

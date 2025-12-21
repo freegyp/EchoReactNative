@@ -10,6 +10,8 @@ import config from './amplify_outputs.json';
 import MainStack from '@/ui/navigators/MainStack';
 import { RegInfoContextProvider } from '@/wrappers/RegInfoContext';
 import { WSConnContextProvider } from '@/wrappers/WSConnContext';
+import { ContactsContextProvider } from '@/wrappers/ContactsContext'
+import { ChatContextProvider } from '@/wrappers/ChatContext';
 import { StageName } from '@/constants';
 
 // // 1. 提取 Custom REST 配置
@@ -84,11 +86,15 @@ export default function App() {
     <Authenticator.Provider>
       <Authenticator>
         <RegInfoContextProvider>
-          <WSConnContextProvider>
-            <NavigationContainer>
-              <MainStack />
-            </NavigationContainer>
-          </WSConnContextProvider>
+          <ContactsContextProvider>
+            <WSConnContextProvider>
+              <ChatContextProvider>
+                <NavigationContainer>
+                  <MainStack />
+                </NavigationContainer>
+              </ChatContextProvider>
+            </WSConnContextProvider>
+          </ContactsContextProvider>
         </RegInfoContextProvider>
       </Authenticator>
     </Authenticator.Provider>
