@@ -34,6 +34,15 @@
         "projectId": "35609626-8959-4709-8743-04ee01d00e42"
       }
     },
-    "owner": "pepster"
+    "owner": "pepster",
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Echo accesses your photos to let you share them with Scout AI Agent to evaluate your assets.",
+          "cameraPermission": "Echo accesses your camera to let you share them with Scout AI Agent to evaluate your assets."
+        }
+      ]
+    ]
   }
 }

@@ -193,7 +193,11 @@ export function RegistrationScreen({ navigation }) {
   
     const handleRegister = useCallback(async () => {
       if (name && dob && gender) {
-        await registerProfile({name, dob, gender});
+        await registerProfile({
+          basic_info: {
+            name, dob, gender
+          }
+        });
       }
     }, [name, dob, gender]);
   

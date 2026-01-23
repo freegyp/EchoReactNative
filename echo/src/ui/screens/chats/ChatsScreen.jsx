@@ -149,7 +149,12 @@ export const ChatsScreen = ({ navigation }) => {
                   <Text style={styles.headerSubtitle}> Good Vibes Only • {sessions.length} New</Text>
               </View>
               </View>
-              <TouchableOpacity style={styles.addButton}>
+              <TouchableOpacity
+                style={styles.addButton}
+                onPress={() => {
+                  navigation.navigate('ChatDetail', { session:null });
+                }}
+              >
               <Plus size={24} color="#fff" strokeWidth={3} />
               </TouchableOpacity>
           </View>

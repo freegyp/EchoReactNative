@@ -45,7 +45,7 @@ export const WSConnContextProvider = (props) => {
 
     // 2. 初始化 WebSocket
     // 只有当 socketUrl 有值时（即 Token以此获取到了），才会尝试连接
-    const { sendMessage, lastMessage, readyState } = useWebSocket(socketUrl, {
+    const { sendMessage, lastJsonMessage, readyState } = useWebSocket(socketUrl, {
         shouldReconnect: () => true,
         reconnectAttempts: 10,
         share: true, // 全局共享
@@ -58,9 +58,9 @@ export const WSConnContextProvider = (props) => {
 
     const contextValue = useMemo(() => ({
         sendMessage,
-        lastMessage,
+        lastJsonMessage,
         isConnected: readyState === ReadyState.OPEN
-    }), [sendMessage, lastMessage, readyState, socketUrl]);
+    }), [sendMessage, lastJsonMessage, readyState, socketUrl]);
 
     return (
         <WSConnContext.Provider value={contextValue}>

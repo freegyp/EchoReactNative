@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   StyleSheet, View, Text, TouchableOpacity, TextInput, ScrollView, 
   SafeAreaView, StatusBar, Platform, KeyboardAvoidingView, Image 
@@ -213,6 +213,15 @@ export function ProfileScreen() {
       setBio(profile.profile.basic_info.bio);
     }, [profile, setName, setBio]);
 
+    const bioOnBlur = useCallback(async () => {
+      console.log("Should be sending bio: "+ bio);
+      await updateProfile({
+        basic_info: {
+          bio,
+        }
+      });
+    }, [bio]);
+
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.header}>
@@ -258,6 +267,8 @@ export function ProfileScreen() {
               <TextInput 
                 style={[styles.inputField, { height: 100 }, styles.inputText]}
                 multiline={true}
+                onChangeText={setBio}
+                onBlur={bioOnBlur}
               >
                 {bio}
               </TextInput>

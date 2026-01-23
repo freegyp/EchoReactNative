@@ -1,16 +1,17 @@
 import React, { useState, useEffect, useRef, useCallback, } from 'react';
 import { 
   StyleSheet, View, Text, TouchableOpacity, TextInput, ScrollView, 
-  SafeAreaView, StatusBar, Platform, KeyboardAvoidingView, Image 
+  Alert, StatusBar, Platform, KeyboardAvoidingView, Image 
 } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { 
-  MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, 
+  MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, X, 
   MoreHorizontal, Lock, ChevronRight, Camera, Coffee, Sun 
 } from 'lucide-react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
 
 import { useChatContext } from '@/wrappers/ChatContext';
 import { THEME } from '@/constants';
@@ -121,7 +122,7 @@ const styles = StyleSheet.create({
     },
     inputContainer: {
         padding: 16,
-        backgroundColor: THEME.colors.bg_paper,
+        backgroundColor: '#ffffff00'//THEME.colors.bg_paper,
     },
     inputWrapper: {
         flexDirection: 'row',
@@ -153,7 +154,58 @@ const styles = StyleSheet.create({
     sendButtonInactive: {
         backgroundColor: '#f5f5f4',
     },
+
+    attachmentWrapper: { 
+      borderRadius: 16, 
+      overflow: 'hidden',
+      marginBottom: 2 
+    },
+    singleImageContainer: { 
+      width: 220, 
+      height: 250, 
+      backgroundColor: '#f5f5f4' 
+    },
+    imageFill: { 
+      width: '100%', 
+      height: '100%' 
+    },
+    previewContainer: { 
+      marginBottom: 12, 
+      alignSelf: 'flex-start' 
+    },
+    previewImage: { 
+      width: 80, 
+      height: 80, 
+      borderRadius: 12, 
+      borderWidth: 2, 
+      borderColor: 'white' },
+    removeButton: { 
+      position: 'absolute', 
+      top: -6, 
+      right: -6, 
+      width: 20, 
+      height: 20, 
+      borderRadius: 10, 
+      backgroundColor: 'white', 
+      borderWidth: 1, 
+      borderColor: THEME.colors.border, 
+      justifyContent: 'center', 
+      alignItems: 'center' 
+    },
 });
+
+// --- Single Photo Grid ---
+const PhotoGrid = ({ photos }) => {
+  if (!photos || photos.length === 0) return null;
+  // Always render just the first one as a hero image
+  return (
+      <View style={styles.singleImageContainer}>
+        <Image source={{ uri: photos[0] }} style={styles.imageFill} resizeMode="cover" />
+      </View>
+  );
+};
+
+
 
 export function ChatDetailScreen({ route, navigation }) {
     const { session } = route.params;
@@ -161,11 +213,46 @@ export function ChatDetailScreen({ route, navigation }) {
     const { 
       messages,
       sendMessage,
+      sendMsgLock,
+      setSelectedSessionId,
+      attachMessageImage,
+      notifiedFileUpload,
     } = useChatContext();
     const scrollViewRef = useRef();
     const insets = useSafeAreaInsets();
+
+    const [pendingAttachment, setPendingAttachment] = useState(null);
+    const [pendingAttachmentFileKey, setPendingAttachmentFileKey] = useState(null);
+
+    useEffect(() => {
+      console.log("Pending attachment: " + pendingAttachment);
+    }, [pendingAttachment]);
+
+    useEffect(() => {
+      (async () => {
+        if (notifiedFileUpload.file_key && notifiedFileUpload.file_key === pendingAttachmentFileKey) {
+          setPendingAttachmentFileKey(null);
+          setPendingAttachment(null);
+  
+          if (!input.trim()) return;
+  
+          sendMessage(input, notifiedFileUpload.url);
+  
+          setInput('');
+        }
+      })();
+    }, [pendingAttachmentFileKey, notifiedFileUpload, setPendingAttachmentFileKey, setPendingAttachment,
+      sendMessage, input, setInput,
+    ]);
   
     const handleSend = useCallback(async () => {
+      if (pendingAttachment) {
+        const fileKey = await attachMessageImage(pendingAttachment);
+        console.log("File URL: " + fileKey);
+        // setPendingAttachment(null);
+        setPendingAttachmentFileKey(fileKey);
+        return;
+      }
       console.log("Sending input: " + input);
 
       if (!input.trim()) return;
@@ -173,12 +260,72 @@ export function ChatDetailScreen({ route, navigation }) {
       await sendMessage(input);
 
       setInput('');
-    }, [sendMessage, input, setInput,]);
+    }, [sendMessage, input, setInput, attachMessageImage, pendingAttachment]);
+
+    const pickImageFromLibrary = useCallback(async () => {
+      const permissionRes = await ImagePicker.getMediaLibraryPermissionsAsync();
+      
+      if (!permissionRes.granted){
+        const reqPermRes = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if(!reqPermRes.granted){
+          return;
+        }
+      }
+
+      let result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: false,
+        quality: 1,
+      });
+
+      if(result.assets.length > 0 && result.assets[0].type === "image"){
+        setPendingAttachment(result.assets[0].uri);
+      }
+    }, [setPendingAttachment]);
+
+    const takePhoto = useCallback(async () => {
+      const permissionRes = await ImagePicker.getCameraPermissionsAsync();
+      
+      if (!permissionRes.granted){
+        const reqPermRes = await ImagePicker.requestCameraPermissionsAsync();
+        if(!reqPermRes.granted){
+          return;
+        }
+      }
+
+      let result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: false,
+        quality: 1,
+      });
+
+      if(result.assets.length > 0 && result.assets[0].type === "image"){
+        setPendingAttachment(result.assets[0].uri);
+      }
+    }, [setPendingAttachment]);
+
+    const createImageAttachmentAlert = () => {
+      Alert.alert(
+        'Select Image',
+        'Select an image from your library or take a new photo',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Select from Library', onPress: () => {pickImageFromLibrary()} },
+          { text: 'Take Photo', onPress: () => {takePhoto()} },
+        ],
+      );
+    };
   
     useEffect(() => {
       // Scroll to bottom when messages change
       setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
     }, [messages]);
+
+    useEffect(() => {
+      return () => {
+        setSelectedSessionId(null);
+      };
+    }, []);
   
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -189,7 +336,7 @@ export function ChatDetailScreen({ route, navigation }) {
               <ArrowLeft size={20} color={THEME.colors.text_secondary} />
             </TouchableOpacity>
             <View>
-              <Text style={styles.chatTitle}>{session.title}</Text>
+              <Text style={styles.chatTitle}>{session?.title ?? "New Chat"}</Text>
               <View style={styles.statusRow}>
                 <View style={styles.statusDot} />
                 <Text style={styles.statusText}>Online</Text>
@@ -220,17 +367,26 @@ export function ChatDetailScreen({ route, navigation }) {
               return (
                 <View key={i} style={[
                   styles.messageBubbleWrapper, 
-                  isUser ? { justifyContent: 'flex-end' } : { justifyContent: 'flex-start' }
+                  isUser ? { justifyContent: 'flex-end' } : { justifyContent: 'flex-start' }, 
+                  // { maxWidth: '85%' } 
                 ]}>
                   <View style={[
                     styles.messageBubble,
-                    isUser ? styles.bubbleUser : styles.bubbleAi
+                    isUser ? styles.bubbleUser : styles.bubbleAi,
+                    msg.attachments ? { padding: 0 } : { padding: 12 }
                   ]}>
-                    <Text style={[
+                    {/* <Text style={[
                       styles.messageText,
                       isUser ? styles.textInverse : styles.textPrimary
-                    ]}>{msg.content}</Text>
+                    ]}>{msg.content}</Text> */}
+                    {msg.image_url && <View style={styles.attachmentWrapper}><PhotoGrid photos={[msg.image_url]} /></View>}
+                    {msg.content && (
+                      <View style={msg.attachments ? { padding: 12, paddingTop: 6 } : {}}>
+                          <Text style={[styles.msgText, isUser ? styles.msgTextUser : styles.msgTextAi]}>{msg.content}</Text>
+                      </View>
+                    )}
                   </View>
+                  <Text style={styles.timestamp}>{msg.timestamp}</Text>
                 </View>
               );
             })}
@@ -238,8 +394,17 @@ export function ChatDetailScreen({ route, navigation }) {
   
           {/* Input Area */}
           <View style={styles.inputContainer}>
+            {pendingAttachment && (
+              <View style={styles.previewContainer}>
+                  <Image source={{ uri: pendingAttachment }} style={styles.previewImage} />
+                  <TouchableOpacity onPress={() => setPendingAttachment(null)} style={styles.removeButton}>
+                      <X size={10} color={THEME.colors.text_secondary} />
+                  </TouchableOpacity>
+              </View>
+            )}
+
             <View style={styles.inputWrapper}>
-              <TouchableOpacity style={styles.iconButton}>
+              <TouchableOpacity style={styles.iconButton} onPress={createImageAttachmentAlert}>
                 <Plus size={20} color={THEME.colors.accent} strokeWidth={3} />
               </TouchableOpacity>
               <TextInput 
@@ -252,10 +417,11 @@ export function ChatDetailScreen({ route, navigation }) {
                 onSubmitEditing={handleSend}
               />
               <TouchableOpacity 
-                style={[styles.sendButton, input ? styles.sendButtonActive : styles.sendButtonInactive]}
+                style={[styles.sendButton, (!sendMsgLock && input) ? styles.sendButtonActive : styles.sendButtonInactive]}
+                disabled={!(!sendMsgLock && input)}
                 onPress={handleSend}
               >
-                <Send size={18} color={input ? "#fff" : "#d6d3d1"} />
+                <Send size={18} color={(!sendMsgLock && input) ? "#fff" : "#d6d3d1"} />
               </TouchableOpacity>
             </View>
           </View>

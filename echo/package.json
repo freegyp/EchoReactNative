@@ -24,6 +24,8 @@
     "@react-navigation/stack": "^7.6.12",
     "aws-amplify": "latest",
     "expo": "~54.0.27",
+    "expo-image-manipulator": "~14.0.8",
+    "expo-image-picker": "~17.0.10",
     "expo-status-bar": "~3.0.9",
     "lucide-react-native": "^0.559.0",
     "react": "19.1.0",

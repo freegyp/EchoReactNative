@@ -28,13 +28,13 @@ export const ContactsContextProvider = (props) => {
         (async () => {
             if (profile){
                 const fetchedContacts = await ContactsAPI.fetchContacts();
-                setContacts(fetchedContacts.contacts ?? []);
+                setContacts(fetchedContacts?.contacts ?? []);
             }
         })();
         (async () => {
             if (profile){
                 const fetchedLinks = await ContactsAPI.fetchUserLinks();
-                setCurUserLinks(fetchedLinks.links ?? []);
+                setCurUserLinks(fetchedLinks?.links ?? []);
             }
         })();
     }, [profile, setContacts, setCurUserLinks,]);

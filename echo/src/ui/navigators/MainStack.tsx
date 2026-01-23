@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { ChatDetailScreen } from '@/ui/screens/chats';
 import BottomTabs from './BottomTab';
 import { RegistrationScreen } from '@/ui/screens/RegistrationScreen';
-import { AddAccountScreen } from '../screens/AddAccountScreen';
+import { AddAccountScreen } from '@/ui/screens/AddAccountScreen';
 
 import { THEME } from '@/constants';
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';

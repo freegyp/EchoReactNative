@@ -27,8 +27,9 @@ export async function PostToLambda(path, payload) {
       });
 
 
-
+      // console.log("Sending POST");
       const { body } = await restOperation.response;
+      // console.log('Status Code:', response.statusCode);
       const json = await body.json();
       
     //   console.log('Lambda返回:', json);
@@ -36,8 +37,11 @@ export async function PostToLambda(path, payload) {
       return json;
 
     } catch (error) {
+      if (error.response.statusCode === 404){
+        console.log("POST returned 404...");
+        return error.response;
+      }
       console.error('调用失败:', error);
-      
       return null;
     }
 }
@@ -66,11 +70,16 @@ export async function GetFromLambda(path) {
 
       // console.log(restOperation);
 
-
+      // console.log("Sending GET");
       const { body } = await restOperation.response;
+      // console.log('Status Code:', response.statusCode);
       const json = await body.json();
       return json;
     } catch (error) {
+      if (error.response.statusCode === 404){
+        console.log("GET returned 404...");
+        return error.response;
+      }
       console.error('调用失败:', error);
       return null;
     }

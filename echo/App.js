@@ -14,36 +14,6 @@ import { ContactsContextProvider } from '@/wrappers/ContactsContext'
 import { ChatContextProvider } from '@/wrappers/ChatContext';
 import { StageName } from '@/constants';
 
-// // 1. 提取 Custom REST 配置
-// const customApi = config.custom?.EchoBackend;
-
-// // 2. 提取 Data (GraphQL) 配置
-// // 我们需要手动把 amplify_outputs.json 里的 data 映射回 API.GraphQL 格式
-// const dataConfig = config.data;
-
-// Amplify.configure({
-//   ...config,
-//   API: {
-//     // 🔥 第一部分：手动重建 GraphQL 配置
-//     // 因为我们定义了 API 对象，Amplify 不会再自动从 config.data 读取了，必须手动写
-//     GraphQL: {
-//       endpoint: dataConfig?.url,
-//       region: dataConfig?.aws_region,
-//       defaultAuthMode: dataConfig?.default_authorization_type,
-//       apiKey: dataConfig?.api_key,
-//     },
-//     // 🔥 第二部分：您的 REST API
-//     REST: {
-//       EchoBackend: {
-//         endpoint: customApi?.endpoint,
-//         region: customApi?.region,
-//         authorizationType: customApi?.authorizationType,
-//         paths: ['/'] // 🚨 这个不能少，这是让 Client 识别 API 的关键
-//       }
-//     }
-//   },
-// });
-
 // ------------------------------------------------------------------
 // 🚀 步骤 1: 先让 Amplify 自动解析 Gen 2 配置
 // 这会确保 Auth 和 Data (GraphQL) 被正确加载并转换为 camelCase

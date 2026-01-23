@@ -21,17 +21,30 @@ import React, {
 
     const fetchProfile = useCallback(async () => {
       const response = await ProfileAPI.fetchProfile();
-      setProfile(response);
+      if (response.statusCode === 404){
+        setProfile(null);
+      }else{
+        setProfile(response);
+      }
     }, []);
 
     const updateProfile = useCallback(async (prof) => {
       const response = await ProfileAPI.updateProfile(prof);
-      setProfile(response);
+      if (response.statusCode === 404){
+        setProfile(null);
+      }else{
+        setProfile(response);
+      }
     }, []);
 
     const registerProfile = useCallback(async (prof) => {
       const response = await ProfileAPI.registerProfile(prof);
-      setProfile(response);
+      if (response.statusCode === 404){
+        setProfile(null);
+      }else{
+        console.log(response);
+        setProfile(response);
+      }
     }, []);
 
     useEffect(() => {
