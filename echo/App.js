@@ -6,6 +6,9 @@ import { Authenticator, useAuthenticator } from "@aws-amplify/ui-react-native";
 import { fetchAuthSession, getCurrentUser } from 'aws-amplify/auth';
 import { NavigationContainer } from '@react-navigation/native';
 import config from './amplify_outputs.json';
+import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
 
 import MainStack from '@/ui/navigators/MainStack';
 import { RegInfoContextProvider } from '@/wrappers/RegInfoContext';
@@ -49,6 +52,15 @@ if (customApi) {
 }
 
 console.log('Amplify Config:', JSON.stringify(Amplify.getConfig(), null, 2));
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
 
 export default function App() {
 

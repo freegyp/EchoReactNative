@@ -24,6 +24,18 @@ export const ContactsContextProvider = (props) => {
 
     const [contacts, setContacts] = useState([]);
 
+    const addUserLink = useCallback(async (link) => {
+        const response = await ContactsAPI.addUserLink(link);
+        const fetchedLinks = await ContactsAPI.fetchUserLinks();
+        setCurUserLinks(fetchedLinks?.links ?? []);
+    }, [setCurUserLinks]);
+
+    const removeUserLink = useCallback(async (link) => {
+        const response = await ContactsAPI.removeUserLink(link);
+        const fetchedLinks = await ContactsAPI.fetchUserLinks();
+        setCurUserLinks(fetchedLinks?.links ?? []);
+    }, [setCurUserLinks]);
+
     useEffect(() => {
         (async () => {
             if (profile){
@@ -42,7 +54,9 @@ export const ContactsContextProvider = (props) => {
     const contextValue = useMemo(() => ({
         contacts,
         curUserLinks,
-    }), [contacts, curUserLinks,]);
+        addUserLink,
+        removeUserLink,
+    }), [contacts, curUserLinks, addUserLink, removeUserLink]);
 
     return (
         <ContactsContext.Provider value={contextValue}>

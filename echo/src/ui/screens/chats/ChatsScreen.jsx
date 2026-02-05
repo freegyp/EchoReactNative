@@ -135,7 +135,7 @@ export const ChatsScreen = ({ navigation }) => {
   useEffect(() => {
     if (selectedSession) {
       setSelectedSessionId(selectedSession.id);
-      navigation.navigate('ChatDetail', { session:selectedSession });
+      navigation.navigate('ChatDetail', { session:selectedSession, stackedMessage:null });
     }
   }, [selectedSession, ])
 
@@ -152,7 +152,7 @@ export const ChatsScreen = ({ navigation }) => {
               <TouchableOpacity
                 style={styles.addButton}
                 onPress={() => {
-                  navigation.navigate('ChatDetail', { session:null });
+                  navigation.navigate('ChatDetail', { session:null, stackedMessage:null });
                 }}
               >
               <Plus size={24} color="#fff" strokeWidth={3} />

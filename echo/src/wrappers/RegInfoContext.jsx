@@ -1,77 +1,100 @@
 import React, {
-    createContext,
-    useCallback,
-    useContext,
-    useEffect,
-    useMemo,
-    useState,
-    useRef,
-  } from "react";
-  import {
-    Alert,
-    // AsyncStorage,
-  } from 'react-native';
-  import { ProfileAPI } from '@/api';
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useRef,
+} from "react";
+import {
+  Alert,
+  // AsyncStorage,
+} from 'react-native';
+import { useAuthenticator } from "@aws-amplify/ui-react-native";
 
-  export const RegInfoContext = createContext(null);
+import { ProfileAPI } from '@/api';
 
-  export const RegInfoContextProvider = (props) => {
-    const [profileReady, setProfileReady] = useState(false);
-    const [profile, setProfile] = useState(null);
+export const RegInfoContext = createContext(null);
 
-    const fetchProfile = useCallback(async () => {
-      const response = await ProfileAPI.fetchProfile();
-      if (response.statusCode === 404){
-        setProfile(null);
-      }else{
-        setProfile(response);
-      }
-    }, []);
+export const RegInfoContextProvider = (props) => {
+  const { signOut } = useAuthenticator();
 
-    const updateProfile = useCallback(async (prof) => {
-      const response = await ProfileAPI.updateProfile(prof);
-      if (response.statusCode === 404){
-        setProfile(null);
-      }else{
-        setProfile(response);
-      }
-    }, []);
+  const [profileReady, setProfileReady] = useState(false);
+  const [profile, setProfile] = useState(null);
 
-    const registerProfile = useCallback(async (prof) => {
-      const response = await ProfileAPI.registerProfile(prof);
-      if (response.statusCode === 404){
-        setProfile(null);
-      }else{
-        console.log(response);
-        setProfile(response);
-      }
-    }, []);
-
-    useEffect(() => {
-      fetchProfile();
-    }, [fetchProfile]);
-
-    useEffect(() => {
-      if (profile){
-        setProfileReady(true);
-      }
-    }, [profile, setProfileReady]);
-
-    const contextValue = useMemo(() => ({
-      profileReady, profile, fetchProfile, updateProfile, registerProfile,
-    }), [profileReady, profile, fetchProfile, updateProfile, registerProfile]);
-
-    return (
-      <RegInfoContext.Provider value={contextValue}>
-        {props.children}
-      </RegInfoContext.Provider>
-    );
-  };
-
-  export const useRegInfoContext = () => {
-    const ctx = useContext(RegInfoContext)
-    if ( ctx === null ) {
-      throw new Error(`You're not supposed to access registration info context without an ancetor provider for it`)
+  const fetchProfile = useCallback(async () => {
+    const response = await ProfileAPI.fetchProfile();
+    if (response.statusCode === 404){
+      setProfile(null);
+    }else{
+      setProfile(response);
     }
-    return ctx
-  };
+  }, []);
+
+  const updateProfile = useCallback(async (prof) => {
+    const response = await ProfileAPI.updateProfile(prof);
+    if (response.statusCode === 404){
+      setProfile(null);
+    }else{
+      setProfile(response);
+    }
+  }, []);
+
+  const registerProfile = useCallback(async (prof) => {
+    const response = await ProfileAPI.registerProfile(prof);
+    if (response.statusCode === 404){
+      setProfile(null);
+    }else{
+      console.log(response);
+      setProfile(response);
+    }
+  }, []);
+
+  const registerPushNotifications = useCallback(async () => {
+    const response = await ProfileAPI.registerPushNotifications();
+    console.log('🔗 ProfileAPI.registerPushNotifications response:', response);
+  }, []);
+
+  const signOutAndClearProfile = useCallback(async () => {
+    await signOut();
+    setProfile(null);
+    setProfileReady(false);
+  }, [signOut]);
+
+  useEffect(() => {
+    fetchProfile();
+  }, [fetchProfile]);
+
+  useEffect(() => {
+    if (profile){
+      setProfileReady(true);
+    }
+  }, [profile, setProfileReady]);
+
+  useEffect(() => {
+    (async () => {
+      if (profileReady){
+        await registerPushNotifications();
+      }
+    })();
+  }, [registerPushNotifications, profileReady]);
+
+  const contextValue = useMemo(() => ({
+    profileReady, profile, fetchProfile, updateProfile, registerProfile, signOutAndClearProfile,
+  }), [profileReady, profile, fetchProfile, updateProfile, registerProfile, signOutAndClearProfile]);
+
+  return (
+    <RegInfoContext.Provider value={contextValue}>
+      {props.children}
+    </RegInfoContext.Provider>
+  );
+};
+
+export const useRegInfoContext = () => {
+  const ctx = useContext(RegInfoContext)
+  if ( ctx === null ) {
+    throw new Error(`You're not supposed to access registration info context without an ancetor provider for it`)
+  }
+  return ctx
+};

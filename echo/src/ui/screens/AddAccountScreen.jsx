@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   StyleSheet, View, Text, TouchableOpacity, TextInput, ScrollView, 
   SafeAreaView, StatusBar, Platform, KeyboardAvoidingView, Image 
@@ -14,6 +14,7 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
+import { useContactsContext } from '@/wrappers/ContactsContext';
 import { THEME } from '@/constants';
 
 const styles = StyleSheet.create({
@@ -53,31 +54,29 @@ export function AddAccountScreen({ navigation }) {
     const [step, setStep] = useState(1);
     const [selectedPlatform, setSelectedPlatform] = useState(null);
     const [handle, setHandle] = useState('');
-  
+    const { addUserLink } = useContactsContext();
+
     const platforms = [
       { id: 'whatsapp', name: 'WhatsApp', icon: MessageCircle, color: THEME.colors.whatsapp, bg: THEME.colors.whatsapp_bg },
-      { id: 'wechat', name: 'WeChat', icon: MessageSquare, color: THEME.colors.wechat, bg: THEME.colors.wechat_bg },
+      // { id: 'wechat', name: 'WeChat', icon: MessageSquare, color: THEME.colors.wechat, bg: THEME.colors.wechat_bg },
       { id: 'instagram', name: 'Instagram', icon: Camera, color: THEME.colors.instagram, bg: THEME.colors.instagram_bg },
       { id: 'phone', name: 'Phone', icon: Phone, color: THEME.colors.phone, bg: THEME.colors.phone_bg },
-      { id: 'email', name: 'Email', icon: Mail, color: THEME.colors.email, bg: THEME.colors.email_bg }
+      // { id: 'email', name: 'Email', icon: Mail, color: THEME.colors.email, bg: THEME.colors.email_bg }
     ];
   
-    const handleNext = () => {
-      if (handle && selectedPlatform) {
+    const [isLoading, setIsLoading] = useState(false);
+    const handleNext = useCallback(async () => {
+      if (handle && selectedPlatform && !isLoading) {
         // Navigate back to Me screen with params
-        navigation.navigate('MainTabs', { 
-          screen: 'Me', 
-          params: { 
-            newAccount: {
-              platform: selectedPlatform.name,
-              handle: handle,
-              iconId: selectedPlatform.id, // Just passing ID to simplify icon lookup
-              tempId: Date.now()
-            }
-          } 
+        setIsLoading(true);
+        await addUserLink({
+          platform: selectedPlatform.name,
+          handle: handle,
         });
+        navigation.goBack();
+        setIsLoading(false);
       }
-    };
+    }, [handle, selectedPlatform, isLoading, setIsLoading, addUserLink, navigation]);
   
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -140,7 +139,7 @@ export function AddAccountScreen({ navigation }) {
              <View style={styles.bottomButtonContainer}>
                <TouchableOpacity
                   onPress={handleNext}
-                  disabled={!handle}
+                  disabled={(!handle) || isLoading}
                   style={[styles.saveButton, handle ? styles.saveButtonActive : styles.saveButtonDisabled]}
                >
                  <Text style={styles.saveButtonText}>Save Account</Text>

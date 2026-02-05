@@ -208,8 +208,8 @@ const PhotoGrid = ({ photos }) => {
 
 
 export function ChatDetailScreen({ route, navigation }) {
-    const { session } = route.params;
-    const [input, setInput] = useState('');
+    const { session, stackedMessage } = route.params;
+    const [input, setInput] = useState(stackedMessage ?? '');
     const { 
       messages,
       sendMessage,

@@ -9,7 +9,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { 
   MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, ArrowRight,
   MoreHorizontal, Lock, ChevronRight, Camera, Coffee, Sun, Calendar, X, Check,
-  Mail, Phone, CheckCircle, MessageSquare, Link, Copy, Globe
+  Mail, Phone, CheckCircle, MessageSquare, Link, Copy, Globe, Bookmark, Sparkles,
+  Search,
 } from 'lucide-react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -131,6 +132,8 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         marginLeft: 8,
     },
+    pendingButtonInteractive: { backgroundColor: '#fff', paddingVertical: 12, borderRadius: 12, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', borderWidth: 1, borderColor: '#e7e5e4' },
+    pendingTextInteractive: { color: THEME.colors.text_primary, fontSize: 12, fontWeight: 'bold', marginLeft: 8 },
 
     // --- Profile Modal Styles (NEW) ---
     profileModalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
@@ -156,35 +159,48 @@ const styles = StyleSheet.create({
     modalFooterBtnPrimary: { flex: 1, paddingVertical: 14, borderRadius: 16, backgroundColor: THEME.colors.bg_contrast, alignItems: 'center', shadowColor: '#fed7aa', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.5, shadowRadius: 8, elevation: 4 },
     modalFooterBtnTextSecondary: { fontWeight: 'bold', color: '#78716c' },
     modalFooterBtnTextPrimary: { fontWeight: 'bold', color: '#fff' },
-});
 
-// const MOCK_CONTACTS = [
-//   { 
-//     id: 1, 
-//     name: "Candidate_E ✨", 
-//     role: "Biology · Research", 
-//     status: "connected", 
-//     color: "#10b981", 
-//     bg: "#ecfdf5",
-//     links: [
-//       { id: 'l1', platform: "WhatsApp", handle: "+1 (757) 555-0199", iconId: 'whatsapp' },
-//       { id: 'l2', platform: "Instagram", handle: "@cand_e_sci", iconId: 'instagram' },
-//       { id: 'l3', platform: "Email", handle: "e.research@uni.edu", iconId: 'email' }
-//     ]
-//   },
-//   { 
-//     id: 2, 
-//     name: "Aaron (Roomie)", 
-//     role: "Law · Year 2", 
-//     status: "connected", 
-//     color: "#3b82f6", 
-//     bg: "#eff6ff",
-//     links: [
-//       { id: 'l1', platform: "WeChat", handle: "wxid_law_logic", iconId: 'wechat' },
-//       { id: 'l2', platform: "Phone", handle: "+1 (555) 000-1234", iconId: 'phone' }
-//     ]
-//   }
-// ];
+    // --- NEW: Dossier / Candidate Modal Styles ---
+    dossierCard: { width: '85%', height: '70%', backgroundColor: '#fff', borderRadius: 32, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.3, shadowRadius: 30, elevation: 20 },
+    dossierHeader: { backgroundColor: THEME.colors.bg_contrast, padding: 24, flexDirection: 'row', alignItems: 'center' },
+    dossierHeaderContent: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+    closeButtonAbsolute: { position: 'absolute', top: 20, right: 20, zIndex: 10, padding: 4 },
+    dossierAvatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.5)' },
+    dossierAvatarText: { fontSize: 28, fontWeight: 'bold', color: THEME.colors.bg_contrast },
+    dossierBadge: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, alignSelf: 'flex-start', marginBottom: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+    dossierBadgeText: { color: '#fff', fontSize: 10, fontWeight: 'bold', letterSpacing: 1 },
+    dossierName: { fontSize: 24, fontWeight: 'bold', color: '#fff' },
+    dossierRole: { fontSize: 14, color: 'rgba(255,255,255,0.9)', fontWeight: '500' },
+    dossierBody: { padding: 24 },
+    notesBox: { backgroundColor: '#fff7ed', padding: 16, borderRadius: 20, borderWidth: 1, borderColor: '#ffedd5', marginBottom: 24 },
+    notesLabelRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 6 },
+    notesLabel: { fontSize: 12, fontWeight: 'bold', color: '#7c2d12', letterSpacing: 0.5 },
+    notesText: { fontSize: 14, color: THEME.colors.text_primary, lineHeight: 22, fontStyle: 'italic' },
+
+    // Action Buttons
+    actionRow: { flexDirection: 'row', gap: 12, marginBottom: 24 },
+    rejectButton: { flex: 1, height: 48, borderRadius: 16, borderWidth: 2, borderColor: '#f0dcd3', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+    rejectButtonText: { fontWeight: 'bold', color: '#9c8980', fontSize: 14 },
+    acceptButton: { flex: 1, height: 48, borderRadius: 16, backgroundColor: THEME.colors.bg_contrast, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, shadowColor: '#fed7aa', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.5, shadowRadius: 8, elevation: 4 },
+    acceptButtonText: { fontWeight: 'bold', color: '#fff', fontSize: 14 },
+
+    // Tracking Card
+    trackingCard: { backgroundColor: '#f5f5f4', borderRadius: 20, padding: 16, marginBottom: 24, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#e7e5e4' },
+    trackingIconBox: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e7e5e4', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+    trackingTitle: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary, marginBottom: 2 },
+    trackingDesc: { fontSize: 12, color: THEME.colors.text_secondary, lineHeight: 16, flex: 1 },
+
+    // Deep Dive
+    deepDiveSection: { paddingTop: 20, borderTopWidth: 1, borderTopColor: '#f0dcd3' },
+    deepDiveLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+    deepDiveLabel: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary },
+    deepDiveHint: { fontSize: 12, color: THEME.colors.text_secondary, marginBottom: 12 },
+    inquiryInput: { backgroundColor: '#fff', borderWidth: 2, borderColor: '#f0dcd3', borderRadius: 20, padding: 16, height: 100, textAlignVertical: 'top', fontSize: 15, color: THEME.colors.text_primary, marginBottom: 16 },
+    investigateButton: { backgroundColor: THEME.colors.bg_warm, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, borderWidth: 1, borderColor: '#ffedd5' },
+    investigateButtonDisabled: { backgroundColor: '#f5f5f4', borderColor: '#e7e5e4' },
+    investigateButtonText: { fontWeight: 'bold', color: THEME.colors.text_primary, fontSize: 14 },
+    investigateButtonTextDisabled: { color: '#a8a29e' },
+});
 
 const getPlatformIcon = (id) => {
   switch(id) {
@@ -266,12 +282,106 @@ function ContactProfileModal({ contact, visible, onClose }) {
   );
 }
 
-export const FriendsScreen = () => {
+// --- NEW: Candidate Modal (Pending Status with Interest Check) ---
+function CandidateModal({ contact, visible, onClose, onAccept, onReject, onAskAI }) {
+  const [query, setQuery] = useState('');
+  if (!contact) return null;
+
+  return (
+    <Modal animationType="slide" transparent={true} visible={visible} onRequestClose={onClose}>
+      <View style={styles.profileModalOverlay}>
+        <TouchableOpacity style={styles.profileModalBackdrop} onPress={onClose} activeOpacity={1} />
+        
+        <View style={styles.dossierCard}>
+          {/* Header - Dossier Style */}
+          <View style={styles.dossierHeader}>
+            <TouchableOpacity onPress={onClose} style={styles.closeButtonAbsolute}><X size={20} color="rgba(255,255,255,0.8)" /></TouchableOpacity>
+            <View style={styles.dossierHeaderContent}>
+              <View style={styles.dossierAvatar}>
+                <Text style={styles.dossierAvatarText}>{contact.name.substring(0,1)}</Text>
+              </View>
+              <View>
+                <View style={styles.dossierBadge}><Text style={styles.dossierBadgeText}>CANDIDATE FILE</Text></View>
+                <Text style={styles.dossierName}>{contact.name}</Text>
+                <Text style={styles.dossierRole}>{contact.role}</Text>
+              </View>
+            </View>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.dossierBody}>
+            {/* Field Notes */}
+            <View style={styles.notesBox}>
+              <View style={styles.notesLabelRow}>
+                <Bookmark size={14} color="#f97316" />
+                <Text style={styles.notesLabel}>FIELD NOTES</Text>
+              </View>
+              <Text style={styles.notesText}>"{contact.description || "No specific notes available."}"</Text>
+            </View>
+
+            {/* Conditional Action Section */}
+            {contact.status === 'sender_interested' ? (
+              <View style={styles.trackingCard}>
+                <View style={styles.trackingIconBox}>
+                  <Sparkles size={20} color="#78716c" />
+                </View>
+                <View style={{flex: 1}}>
+                  <Text style={styles.trackingTitle}>Interest Confirmed</Text>
+                  <Text style={styles.trackingDesc}>AI Agent is actively monitoring social overlaps and interaction opportunities.</Text>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.actionRow}>
+                 <TouchableOpacity onPress={() => onReject(contact)} style={styles.rejectButton}>
+                   <X size={18} color="#9c8980" />
+                   <Text style={styles.rejectButtonText}>Reject</Text>
+                 </TouchableOpacity>
+                 <TouchableOpacity onPress={() => onAccept(contact)} style={styles.acceptButton}>
+                   <CheckCircle size={18} color="#fff" />
+                   <Text style={styles.acceptButtonText}>Accept</Text>
+                 </TouchableOpacity>
+              </View>
+            )}
+
+            {/* Deep Dive */}
+            <View style={styles.deepDiveSection}>
+              <View style={styles.deepDiveLabelRow}>
+                <Search size={14} color={THEME.colors.accent} />
+                <Text style={styles.deepDiveLabel}>Deep Dive Inquiry</Text>
+              </View>
+              <Text style={styles.deepDiveHint}>I need to know more about this person in terms of the following...</Text>
+              
+              <TextInput 
+                style={styles.inquiryInput}
+                multiline
+                placeholder="e.g. Do they have a partner? What are their red flags?"
+                placeholderTextColor="#d6d3d1"
+                value={query}
+                onChangeText={setQuery}
+              />
+
+              <TouchableOpacity 
+                style={[styles.investigateButton, !query && styles.investigateButtonDisabled]}
+                disabled={!query}
+                onPress={() => onAskAI(contact, query)}
+              >
+                <Text style={[styles.investigateButtonText, !query && styles.investigateButtonTextDisabled]}>Investigate</Text>
+                <Send size={14} color={query ? THEME.colors.text_primary : "#a8a29e"} />
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export const FriendsScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
 
   const { contacts } = useContactsContext();
 
   const [selectedContact, setSelectedContact] = useState(null);
+  const [pendingCandidate, setPendingCandidate] = useState(null);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -298,19 +408,28 @@ export const FriendsScreen = () => {
               </View>
             </View>
             
-            {c.status === 'connected' ? (
+            {c.status === 'match_confirmed' ? (
               <TouchableOpacity 
                 style={styles.actionButtonSecondary} 
-                onPress={() => setSelectedContact(c)}
+                onPress={() => {
+                  setSelectedContact(c)
+                  setPendingCandidate(null);
+                }}
               >
                 <Link size={16} color={THEME.colors.text_primary} style={{marginRight: 8}} />
                 <Text style={styles.actionButtonTextSecondary}>View Links</Text>
               </TouchableOpacity>
             ) : (
-              <View style={styles.pendingButton}>
-                <Lock size={14} color="#a8a29e" />
-                <Text style={styles.pendingText}>Pending...</Text>
-              </View>
+              <TouchableOpacity 
+                style={styles.pendingButtonInteractive}
+                onPress={() => {
+                  setPendingCandidate(c)
+                  setSelectedContact(null);
+                }}
+              >
+                <Search size={14} color="#a8a29e" />
+                <Text style={styles.pendingTextInteractive}>Investigate...</Text>
+              </TouchableOpacity>
             )}
           </View>
         ))}
@@ -321,6 +440,25 @@ export const FriendsScreen = () => {
         contact={selectedContact} 
         visible={!!selectedContact} 
         onClose={() => setSelectedContact(null)} 
+      />
+
+      {/* Candidate Modal */}
+      <CandidateModal
+        contact={pendingCandidate}
+        visible={!!pendingCandidate}
+        onClose={() => setPendingCandidate(null)}
+        onAccept={(contact) => {
+          navigation.navigate('ChatDetail', { session:null, stackedMessage: `Please proceed with the introduction to ${contact.name}.` });
+          setPendingCandidate(null);
+        }}
+        onReject={(contact) => {
+          navigation.navigate('ChatDetail', { session:null, stackedMessage: `I'm not interested in ${contact.name}.` });
+          setPendingCandidate(null);
+        }}
+        onAskAI={(contact, query) => {
+          navigation.navigate('ChatDetail', { session:null, stackedMessage: `I need to know more about ${contact.name} in terms of the following: ${query}.` });
+          setPendingCandidate(null);
+        }}
       />
     </View>
   );

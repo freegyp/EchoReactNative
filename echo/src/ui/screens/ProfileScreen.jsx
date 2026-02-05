@@ -10,7 +10,7 @@ import { useNavigation } from '@react-navigation/native';
 import { 
   MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, ArrowRight,
   MoreHorizontal, Lock, ChevronRight, Camera, Coffee, Sun, Calendar, X, Check,
-  Mail, Phone, CheckCircle, MessageSquare, Link, Copy, Globe
+  Mail, Phone, CheckCircle, MessageSquare, Link, Copy, Globe, LogOut
 } from 'lucide-react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -26,6 +26,9 @@ const styles = StyleSheet.create({
     scrollContent: {
         padding: 24,
         paddingBottom: 100,
+        flexDirection: 'column',
+        flexGrow: 1,
+        justifyContent: 'flex-start',
     },
 
     header: {
@@ -184,6 +187,39 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: THEME.colors.text_secondary,
     },
+    deleteButton: { 
+      padding: 4 
+    },
+    linksContainer: {
+      flexGrow: 1,
+      flexDirection: 'column',
+    },
+    logoutContainer: { 
+      marginTop: 40, 
+      alignItems: 'center' 
+    },
+    logoutButton: { 
+      width: '100%', 
+      height: 56, 
+      borderRadius: 28, 
+      borderWidth: 2, 
+      borderColor: '#f0dcd3', 
+      flexDirection: 'row', 
+      alignItems: 'center', 
+      justifyContent: 'center', 
+      gap: 8 
+    },
+    logoutButtonText: { 
+      color: '#9c8980', 
+      fontSize: 16, 
+      fontWeight: 'bold' 
+    },
+    versionText: { 
+      marginTop: 16, 
+      color: '#d6d3d1', 
+      fontSize: 12, 
+      fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' 
+    },
 });
 
 const getPlatformIcon = (id) => {
@@ -202,15 +238,17 @@ export function ProfileScreen() {
 
     const navigation = useNavigation();
 
-    const { profile, updateProfile } = useRegInfoContext();
-    const { curUserLinks } = useContactsContext();
+    const { profile, updateProfile, signOutAndClearProfile } = useRegInfoContext();
+    const { curUserLinks, removeUserLink } = useContactsContext();
 
     const [name, setName] = useState("");
     const [bio, setBio] = useState("");
 
     useEffect(() => {
-      setName(profile.profile.basic_info.name);
-      setBio(profile.profile.basic_info.bio);
+      if (profile) {
+        setName(profile.profile.basic_info.name);
+        setBio(profile.profile.basic_info.bio);
+      }
     }, [profile, setName, setBio]);
 
     const bioOnBlur = useCallback(async () => {
@@ -221,6 +259,22 @@ export function ProfileScreen() {
         }
       });
     }, [bio]);
+
+    const handleDelete = useCallback(async (i) => {
+      await removeUserLink(curUserLinks[i]);
+    }, [curUserLinks, removeUserLink]);
+
+    const handleLogout = useCallback(async () => {
+      await signOutAndClearProfile();
+    }, [signOutAndClearProfile]);
+
+    if (!profile) {
+      return (
+        <View style={styles.container}>
+          <Text>Loading...</Text>
+        </View>
+      );
+    }
 
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -284,27 +338,41 @@ export function ProfileScreen() {
               </TouchableOpacity>
             </View>
 
-            {
-              curUserLinks.map((link) => {
-                const { icon: Icon, color, bg } = getPlatformIcon(link.iconId);
+            <View style={styles.linksContainer}>
+              {
+                curUserLinks.map((link, i) => {
+                  const { icon: Icon, color, bg } = getPlatformIcon(link.iconId);
 
-                return (
-                  <TouchableOpacity key={link.id} style={styles.linkCard}>
-                    <View style={styles.linkInfo}>
-                      <View style={[styles.linkIcon, { backgroundColor: bg }]}>
-                        {/* <MessageCircle size={20} color={THEME.colors.accent} /> */}
-                        <Icon size={20} color={color} />
+                  return (
+                    <View key={link.id} style={styles.linkCard}>
+                      <View style={styles.linkInfo}>
+                        <View style={[styles.linkIcon, { backgroundColor: bg }]}>
+                          {/* <MessageCircle size={20} color={THEME.colors.accent} /> */}
+                          <Icon size={20} color={color} />
+                        </View>
+                        <View>
+                          <Text style={styles.linkPlatform}>{link.platform}</Text>
+                          <Text style={styles.linkHandle}>{link.handle}</Text>
+                        </View>
                       </View>
-                      <View>
-                        <Text style={styles.linkPlatform}>{link.platform}</Text>
-                        <Text style={styles.linkHandle}>{link.handle}</Text>
-                      </View>
+                      <TouchableOpacity onPress={() => handleDelete(i)} style={styles.deleteButton}>
+                        <X size={18} color="#d6d3d1" />
+                      </TouchableOpacity>
                     </View>
-                    <ChevronRight size={18} color="#d6d3d1" />
-                  </TouchableOpacity>
-                );
-              })
-            }
+                  );
+                })
+              }
+            </View>
+
+            <View style={styles.formGroup}>
+              <TouchableOpacity 
+                onPress={handleLogout}
+                style={styles.logoutButton}
+              >
+                <LogOut size={18} color="#9c8980" />
+                <Text style={styles.logoutButtonText}>Log Out</Text>
+              </TouchableOpacity>
+            </View>
           </ScrollView>
         </KeyboardAvoidingView>
       </View>

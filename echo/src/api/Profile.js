@@ -1,4 +1,4 @@
-import { PostToLambda, GetFromLambda } from './base';
+import { PostToLambda, GetFromLambda, RegisterForPushNotificationsAsync } from './base';
 
 export const ProfileAPI = {
     fetchProfile: async () => {
@@ -14,6 +14,12 @@ export const ProfileAPI = {
     registerProfile: async (profile) => {
         const response = await PostToLambda('/user/init', profile);
         console.log('🔗 ProfileAPI.registerProfile response:', response);
+        return response;
+    },
+    registerPushNotifications: async () => {
+        const pushToken = await RegisterForPushNotificationsAsync();
+        const response = await PostToLambda('/user/device', { deviceToken: pushToken });
+        console.log('🔗 ProfileAPI.registerPushNotifications response:', response);
         return response;
     }
 };

@@ -12,11 +12,16 @@
       "resizeMode": "cover",
       "backgroundColor": "#ffffff"
     },
-    "schemes": ["echo"],
+    "schemes": [
+      "echo"
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.Pepster.echo",
-      "appleTeamId": "GYX2A4CSX7"
+      "appleTeamId": "GYX2A4CSX7",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -24,7 +29,11 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.Pepster.echo"
+      "package": "com.Pepster.echo",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -42,7 +51,14 @@
           "photosPermission": "Echo accesses your photos to let you share them with Scout AI Agent to evaluate your assets.",
           "cameraPermission": "Echo accesses your camera to let you share them with Scout AI Agent to evaluate your assets."
         }
-      ]
-    ]
+      ],
+      "expo-notifications"
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/35609626-8959-4709-8743-04ee01d00e42"
+    }
   }
 }
