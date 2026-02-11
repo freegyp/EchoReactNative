@@ -271,9 +271,9 @@ function ContactProfileModal({ contact, visible, onClose }) {
             <TouchableOpacity style={styles.modalFooterBtnOutline} onPress={onClose}>
               <Text style={styles.modalFooterBtnTextSecondary}>Close</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.modalFooterBtnPrimary}>
+            {/* <TouchableOpacity style={styles.modalFooterBtnPrimary}>
               <Text style={styles.modalFooterBtnTextPrimary}>Send Message</Text>
-            </TouchableOpacity>
+            </TouchableOpacity> */}
           </View>
 
         </View>
