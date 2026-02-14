@@ -1,0 +1,48 @@
+name: EAS Update Preview
+
+on:
+  push:
+    branches:
+      - preview  # 只有推送到 preview 分支时触发
+    paths:
+      - 'echo/**' # 只有 echo 文件夹里的变动才触发（节省资源）
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    
+    # 🔥 关键点 1：全局指定工作目录
+    # 既然你的代码在 echo 文件夹里，这句话告诉 GitHub 所有命令都在 echo/ 下执行
+    defaults:
+      run:
+        working-directory: ./echo
+
+    steps:
+      - name: 🏗 Setup repo
+        uses: actions/checkout@v4
+
+      - name: 🏗 Setup Node
+        uses: actions/setup-node@v4
+        with:
+          # 🔥 关键点 2：Node 版本
+          # Node 25 是非 LTS 版本（尝鲜版）。GitHub Actions 通常支持最新版。
+          # 如果 25 报错，建议改成 '22' (2026年的 LTS)，通常更稳。
+          node-version: '25' 
+          cache: 'npm' # 🔥 关键点 3：使用 npm 缓存
+          cache-dependency-path: echo/package-lock.json # 指定锁文件位置
+
+      - name: 📦 Install dependencies
+        # 使用 npm ci (Clean Install) 比 npm install 更快更稳
+        run: npm ci
+
+      - name: 🚀 Setup EAS
+        uses: expo/expo-github-action@v8
+        with:
+          # 🔥 关键点 4：这里指 EAS CLI 工具的版本，不是你的 SDK 版本
+          # 保持 latest 即可，确保是用最新的工具打包
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: 🚀 Publish Update
+        # 这里会自动读取 echo/app.json 里的 sdkVersion (54.0.0)
+        run: eas update --environment preview --auto

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Echo",
     "slug": "echo",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon2.png",
     "userInterfaceStyle": "light",
@@ -16,6 +16,7 @@
       "echo"
     ],
     "ios": {
+      "buildNumber": "0.1",
       "supportsTablet": true,
       "bundleIdentifier": "com.Pepster.echo",
       "appleTeamId": "GYX2A4CSX7",
@@ -24,6 +25,7 @@
       }
     },
     "android": {
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
