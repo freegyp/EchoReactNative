@@ -9,7 +9,6 @@ import React, {
 } from "react";
 import {
     Alert,
-    // AsyncStorage,
 } from 'react-native';
 
 import { ContactsAPI } from '@/api';

@@ -3,7 +3,7 @@ name: EAS Update Preview
 on:
   push:
     branches:
-      - dev  # 只有推送到 preview 分支时触发
+      - preview  # 只有推送到 preview 分支时触发
     paths:
       - 'echo/**' # 只有 echo 文件夹里的变动才触发（节省资源）
 
