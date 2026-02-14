@@ -49,16 +49,6 @@ export function UpdatingScreen({ progress }) {
   
     // Simulate Download Progress
     useEffect(() => {
-    //   const interval = setInterval(() => {
-    //     setProgress((prev) => {
-    //       if (prev >= 100) {
-    //         clearInterval(interval);
-    //         setTimeout(onFinish, 800);
-    //         return 100;
-    //       }
-    //       return prev + Math.floor(Math.random() * 10) + 1;
-    //     });
-    //   }, 200);
   
       if (progress < 50) setStatusText("Checking for updates...");
       if (progress < 100) setStatusText("Downloading updates...");
