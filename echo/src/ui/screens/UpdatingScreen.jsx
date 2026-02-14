@@ -60,9 +60,9 @@ export function UpdatingScreen({ progress }) {
     //     });
     //   }, 200);
   
-      if (progress > 20 && progress < 50) setStatusText("Downloading fresh pixels...");
-      if (progress >= 50 && progress < 80) setStatusText("Polishing the interface...");
-      if (progress >= 80) setStatusText("Almost ready...");
+      if (progress < 50) setStatusText("Checking for updates...");
+      if (progress < 100) setStatusText("Downloading updates...");
+      else setStatusText("Finishing up...");
     }, [progress]);
   
     return (
