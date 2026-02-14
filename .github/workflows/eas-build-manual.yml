@@ -1,0 +1,57 @@
+name: 🛠️ Manual EAS Build
+
+# 🔥 核心：只允许手动触发
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Platform to build'
+        required: true
+        default: 'ios'
+        type: choice
+        options:
+          - android
+          - ios
+      profile:
+        description: 'Build Profile (from eas.json)'
+        required: true
+        default: 'preview'
+        type: choice
+        options:
+          - preview
+          - production
+          - preview_android
+          - production_android
+
+jobs:
+  build:
+    name: Build ${{ inputs.platform }} (${{ inputs.profile }})
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./echo  # 👈 你的项目子目录
+
+    steps:
+      - name: 🏗 Setup repo
+        uses: actions/checkout@v4
+
+      - name: 🏗 Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22' # 用 LTS 版本比较稳
+          cache: 'npm'
+          cache-dependency-path: echo/package-lock.json
+
+      - name: 📦 Install dependencies
+        # 用 npm install 而不是 ci，防止锁文件报错
+        run: npm install
+
+      - name: 🚀 Setup EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: 👷 Run Build
+        # 这里会读取你手动选择的 Platform 和 Profile
+        run: eas build --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} --non-interactive
