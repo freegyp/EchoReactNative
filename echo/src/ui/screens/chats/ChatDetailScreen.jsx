@@ -358,9 +358,9 @@ export function ChatDetailScreen({ route, navigation }) {
             ref={scrollViewRef}
             contentContainerStyle={styles.messageList}
           >
-            <View style={styles.dateDivider}>
+            {/* <View style={styles.dateDivider}>
               <Text style={styles.dateText}>Today</Text>
-            </View>
+            </View> */}
             
             {messages.map((msg, i) => {
               const isUser = msg.role === 'user';

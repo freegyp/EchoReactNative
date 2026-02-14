@@ -2,10 +2,24 @@ import { Platform } from 'react-native';
 import { PostToLambda, GetFromLambda } from './base';
 import { manipulate, SaveFormat, manipulateAsync } from 'expo-image-manipulator';
 
+const formatToLocalTime = (timestamp) => {
+  if (!timestamp) return '';
+  // 确保转为数字类型 (防一手字符串输入)
+  const date = new Date(Number(timestamp));
+  
+  // toLocaleString() 会自动根据手机/浏览器的语言和时区设置格式化
+  // 例如： "2026/2/14 23:03:16" (中文环境) 或 "2/14/2026, 11:03:16 PM" (英文环境)
+  return date.toLocaleString();
+};
+
 export const ChatAPI = {
     fetchChatSessions: async () => {
         const response = await GetFromLambda('/chat/sessions');
         console.log('🔗 ChatAPI.fetchChatSessions response:', response);
+        response.sessions = response.sessions.map(session => ({
+            ...session,
+            time: formatToLocalTime(session.time)
+        }));
         return response;
     },
     fetchChatHistory: async (session_id) => {
