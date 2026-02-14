@@ -70,15 +70,15 @@ export default function App() {
       <Authenticator.Provider>
         <Authenticator>
           <RegInfoContextProvider>
-            <ContactsContextProvider>
-              <WSConnContextProvider>
-                <ChatContextProvider>
-                  <NavigationContainer>
-                    <MainStack />
-                  </NavigationContainer>
-                </ChatContextProvider>
-              </WSConnContextProvider>
-            </ContactsContextProvider>
+            <WSConnContextProvider>
+              <ContactsContextProvider>
+                  <ChatContextProvider>
+                    <NavigationContainer>
+                      <MainStack />
+                    </NavigationContainer>
+                  </ChatContextProvider>
+              </ContactsContextProvider>
+            </WSConnContextProvider>
           </RegInfoContextProvider>
         </Authenticator>
       </Authenticator.Provider>
