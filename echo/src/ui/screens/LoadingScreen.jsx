@@ -37,7 +37,7 @@ export function LoadingScreen() {
       Animated.loop(
         Animated.timing(spinValue, {
           toValue: 1,
-          duration: 8000, // 8s per rotation (slow)
+          duration: 8000,
           easing: Easing.linear,
           useNativeDriver: true,
         })
