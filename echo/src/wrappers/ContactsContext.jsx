@@ -55,8 +55,10 @@ export const ContactsContextProvider = (props) => {
 
     useEffect(() => {
         if (lastJsonMessage && lastJsonMessage.type === "contacts_updated"){
-            const { contacts } = lastJsonMessage;
-            setContacts(contacts ?? []);
+            (async () => {
+                const fetchedContacts = await ContactsAPI.fetchContacts();
+                setContacts(fetchedContacts?.contacts ?? []);
+            })();
         }
     }, [lastJsonMessage, setContacts]);
 
