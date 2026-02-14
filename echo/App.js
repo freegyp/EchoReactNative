@@ -15,6 +15,7 @@ import { RegInfoContextProvider } from '@/wrappers/RegInfoContext';
 import { WSConnContextProvider } from '@/wrappers/WSConnContext';
 import { ContactsContextProvider } from '@/wrappers/ContactsContext'
 import { ChatContextProvider } from '@/wrappers/ChatContext';
+import { UpdateCheckHelper } from '@/wrappers/UpdateCheckHelper';
 import { StageName } from '@/constants';
 
 // ------------------------------------------------------------------
@@ -65,21 +66,23 @@ Notifications.setNotificationHandler({
 export default function App() {
 
   return (
-    <Authenticator.Provider>
-      <Authenticator>
-        <RegInfoContextProvider>
-          <ContactsContextProvider>
-            <WSConnContextProvider>
-              <ChatContextProvider>
-                <NavigationContainer>
-                  <MainStack />
-                </NavigationContainer>
-              </ChatContextProvider>
-            </WSConnContextProvider>
-          </ContactsContextProvider>
-        </RegInfoContextProvider>
-      </Authenticator>
-    </Authenticator.Provider>
+    <UpdateCheckHelper>
+      <Authenticator.Provider>
+        <Authenticator>
+          <RegInfoContextProvider>
+            <ContactsContextProvider>
+              <WSConnContextProvider>
+                <ChatContextProvider>
+                  <NavigationContainer>
+                    <MainStack />
+                  </NavigationContainer>
+                </ChatContextProvider>
+              </WSConnContextProvider>
+            </ContactsContextProvider>
+          </RegInfoContextProvider>
+        </Authenticator>
+      </Authenticator.Provider>
+    </UpdateCheckHelper>
   );
 }
 

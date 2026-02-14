@@ -14,6 +14,7 @@ import {
 import { useAuthenticator } from "@aws-amplify/ui-react-native";
 
 import { ProfileAPI } from '@/api';
+import { LoadingScreen } from '@/ui/screens/LoadingScreen';
 
 export const RegInfoContext = createContext(null);
 
@@ -86,7 +87,11 @@ export const RegInfoContextProvider = (props) => {
 
   return (
     <RegInfoContext.Provider value={contextValue}>
-      {props.children}
+      {
+        profileReady ? props.children : (
+          <LoadingScreen />
+        )
+      }
     </RegInfoContext.Provider>
   );
 };
