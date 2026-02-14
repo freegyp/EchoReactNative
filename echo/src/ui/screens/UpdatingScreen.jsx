@@ -66,14 +66,14 @@ export function UpdatingScreen({ progress }) {
             </Animated.View>
           </View>
   
-          <Text style={styles.updateTitle}>New Version Available</Text>
+          <Text style={styles.updateTitle}>Updating...</Text>
           
           {/* Version Pill */}
-          <View style={styles.versionPillContainer}>
+          {/* <View style={styles.versionPillContainer}>
             <View style={styles.versionBadgeOld}><Text style={styles.versionTextOld}>v1.0.2</Text></View>
             <ArrowRight size={14} color={THEME.colors.bg_contrast} />
             <View style={styles.versionBadgeNew}><Text style={styles.versionTextNew}>v1.0.3</Text></View>
-          </View>
+          </View> */}
   
           {/* Progress Bar */}
           <View style={styles.progressBarContainer}>

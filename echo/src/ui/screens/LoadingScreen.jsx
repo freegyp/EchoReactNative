@@ -76,7 +76,7 @@ export function LoadingScreen() {
           </View>
   
           {/* Text Content */}
-          <Text style={styles.loadingTitle}>Apricot</Text>
+          <Text style={styles.loadingTitle}>Echo</Text>
           
           <View style={styles.loadingPill}>
             <Animated.View style={{ transform: [{ rotate: loaderSpin }] }}>
