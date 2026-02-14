@@ -13,11 +13,14 @@ import {
 
 import { ContactsAPI } from '@/api';
 import { useRegInfoContext } from "./RegInfoContext";
+import { useWSConnContext } from "./WSConnContext";
 
 export const ContactsContext = createContext(null);
 
 export const ContactsContextProvider = (props) => {
     const { profile } = useRegInfoContext();
+
+    const { lastJsonMessage } = useWSConnContext();
 
     const [curUserLinks, setCurUserLinks] = useState([]);
 
@@ -49,6 +52,13 @@ export const ContactsContextProvider = (props) => {
             }
         })();
     }, [profile, setContacts, setCurUserLinks,]);
+
+    useEffect(() => {
+        if (lastJsonMessage && lastJsonMessage.type === "contacts_updated"){
+            const { contacts } = lastJsonMessage;
+            setContacts(contacts ?? []);
+        }
+    }, [lastJsonMessage, setContacts]);
 
     const contextValue = useMemo(() => ({
         contacts,
