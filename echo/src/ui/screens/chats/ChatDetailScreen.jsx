@@ -216,6 +216,7 @@ export function ChatDetailScreen({ route, navigation }) {
       sendMsgLock,
       setSelectedSessionId,
       selectedSessionTitle,
+      chatSessionStatus,
       attachMessageImage,
       notifiedFileUpload,
     } = useChatContext();
@@ -340,7 +341,7 @@ export function ChatDetailScreen({ route, navigation }) {
               <Text style={styles.chatTitle}>{selectedSessionTitle ?? "New Chat"}</Text>
               <View style={styles.statusRow}>
                 <View style={styles.statusDot} />
-                <Text style={styles.statusText}>Online</Text>
+                <Text style={styles.statusText}>{chatSessionStatus}</Text>
               </View>
             </View>
           </View>

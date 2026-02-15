@@ -29,6 +29,12 @@ export const ChatContextProvider = (props) => {
 
     const [selectedSessionTitle, setSelectedSessionTitle] = useState(null);
 
+    const [selectedSessionUpdateTime, setSelectedSessionUpdateTime] = useState(null);
+
+    const [sessionAgentsUpdateTimes, setSessionAgentsUpdateTimes] = useState({});
+
+    const [chatSessionStatus, setChatSessionStatus] = useState("Online");
+
     const [messages, setMessages] = useState([]);
 
     const fetchSessions = useCallback(async () => {
@@ -40,7 +46,15 @@ export const ChatContextProvider = (props) => {
         const fetchedMessages = await ChatAPI.fetchChatHistory(session_id);
         setMessages(fetchedMessages?.messages ?? []);
         setSelectedSessionTitle(fetchedMessages?.session?.title ?? null);
-    }, [setMessages, setSelectedSessionTitle]);
+        setSelectedSessionUpdateTime(fetchedMessages?.session?.time ?? null);
+        if (session_id in sessionAgentsUpdateTimes) {
+            if (sessionAgentsUpdateTimes[session_id] > fetchedMessages?.session?.time) {
+                setChatSessionStatus(`Processing...`);
+            }else{
+                setChatSessionStatus(`Online`);
+            }
+        }
+    }, [setMessages, setSelectedSessionTitle, setSelectedSessionUpdateTime, setChatSessionStatus, sessionAgentsUpdateTimes]);
 
     const [sendMsgLock, setSendMsgLock] = useState(false);
 
@@ -107,6 +121,22 @@ export const ChatContextProvider = (props) => {
     }, [selectedSessionId, setMessages, lastJsonMessage, setNotifiedFileUpload]);
 
     useEffect(() => {
+        if (lastJsonMessage && lastJsonMessage.type === "agent_dispatch") {
+            const {session_id, agent_names} = lastJsonMessage;
+            const wsUpdatedTime = lastJsonMessage.time;
+            setSessionAgentsUpdateTimes(prev => ({
+                ...prev,
+                [session_id]: wsUpdatedTime
+            }));
+            if (session_id === selectedSessionId && wsUpdatedTime > selectedSessionUpdateTime) {
+                setChatSessionStatus(`Calling ${agent_names}...`);
+            }
+        }
+    }, [lastJsonMessage, setChatSessionStatus, selectedSessionId, selectedSessionUpdateTime,
+        setSessionAgentsUpdateTimes,
+    ]);
+
+    useEffect(() => {
         if (!selectedSessionId) {
             setSelectedSessionTitle(null);
         }
@@ -129,6 +159,7 @@ export const ChatContextProvider = (props) => {
         selectedSessionId,
         setSelectedSessionId,
         selectedSessionTitle,
+        chatSessionStatus,
         messages,
         sendMsgLock,
         sendMessage,
@@ -138,6 +169,7 @@ export const ChatContextProvider = (props) => {
         notifiedFileUpload,
     }), [sessions, selectedSessionId, setSelectedSessionId, selectedSessionTitle, messages, 
         sendMsgLock, sendMessage, fetchSessions, fetchMessages, attachMessageImage, notifiedFileUpload,
+        chatSessionStatus,
     ]);
 
     return (
