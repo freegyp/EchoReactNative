@@ -27,6 +27,8 @@ export const ChatContextProvider = (props) => {
 
     const [selectedSessionId, setSelectedSessionId] = useState(null);
 
+    const [selectedSessionTitle, setSelectedSessionTitle] = useState(null);
+
     const [messages, setMessages] = useState([]);
 
     const fetchSessions = useCallback(async () => {
@@ -37,7 +39,8 @@ export const ChatContextProvider = (props) => {
     const fetchMessages = useCallback(async (session_id) => {
         const fetchedMessages = await ChatAPI.fetchChatHistory(session_id);
         setMessages(fetchedMessages?.messages ?? []);
-    }, [setMessages,]);
+        setSelectedSessionTitle(fetchedMessages?.session?.title ?? null);
+    }, [setMessages, setSelectedSessionTitle]);
 
     const [sendMsgLock, setSendMsgLock] = useState(false);
 
@@ -104,6 +107,12 @@ export const ChatContextProvider = (props) => {
     }, [selectedSessionId, setMessages, lastJsonMessage, setNotifiedFileUpload]);
 
     useEffect(() => {
+        if (!selectedSessionId) {
+            setSelectedSessionTitle(null);
+        }
+    }, [selectedSessionId, setSelectedSessionTitle])
+
+    useEffect(() => {
         (async () => {
             if (profile) {
                 await fetchSessions();
@@ -119,6 +128,7 @@ export const ChatContextProvider = (props) => {
         sessions,
         selectedSessionId,
         setSelectedSessionId,
+        selectedSessionTitle,
         messages,
         sendMsgLock,
         sendMessage,
@@ -126,8 +136,8 @@ export const ChatContextProvider = (props) => {
         fetchMessages,
         attachMessageImage,
         notifiedFileUpload,
-    }), [sessions, selectedSessionId, setSelectedSessionId, messages, sendMsgLock, sendMessage,
-        fetchSessions, fetchMessages, attachMessageImage, notifiedFileUpload,
+    }), [sessions, selectedSessionId, setSelectedSessionId, selectedSessionTitle, messages, 
+        sendMsgLock, sendMessage, fetchSessions, fetchMessages, attachMessageImage, notifiedFileUpload,
     ]);
 
     return (

@@ -215,6 +215,7 @@ export function ChatDetailScreen({ route, navigation }) {
       sendMessage,
       sendMsgLock,
       setSelectedSessionId,
+      selectedSessionTitle,
       attachMessageImage,
       notifiedFileUpload,
     } = useChatContext();
@@ -336,7 +337,7 @@ export function ChatDetailScreen({ route, navigation }) {
               <ArrowLeft size={20} color={THEME.colors.text_secondary} />
             </TouchableOpacity>
             <View>
-              <Text style={styles.chatTitle}>{session?.title ?? "New Chat"}</Text>
+              <Text style={styles.chatTitle}>{selectedSessionTitle ?? "New Chat"}</Text>
               <View style={styles.statusRow}>
                 <View style={styles.statusDot} />
                 <Text style={styles.statusText}>Online</Text>
