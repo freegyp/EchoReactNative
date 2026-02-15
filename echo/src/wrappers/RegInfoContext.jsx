@@ -23,6 +23,7 @@ export const RegInfoContextProvider = (props) => {
 
   const [profileReady, setProfileReady] = useState(false);
   const [profile, setProfile] = useState(null);
+  const [profileChecked, setProfileChecked] = useState(false);
 
   const fetchProfile = useCallback(async () => {
     const response = await ProfileAPI.fetchProfile();
@@ -31,7 +32,8 @@ export const RegInfoContextProvider = (props) => {
     }else{
       setProfile(response);
     }
-  }, []);
+    setProfileChecked(true);
+  }, [setProfileChecked, setProfile,]);
 
   const updateProfile = useCallback(async (prof) => {
     const response = await ProfileAPI.updateProfile(prof);
@@ -40,7 +42,8 @@ export const RegInfoContextProvider = (props) => {
     }else{
       setProfile(response);
     }
-  }, []);
+    setProfileChecked(true);
+  }, [setProfileChecked, setProfile,]);
 
   const registerProfile = useCallback(async (prof) => {
     const response = await ProfileAPI.registerProfile(prof);
@@ -50,7 +53,8 @@ export const RegInfoContextProvider = (props) => {
       console.log(response);
       setProfile(response);
     }
-  }, []);
+    setProfileChecked(true);
+  }, [setProfileChecked, setProfile,]);
 
   const registerPushNotifications = useCallback(async () => {
     const response = await ProfileAPI.registerPushNotifications();
@@ -61,7 +65,8 @@ export const RegInfoContextProvider = (props) => {
     await signOut();
     setProfile(null);
     setProfileReady(false);
-  }, [signOut]);
+    setProfileChecked(false);
+  }, [signOut, setProfile, setProfileReady, setProfileChecked]);
 
   useEffect(() => {
     fetchProfile();
@@ -88,7 +93,7 @@ export const RegInfoContextProvider = (props) => {
   return (
     <RegInfoContext.Provider value={contextValue}>
       {
-        profileReady ? props.children : (
+        profileChecked ? props.children : (
           <LoadingScreen />
         )
       }
