@@ -62,6 +62,7 @@ export const RegInfoContextProvider = (props) => {
   }, []);
 
   const signOutAndClearProfile = useCallback(async () => {
+    await ProfileAPI.unregisterPushNotifications();
     await signOut();
     setProfile(null);
     setProfileReady(false);

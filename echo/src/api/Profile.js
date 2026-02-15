@@ -21,5 +21,11 @@ export const ProfileAPI = {
         const response = await PostToLambda('/user/device', { deviceToken: pushToken });
         console.log('🔗 ProfileAPI.registerPushNotifications response:', response);
         return response;
+    },
+    unregisterPushNotifications: async () => {
+        const pushToken = await RegisterForPushNotificationsAsync();
+        const response = await PostToLambda('/user/device/delete', { deviceToken: pushToken });
+        console.log('🔗 ProfileAPI.unregisterPushNotifications response:', response);
+        return response;
     }
 };
