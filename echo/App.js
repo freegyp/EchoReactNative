@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
-import { useEffect } from 'react';
+import { StyleSheet, Text, View, Platform } from 'react-native';
+import { useEffect, useState } from 'react';
 import { Amplify } from 'aws-amplify';
 import { Authenticator, useAuthenticator } from "@aws-amplify/ui-react-native";
 import { fetchAuthSession, getCurrentUser } from 'aws-amplify/auth';
@@ -63,7 +63,43 @@ Notifications.setNotificationHandler({
   }),
 });
 
+async function clearAllNotifications() {
+  try {
+    // 🗑️ 移除通知栏里所有属于你 App 的通知
+    await Notifications.dismissAllNotificationsAsync();
+    
+    // 🔴 顺手把 App 图标上的小红点数字清零
+    await Notifications.setBadgeCountAsync(0);
+    
+    console.log("✅ All notifications cleared & badge reset.");
+  } catch (error) {
+    console.error("❌ Failed to clear notifications:", error);
+  }
+}
+
 export default function App() {
+  const [channels, setChannels] = useState([]);
+  const [notification, setNotification] = useState(undefined);
+
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      Notifications.getNotificationChannelsAsync().then(value => setChannels(value ?? []));
+    }
+    const notificationListener = Notifications.addNotificationReceivedListener(notification => {
+      setNotification(notification);
+    });
+
+    const responseListener = Notifications.addNotificationResponseReceivedListener(response => {
+      console.log(response);
+    });
+
+    clearAllNotifications();
+
+    return () => {
+      notificationListener.remove();
+      responseListener.remove();
+    };
+  }, []);
 
   return (
     <UpdateCheckHelper>
