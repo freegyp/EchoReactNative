@@ -16,7 +16,7 @@
       "echo"
     ],
     "ios": {
-      "buildNumber": "0.1",
+      "buildNumber": "2",
       "supportsTablet": true,
       "bundleIdentifier": "com.Pepster.echo",
       "appleTeamId": "GYX2A4CSX7",

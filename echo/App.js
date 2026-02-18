@@ -9,6 +9,7 @@ import config from './amplify_outputs.json';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
+import Purchases, { LOG_LEVEL } from 'react-native-purchases';
 
 import MainStack from '@/ui/navigators/MainStack';
 import { RegInfoContextProvider } from '@/wrappers/RegInfoContext';
@@ -99,6 +100,20 @@ export default function App() {
       notificationListener.remove();
       responseListener.remove();
     };
+  }, []);
+
+  useEffect(() => {
+    Purchases.setLogLevel(LOG_LEVEL.VERBOSE);
+
+    // Platform-specific API keys
+    const iosApiKey = 'test_dzULcBWOCoxWboBrPRJyIhoNktl';
+    const androidApiKey = 'test_dzULcBWOCoxWboBrPRJyIhoNktl';
+
+    if (Platform.OS === 'ios') {
+       Purchases.configure({apiKey: iosApiKey});
+    } else if (Platform.OS === 'android') {
+       Purchases.configure({apiKey: androidApiKey});
+    }
   }, []);
 
   return (
