@@ -106,7 +106,7 @@ export default function App() {
     Purchases.setLogLevel(LOG_LEVEL.VERBOSE);
 
     // Platform-specific API keys
-    const iosApiKey = 'test_dzULcBWOCoxWboBrPRJyIhoNktl';
+    const iosApiKey = 'appl_XAmpGXrEfBuhJwiLzUtWuGQvDSB';
     const androidApiKey = 'test_dzULcBWOCoxWboBrPRJyIhoNktl';
 
     if (Platform.OS === 'ios') {

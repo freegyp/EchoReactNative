@@ -12,6 +12,7 @@ import {
   // AsyncStorage,
 } from 'react-native';
 import { useAuthenticator } from "@aws-amplify/ui-react-native";
+import Purchases from 'react-native-purchases';
 
 import { ProfileAPI } from '@/api';
 import { LoadingScreen } from '@/ui/screens/LoadingScreen';
@@ -24,6 +25,16 @@ export const RegInfoContextProvider = (props) => {
   const [profileReady, setProfileReady] = useState(false);
   const [profile, setProfile] = useState(null);
   const [profileChecked, setProfileChecked] = useState(false);
+
+  const markFreeSubscription = useCallback(async () => {
+    const response = await ProfileAPI.markFreeSubscription();
+    if (response.statusCode === 404){
+      setProfile(null);
+    }else{
+      setProfile(response);
+    }
+    setProfileChecked(true);
+  }, [setProfileChecked, setProfile,]);
 
   const fetchProfile = useCallback(async () => {
     const response = await ProfileAPI.fetchProfile();
@@ -63,11 +74,33 @@ export const RegInfoContextProvider = (props) => {
 
   const signOutAndClearProfile = useCallback(async () => {
     await ProfileAPI.unregisterPushNotifications();
+    await Purchases.logOut();
     await signOut();
     setProfile(null);
     setProfileReady(false);
     setProfileChecked(false);
   }, [signOut, setProfile, setProfileReady, setProfileChecked]);
+
+  useEffect(() => {
+    if (profile){
+      (async () => {
+        try {
+          // 1. 初始化 SDK (如果你还没做的话)
+          if (!Purchases.isConfigured()) {
+             Purchases.configure({ apiKey: "appl_XAmpGXrEfBuhJwiLzUtWuGQvDSB" });
+          }
+      
+          // 2. 🔥 将苹果的匿名身份与你的业务 UUID 强行绑定 🔥
+          const { customerInfo, created } = await Purchases.logIn(profile._id);
+          
+          console.log("RevenueCat 身份绑定成功!", customerInfo);
+          
+        } catch (e) {
+          console.error("RevenueCat 绑定失败", e);
+        }
+      })();
+    }
+  }, [profile,]);
 
   useEffect(() => {
     fetchProfile();
@@ -89,7 +122,11 @@ export const RegInfoContextProvider = (props) => {
 
   const contextValue = useMemo(() => ({
     profileReady, profile, fetchProfile, updateProfile, registerProfile, signOutAndClearProfile,
-  }), [profileReady, profile, fetchProfile, updateProfile, registerProfile, signOutAndClearProfile]);
+    markFreeSubscription,
+  }), [
+    profileReady, profile, fetchProfile, updateProfile, registerProfile, signOutAndClearProfile,
+    markFreeSubscription,
+  ]);
 
   return (
     <RegInfoContext.Provider value={contextValue}>

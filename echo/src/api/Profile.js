@@ -1,6 +1,11 @@
 import { PostToLambda, GetFromLambda, RegisterForPushNotificationsAsync } from './base';
 
 export const ProfileAPI = {
+    markFreeSubscription: async () => {
+        const response = await GetFromLambda('/user/markfreepackage');
+        console.log('🔗 ProfileAPI.markFreeSubscription response:', response);
+        return response;
+    },
     fetchProfile: async () => {
         const response = await GetFromLambda('/user/profile');
         console.log('🔗 ProfileAPI.fetchProfile response:', response);

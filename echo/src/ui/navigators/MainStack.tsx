@@ -5,6 +5,7 @@ import { ChatDetailScreen } from '@/ui/screens/chats';
 import BottomTabs from './BottomTab';
 import { RegistrationScreen } from '@/ui/screens/RegistrationScreen';
 import { AddAccountScreen } from '@/ui/screens/AddAccountScreen';
+import { SubscriptionScreen } from '@/ui/screens/SubscriptionScreen';
 
 import { THEME } from '@/constants';
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
@@ -14,13 +15,14 @@ type RootStackParamList = {
   ChatDetail: any;
   AddAccount: any;
   Registration: undefined;
+  Subscription: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function ChatsStack() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const {profileReady} = useRegInfoContext();
+  const {profileReady, profile} = useRegInfoContext();
 
   useEffect(() => {
     if (!profileReady) {
@@ -28,19 +30,25 @@ export default function ChatsStack() {
         index: 0,
         routes: [{ name: 'Registration' }],
       });
+    }else if(!(profile as any).attributes?.subscription_tier){
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Subscription' }],
+      });
     }else{
       navigation.reset({
         index: 0,
         routes: [{ name: 'MainTabs' }],
       });
     }
-  }, [profileReady]);
+  }, [profileReady, profile]);
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME.colors.bg_paper } }}>
       <Stack.Screen name="MainTabs" component={BottomTabs} />
       <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
       <Stack.Screen name="AddAccount" component={AddAccountScreen} />
+      <Stack.Screen name="Subscription" component={SubscriptionScreen} />
       <Stack.Screen name="Registration" component={RegistrationScreen} />
     </Stack.Navigator>
   );
