@@ -6,6 +6,7 @@ import BottomTabs from './BottomTab';
 import { RegistrationScreen } from '@/ui/screens/RegistrationScreen';
 import { AddAccountScreen } from '@/ui/screens/AddAccountScreen';
 import { SubscriptionScreen } from '@/ui/screens/SubscriptionScreen';
+import { StoreScreen } from '@/ui/screens/StoreScreen';
 
 import { THEME } from '@/constants';
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
@@ -16,6 +17,7 @@ type RootStackParamList = {
   AddAccount: any;
   Registration: undefined;
   Subscription: undefined;
+  Store: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -50,6 +52,7 @@ export default function ChatsStack() {
       <Stack.Screen name="AddAccount" component={AddAccountScreen} />
       <Stack.Screen name="Subscription" component={SubscriptionScreen} />
       <Stack.Screen name="Registration" component={RegistrationScreen} />
+      <Stack.Screen name="Store" component={StoreScreen} />
     </Stack.Navigator>
   );
 }

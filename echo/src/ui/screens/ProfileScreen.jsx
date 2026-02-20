@@ -10,7 +10,7 @@ import { useNavigation } from '@react-navigation/native';
 import { 
   MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, ArrowRight,
   MoreHorizontal, Lock, ChevronRight, Camera, Coffee, Sun, Calendar, X, Check,
-  Mail, Phone, CheckCircle, MessageSquare, Link, Copy, Globe, LogOut
+  Mail, Phone, CheckCircle, MessageSquare, Link, Copy, Globe, LogOut, Coins, Crown
 } from 'lucide-react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -220,6 +220,101 @@ const styles = StyleSheet.create({
       fontSize: 12, 
       fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' 
     },
+    buyCreditsContainer: { 
+      marginTop: 16
+    },
+    buyCreditsButton: { 
+      flexDirection: 'row', 
+      alignItems: 'center', 
+      justifyContent: 'center', 
+      backgroundColor: '#fff', 
+      height: 56, 
+      borderRadius: 28, 
+      borderWidth: 2, 
+      borderColor: THEME.colors.accent, 
+      gap: 8 
+    },
+    buyCreditsText: { 
+      color: THEME.colors.accent, 
+      fontSize: 16, 
+      fontWeight: 'bold' 
+    },
+
+    assetCardsRow: { 
+      flexDirection: 'row', 
+      gap: 16, 
+      marginBottom: 40 
+    },
+    assetCard: { 
+      flex: 1, 
+      backgroundColor: '#fff', 
+      padding: 20, 
+      borderRadius: 24, 
+      borderWidth: 1, 
+      borderColor: THEME.colors.border, 
+      alignItems: 'center', 
+      justifyContent: 'center', 
+      shadowColor: '#000', 
+      shadowOffset: { width: 0, height: 2 }, 
+      shadowOpacity: 0.03, 
+      shadowRadius: 8, 
+      elevation: 2 
+    },
+    assetIconBoxSub: { 
+      width: 48, 
+      height: 48, 
+      borderRadius: 24, 
+      backgroundColor: '#f5e6e0', 
+      alignItems: 'center', 
+      justifyContent: 'center', 
+      marginBottom: 12 
+    },
+    assetIconBoxCred: { 
+      width: 48, 
+      height: 48, 
+      borderRadius: 24, 
+      backgroundColor: '#fff0e6', 
+      alignItems: 'center', 
+      justifyContent: 'center', 
+      marginBottom: 12, 
+      borderWidth: 1, 
+      borderColor: '#ffedd5' 
+    },
+    assetLabel: { 
+      fontSize: 10, 
+      fontWeight: 'bold', 
+      color: THEME.colors.text_secondary, 
+      textTransform: 'uppercase', 
+      letterSpacing: 1, 
+      marginBottom: 4 
+    },
+    assetValue: { 
+      fontSize: 18, 
+      fontWeight: '900', 
+      color: THEME.colors.text_primary 
+    },
+    subscriptionButtonContainer: { 
+      marginTop: 16, 
+      marginBottom: 16 
+    },
+    subscriptionButton: { 
+      flexDirection: 'row', 
+      alignItems: 'center', 
+      justifyContent: 'center', 
+      backgroundColor: THEME.colors.accent, 
+      height: 56, 
+      borderRadius: 28, 
+      shadowColor: '#fed7aa', 
+      shadowOffset: { width: 0, height: 4 }, 
+      shadowOpacity: 0.3, 
+      shadowRadius: 8, 
+      elevation: 4, 
+      gap: 8 
+    },
+    subscriptionButtonText: { 
+      color: '#fff', 
+      fontSize: 16, 
+    },
 });
 
 const getPlatformIcon = (id) => {
@@ -268,6 +363,14 @@ export function ProfileScreen() {
       await signOutAndClearProfile();
     }, [signOutAndClearProfile]);
 
+    const goToStore = useCallback(() => {
+      navigation.navigate('Store');
+    }, [navigation,]);
+
+    const goToSubscription = useCallback(() => {
+      navigation.navigate('Subscription');
+    }, [navigation,]);
+
     if (!profile) {
       return (
         <View style={styles.container}>
@@ -295,6 +398,26 @@ export function ProfileScreen() {
                 </View>
               </View>
             </View> */}
+
+            <View style={styles.assetCardsRow}>
+              {/* Subscription Status */}
+              <View style={styles.assetCard}>
+                <View style={styles.assetIconBoxSub}>
+                  <Crown size={24} color="#9c8980" />
+                </View>
+                <Text style={styles.assetLabel}>CURRENT PLAN</Text>
+                <Text style={styles.assetValue}>{`${profile?.attributes?.subscription_tier ?? ""}`.toUpperCase()}</Text>
+              </View>
+
+              {/* Credits Balance */}
+              <View style={styles.assetCard}>
+                <View style={styles.assetIconBoxCred}>
+                  <Coins size={24} color={THEME.colors.accent} />
+                </View>
+                <Text style={styles.assetLabel}>BALANCE</Text>
+                <Text style={styles.assetValue}>{`${profile?.attributes?.intro_credits ?? 0} Credits`}</Text>
+              </View>
+            </View>
     
             <View style={styles.formGroup}>
               <Text style={styles.label}>DISPLAY NAME</Text>
@@ -362,6 +485,20 @@ export function ProfileScreen() {
                   );
                 })
               }
+            </View>
+
+            <View style={styles.buyCreditsContainer}>
+              <TouchableOpacity onPress={goToStore} style={styles.buyCreditsButton} activeOpacity={0.8}>
+                <Coins size={20} color={THEME.colors.accent} />
+                <Text style={styles.buyCreditsText}>Buy Credits</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.subscriptionButtonContainer}>
+              <TouchableOpacity onPress={goToSubscription} style={styles.subscriptionButton} activeOpacity={0.8}>
+                <Crown size={20} color="#fff" />
+                <Text style={styles.subscriptionButtonText}>Upgrade to Pro</Text>
+              </TouchableOpacity>
             </View>
 
             <View style={styles.formGroup}>

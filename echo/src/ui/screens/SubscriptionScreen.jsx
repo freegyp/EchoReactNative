@@ -5,8 +5,7 @@ import {
   ActivityIndicator, Animated, Easing
 } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
 import { 
   MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, ArrowRight,
   MoreHorizontal, Lock, ChevronRight, Camera, Coffee, Sun, Calendar, X, Check,
@@ -72,7 +71,9 @@ const SUBSCRIPTION_FEATURES = [
 // ];
 
 export function SubscriptionScreen() {
-    const { markFreeSubscription } = useRegInfoContext();
+    const navigation = useNavigation();
+
+    const { markFreeSubscription, profile } = useRegInfoContext();
 
     const [packages, setPackages] = useState([]);
 
@@ -83,8 +84,12 @@ export function SubscriptionScreen() {
     const hasSelection = !!selectedPackage;
 
     const onClose = useCallback(() => {
-        markFreeSubscription();
-    }, [markFreeSubscription]);
+        if (!profile?.attributes?.subscription_tier){
+            markFreeSubscription();
+        }else{
+            navigation.goBack();
+        }
+    }, [markFreeSubscription, profile, navigation,]);
 
     const makePurchase = useCallback(async () => {
         try {
@@ -110,10 +115,7 @@ export function SubscriptionScreen() {
         (async () => {
             try{
                 const offerings = await Purchases.getOfferings();
-                console.log(offerings.current.monthly);
-                console.log(offerings.current.monthly.product.identifier);
-                console.log(offerings.current.threeMonth);
-                console.log(offerings.current.threeMonth.product.identifier);
+                console.log(offerings.all.credits);
                 setPackages([
                     {
                         id: offerings.current.monthly.product.identifier,
