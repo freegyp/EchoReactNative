@@ -5,6 +5,7 @@ import { Amplify } from 'aws-amplify';
 import { Authenticator, useAuthenticator } from "@aws-amplify/ui-react-native";
 import { fetchAuthSession, getCurrentUser } from 'aws-amplify/auth';
 import { NavigationContainer } from '@react-navigation/native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import config from './amplify_outputs.json';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -17,6 +18,7 @@ import { WSConnContextProvider } from '@/wrappers/WSConnContext';
 import { ContactsContextProvider } from '@/wrappers/ContactsContext'
 import { ChatContextProvider } from '@/wrappers/ChatContext';
 import { UpdateCheckHelper } from '@/wrappers/UpdateCheckHelper';
+import { OnboardingHelper } from '@/wrappers/OnboardingHelper';
 import { StageName } from '@/constants';
 
 // ------------------------------------------------------------------
@@ -117,23 +119,27 @@ export default function App() {
   }, []);
 
   return (
-    <UpdateCheckHelper>
-      <Authenticator.Provider>
-        <Authenticator>
-          <RegInfoContextProvider>
-            <WSConnContextProvider>
-              <ContactsContextProvider>
-                  <ChatContextProvider>
-                    <NavigationContainer>
-                      <MainStack />
-                    </NavigationContainer>
-                  </ChatContextProvider>
-              </ContactsContextProvider>
-            </WSConnContextProvider>
-          </RegInfoContextProvider>
-        </Authenticator>
-      </Authenticator.Provider>
-    </UpdateCheckHelper>
+    <SafeAreaProvider>
+      <UpdateCheckHelper>
+        <OnboardingHelper>
+          <Authenticator.Provider>
+            <Authenticator>
+              <RegInfoContextProvider>
+                <WSConnContextProvider>
+                  <ContactsContextProvider>
+                      <ChatContextProvider>
+                        <NavigationContainer>
+                          <MainStack />
+                        </NavigationContainer>
+                      </ChatContextProvider>
+                  </ContactsContextProvider>
+                </WSConnContextProvider>
+              </RegInfoContextProvider>
+            </Authenticator>
+          </Authenticator.Provider>
+        </OnboardingHelper>
+      </UpdateCheckHelper>
+    </SafeAreaProvider>
   );
 }
 

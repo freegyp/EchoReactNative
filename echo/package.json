@@ -15,7 +15,7 @@
     "@aws-amplify/ui-react-native": "^2.6.3",
     "@aws-sdk/client-lambda": "^3.946.0",
     "@expo-google-fonts/poppins": "^0.4.1",
-    "@react-native-async-storage/async-storage": "^2.2.0",
+    "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/netinfo": "^11.4.1",
     "@react-navigation/bottom-tabs": "^7.8.12",
     "@react-navigation/elements": "^2.9.2",
