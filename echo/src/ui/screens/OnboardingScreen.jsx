@@ -43,17 +43,17 @@ const ONBOARDING_STEPS = [
     {
       icon: Sparkles,
       title: "Not Another Swiping App.",
-      subtitle: "Meet Echo. Your personal AI Social Broker. We don't do endless feeds. We do high-value, curated introductions."
+      subtitle: "Meet Echo. We don't do endless feeds. You are backed by two elite AI agents working for you: 'Shadow' and 'The Broker'."
     },
     {
       icon: Fingerprint,
-      title: "Build Your Digital Twin.",
-      subtitle: "Converse with 'Shadow'. Our AI maps your psychological depth, visual assets, and true relationship goals."
+      title: "Meet Your 'Shadow'.",
+      subtitle: "If you share your thoughts and goals, our 'Shadow' agent listens. It maps your psychological depth and visual assets to understand exactly who you are."
     },
     {
       icon: Zap,
-      title: "Bilateral Dispatches.",
-      subtitle: "Zero noise. Spend 'Credits' only when the Broker finds a mathematically and psychologically perfect match."
+      title: "Command 'The Broker'.",
+      subtitle: "If you tell us who to find, the Broker scouts the network. Spend a 'Credit' only when a highly curated, mutual introduction is secured."
     }
 ];
 
