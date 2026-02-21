@@ -14,12 +14,15 @@ import {
 import useWebSocket, { ReadyState } from 'react-use-websocket';
 import { fetchAuthSession } from 'aws-amplify/auth';
 
+import { useRegInfoContext } from "./RegInfoContext";
 import { StageName } from '@/constants';
 
 export const WSConnContext = createContext(null);
 
 export const WSConnContextProvider = (props) => {
     const [socketUrl, setSocketUrl] = useState(null);
+
+    const { fetchProfile } = useRegInfoContext();
 
     // 1. 异步获取 Token 并准备 URL
     useEffect(() => {
@@ -55,6 +58,12 @@ export const WSConnContextProvider = (props) => {
         // 如果您不想手动拼 URL，也可以用 queryParams 选项（视库版本而定）
         // queryParams: { token: myToken } 
     }, !!socketUrl); // 👈 最后一个参数是 "connect" 开关，socketUrl 为空时不连
+
+    useEffect(() => {
+        if (lastJsonMessage?.type === "profile_updated") {
+            fetchProfile();
+        }
+    }, [lastJsonMessage, fetchProfile,]);
 
     const contextValue = useMemo(() => ({
         sendMessage,
