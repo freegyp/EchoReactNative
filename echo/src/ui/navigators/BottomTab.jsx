@@ -13,12 +13,12 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { 
     MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, 
     MoreHorizontal, Lock, ChevronRight, Camera, Coffee, Sun 
-  } from 'lucide-react-native';
-  import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+} from 'lucide-react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChatsScreen } from '@/ui/screens/chats';
-import { FriendsScreen } from '@/ui/screens/FriendsScreen';
-import { ProfileScreen } from '@/ui/screens/ProfileScreen';
+// import { ChatsScreen } from '@/ui/screens/chats';
+// import { FriendsScreen } from '@/ui/screens/FriendsScreen';
+// import { ProfileScreen } from '@/ui/screens/ProfileScreen';
 
 import { THEME } from '@/constants';
 
@@ -54,39 +54,28 @@ const styles = StyleSheet.create({
 export default function BottomTabs() {
     return (
         <Tab.Navigator
-            screenOptions={({ route }) => ({
-                headerShown: false,
-                tabBarStyle: styles.tabBar,
-                tabBarShowLabel: true,
-                tabBarLabelStyle: styles.tabLabel,
-                tabBarActiveTintColor: THEME.colors.accent,
-                tabBarInactiveTintColor: THEME.colors.text_secondary,
-                tabBarIcon: ({ focused, color, size }) => {
-                    let IconComponent;
-                    if (route.name === 'Chats') IconComponent = MessageCircle;
-                    else if (route.name === 'Friends') IconComponent = Heart;
-                    else if (route.name === 'Profile') IconComponent = UserCircle;
+            // screenOptions={({ route }) => ({
+            //     headerShown: false,
+            //     tabBarStyle: styles.tabBar,
+            //     tabBarShowLabel: true,
+            //     tabBarLabelStyle: styles.tabLabel,
+            //     tabBarActiveTintColor: THEME.colors.accent,
+            //     tabBarInactiveTintColor: THEME.colors.text_secondary,
+            //     tabBarIcon: ({ focused, color, size }) => {
+            //         let IconComponent;
+            //         // if (route.name === 'Chats') IconComponent = MessageCircle;
+            //         if (route.name === 'Friends') IconComponent = Heart;
+            //         // else if (route.name === 'Profile') IconComponent = UserCircle;
       
-                    return (
-                      <View style={[styles.tabIconContainer, focused && styles.tabIconActive]}>
-                        <IconComponent size={24} color={color} strokeWidth={focused ? 2.5 : 2} />
-                      </View>
-                    );
-                },
-            })}
+            //         return (
+            //           <View style={[styles.tabIconContainer, focused && styles.tabIconActive]}>
+            //             <IconComponent size={24} color={color} strokeWidth={focused ? 2.5 : 2} />
+            //           </View>
+            //         );
+            //     },
+            // })}
         >
-            <Tab.Screen
-                name="Chats"
-                component={ChatsScreen}
-            />
-            <Tab.Screen
-                name="Friends"
-                component={FriendsScreen}
-            />
-            <Tab.Screen
-                name="Profile"
-                component={ProfileScreen}
-            />
+            
         </Tab.Navigator>
     );
 }

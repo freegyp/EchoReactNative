@@ -13,61 +13,60 @@ import {
 
 import { ContactsAPI } from '@/api';
 import { useRegInfoContext } from "./RegInfoContext";
-import { useWSConnContext } from "./WSConnContext";
 
 export const ContactsContext = createContext(null);
 
 export const ContactsContextProvider = (props) => {
-    const { profile } = useRegInfoContext();
+    // const { profile } = useRegInfoContext();
 
-    const { lastJsonMessage } = useWSConnContext();
+    // const { lastJsonMessage } = useWSConnContext();
 
-    const [curUserLinks, setCurUserLinks] = useState([]);
+    // const [curUserLinks, setCurUserLinks] = useState([]);
 
-    const [contacts, setContacts] = useState([]);
+    // const [contacts, setContacts] = useState([]);
 
-    const addUserLink = useCallback(async (link) => {
-        const response = await ContactsAPI.addUserLink(link);
-        const fetchedLinks = await ContactsAPI.fetchUserLinks();
-        setCurUserLinks(fetchedLinks?.links ?? []);
-    }, [setCurUserLinks]);
+    // const addUserLink = useCallback(async (link) => {
+    //     const response = await ContactsAPI.addUserLink(link);
+    //     const fetchedLinks = await ContactsAPI.fetchUserLinks();
+    //     setCurUserLinks(fetchedLinks?.links ?? []);
+    // }, [setCurUserLinks]);
 
-    const removeUserLink = useCallback(async (link) => {
-        const response = await ContactsAPI.removeUserLink(link);
-        const fetchedLinks = await ContactsAPI.fetchUserLinks();
-        setCurUserLinks(fetchedLinks?.links ?? []);
-    }, [setCurUserLinks]);
+    // const removeUserLink = useCallback(async (link) => {
+    //     const response = await ContactsAPI.removeUserLink(link);
+    //     const fetchedLinks = await ContactsAPI.fetchUserLinks();
+    //     setCurUserLinks(fetchedLinks?.links ?? []);
+    // }, [setCurUserLinks]);
 
-    useEffect(() => {
-        (async () => {
-            if (profile){
-                const fetchedContacts = await ContactsAPI.fetchContacts();
-                setContacts(fetchedContacts?.contacts ?? []);
-            }
-        })();
-        (async () => {
-            if (profile){
-                const fetchedLinks = await ContactsAPI.fetchUserLinks();
-                setCurUserLinks(fetchedLinks?.links ?? []);
-            }
-        })();
-    }, [profile, setContacts, setCurUserLinks,]);
+    // useEffect(() => {
+    //     (async () => {
+    //         if (profile){
+    //             const fetchedContacts = await ContactsAPI.fetchContacts();
+    //             setContacts(fetchedContacts?.contacts ?? []);
+    //         }
+    //     })();
+    //     (async () => {
+    //         if (profile){
+    //             const fetchedLinks = await ContactsAPI.fetchUserLinks();
+    //             setCurUserLinks(fetchedLinks?.links ?? []);
+    //         }
+    //     })();
+    // }, [profile, setContacts, setCurUserLinks,]);
 
-    useEffect(() => {
-        if (lastJsonMessage && lastJsonMessage.type === "contacts_updated"){
-            (async () => {
-                const fetchedContacts = await ContactsAPI.fetchContacts();
-                setContacts(fetchedContacts?.contacts ?? []);
-            })();
-        }
-    }, [lastJsonMessage, setContacts]);
+    // useEffect(() => {
+    //     if (lastJsonMessage && lastJsonMessage.type === "contacts_updated"){
+    //         (async () => {
+    //             const fetchedContacts = await ContactsAPI.fetchContacts();
+    //             setContacts(fetchedContacts?.contacts ?? []);
+    //         })();
+    //     }
+    // }, [lastJsonMessage, setContacts]);
 
     const contextValue = useMemo(() => ({
-        contacts,
-        curUserLinks,
-        addUserLink,
-        removeUserLink,
-    }), [contacts, curUserLinks, addUserLink, removeUserLink]);
+        // contacts,
+        // curUserLinks,
+        // addUserLink,
+        // removeUserLink,
+    }), []);
 
     return (
         <ContactsContext.Provider value={contextValue}>

@@ -15,7 +15,7 @@ import {
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Purchases from 'react-native-purchases'
 
-import { useRegInfoContext } from '@/wrappers/RegInfoContext';
+// import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 
 import { THEME } from '@/constants';
 
@@ -73,7 +73,7 @@ const SUBSCRIPTION_FEATURES = [
 export function SubscriptionScreen() {
     const navigation = useNavigation();
 
-    const { markFreeSubscription, profile } = useRegInfoContext();
+    // const { markFreeSubscription, profile } = useRegInfoContext();
 
     const [packages, setPackages] = useState([]);
 
@@ -84,12 +84,12 @@ export function SubscriptionScreen() {
     const hasSelection = !!selectedPackage;
 
     const onClose = useCallback(() => {
-        if (!profile?.attributes?.subscription_tier){
-            markFreeSubscription();
-        }else{
-            navigation.goBack();
-        }
-    }, [markFreeSubscription, profile, navigation,]);
+        // if (!profile?.attributes?.subscription_tier){
+        //     markFreeSubscription();
+        // }else{
+        //     navigation.goBack();
+        // }
+    }, [ navigation,]);
 
     const makePurchase = useCallback(async () => {
         try {

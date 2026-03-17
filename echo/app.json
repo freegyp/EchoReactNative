@@ -16,9 +16,10 @@
       "echo"
     ],
     "ios": {
-      "buildNumber": "3",
+      "buildNumber": "5",
       "supportsTablet": true,
       "bundleIdentifier": "com.Pepster.echo",
+      "googleServicesFile": "./GoogleService-Info.plist",
       "appleTeamId": "GYX2A4CSX7",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -31,6 +32,7 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
+      "googleServicesFile": "./google-services.json",
       "package": "com.Pepster.echo",
       "permissions": [
         "android.permission.RECORD_AUDIO",
@@ -54,7 +56,20 @@
           "cameraPermission": "Echo accesses your camera to let you share them with Scout AI Agent to evaluate your assets."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      "@react-native-firebase/crashlytics",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "static",
+            "buildReactNativeFromSource": true
+          }
+        }
+      ],
+      "@react-native-google-signin/google-signin"
     ],
     "runtimeVersion": {
       "policy": "appVersion"

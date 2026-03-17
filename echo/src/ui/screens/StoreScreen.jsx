@@ -14,7 +14,7 @@ import {
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Purchases from 'react-native-purchases'
 
-import { useRegInfoContext } from '@/wrappers/RegInfoContext';
+// import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 
 import { THEME } from '@/constants';
 
@@ -119,7 +119,7 @@ const formatCreditPackages = (rcPackages) => {
 export function StoreScreen() {
     const navigation = useNavigation();
 
-    const { profile } = useRegInfoContext();
+    // const { profile } = useRegInfoContext();
 
     const [creditPackages, setCreditPackages] = useState([]);
     const [selectedPkgId, setSelectedPkgId] = useState(null);
@@ -175,7 +175,7 @@ export function StoreScreen() {
             </TouchableOpacity>
             <View style={[styles.proBadge, { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: '#ffedd5' }]}>
               <Coins size={14} color={THEME.colors.accent} />
-              <Text style={styles.proBadgeText}>{`${profile?.attributes?.intro_credits ?? 0} CREDITS`}</Text>
+              <Text style={styles.proBadgeText}>{`${ 0} CREDITS`}</Text>
             </View>
           </View>
   

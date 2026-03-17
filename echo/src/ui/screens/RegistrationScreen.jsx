@@ -1,295 +1,267 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, use } from 'react';
 import { 
-  StyleSheet, View, Text, TouchableOpacity, TextInput, ScrollView, 
-  SafeAreaView, StatusBar, Platform, KeyboardAvoidingView, Image 
+  StyleSheet, Text, View, ScrollView, TextInput, 
+  TouchableOpacity, KeyboardAvoidingView, 
+  Platform, ActivityIndicator, Alert
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { 
+  MessageSquare, Users, UserCircle, Send, Lock, Unlock,
+  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, 
+  CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, 
+  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2
+} from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
+
+// --- React Navigation Imports ---
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { 
-  MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, 
-  MoreHorizontal, Lock, ChevronRight, Camera, Coffee, Sun, Calendar,
-  ArrowRight
-} from 'lucide-react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useRegInfoContext } from '@/wrappers/RegInfoContext';
+// --- Reanimated & BlurView Imports ---
+import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
+import { BlurView } from 'expo-blur';
+
 import { THEME } from '@/constants';
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: THEME.colors.bg_paper,
-    },
-    scrollContent: {
-        padding: 24,
-        paddingBottom: 100,
-    },
+  // Shared Typography & Layout
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
+  dateText: { fontSize: 10, color: THEME.colors.text_secondary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
 
-    authContainer: {
-        padding: 32,
-        minHeight: '100%',
-        justifyContent: 'center',
-    },
-    authHeader: {
-        alignItems: 'center',
-        marginBottom: 40,
-    },
-    logoCircle: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
-        backgroundColor: '#fff',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 20,
-        shadowColor: '#fed7aa',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.5,
-        shadowRadius: 16,
-        elevation: 8,
-        borderWidth: 1,
-        borderColor: THEME.colors.border,
-    },
-    authTitle: {
-        fontSize: 28,
-        fontWeight: 'bold',
-        color: THEME.colors.text_primary,
-        marginBottom: 8,
-    },
-    authSubtitle: {
-        fontSize: 16,
-        color: THEME.colors.text_secondary,
-        fontWeight: '500',
-    },
-    formSection: {
-        marginBottom: 32,
-    },
-    authInput: {
-        backgroundColor: '#fff',
-        padding: 18,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: 'transparent',
-        fontSize: 16,
-        fontWeight: 'bold',
-        color: THEME.colors.text_primary,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.02,
-        shadowRadius: 4,
-        elevation: 1,
-    },
-    authInputWithIcon: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#fff',
-        paddingHorizontal: 18,
-        paddingVertical: 14, // slightly less padding for wrapper
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: 'transparent',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.02,
-        shadowRadius: 4,
-        elevation: 1,
-    },
-    authInputFlex: {
-        flex: 1,
-        fontSize: 16,
-        fontWeight: 'bold',
-        color: THEME.colors.text_primary,
-        paddingVertical: 4,
-    },
+  // --- Login Screen Styles ---
+  loginContainer: { flex: 1, backgroundColor: THEME.colors.bg_paper, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  loginOrb: { position: 'absolute', borderRadius: 150 },
+  loginOrbTop: { top: '-10%', left: '-20%', width: 300, height: 300, backgroundColor: '#ff9f89', opacity: 0.25 },
+  loginOrbBottom: { bottom: '-10%', right: '-10%', width: 250, height: 250, backgroundColor: '#ff7e67', opacity: 0.2 },
+  loginOrbCenter: { top: '50%', left: '50%', transform: [{translateX: -125}, {translateY: -125}], width: 250, height: 250, backgroundColor: '#ff9f89', opacity: 0.2 },
+  loginContent: { width: '100%', maxWidth: 360, alignItems: 'center', zIndex: 10 },
+  loginLogoBox: { width: 80, height: 80, borderRadius: 24, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginBottom: 32, borderWidth: 1, borderColor: '#ffedd5', elevation: 8, shadowColor: '#ff9f89', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 12 },
+  loginTitle: { fontSize: 36, fontWeight: '900', color: THEME.colors.text_primary, marginBottom: 8, letterSpacing: -0.5 },
+  loginSubtitle: { fontSize: 16, fontWeight: '500', color: THEME.colors.text_secondary, marginBottom: 48, textAlign: 'center' },
+  loginBtnContainer: { width: '100%', gap: 16 },
+  appleBtn: { width: '100%', height: 56, borderRadius: 28, backgroundColor: '#1A1A1A', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
+  appleBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  googleBtn: { width: '100%', height: 56, borderRadius: 28, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e5e5e5', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 3 },
+  googleBtnText: { color: '#333', fontSize: 16, fontWeight: '600' },
+  loginFooterText: { marginTop: 48, fontSize: 12, color: '#a8a29e', textAlign: 'center', lineHeight: 20, paddingHorizontal: 16 },
 
-    formGroup: {
-        marginBottom: 24,
-    },
-    label: {
-        fontSize: 12,
-        fontWeight: 'bold',
-        color: THEME.colors.text_secondary,
-        marginBottom: 8,
-        marginLeft: 4,
-        letterSpacing: 1,
-    },
-
-    genderRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        gap: 10,
-    },
-    genderButton: {
-        flex: 1,
-        paddingVertical: 14,
-        borderRadius: 16,
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: 'transparent',
-    },
-    genderButtonInactive: {
-        backgroundColor: '#fff',
-        borderColor: THEME.colors.border,
-    },
-    genderButtonActive: {
-        backgroundColor: THEME.colors.bg_contrast,
-        borderColor: THEME.colors.bg_contrast,
-        shadowColor: '#fed7aa',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.5,
-        shadowRadius: 8,
-        elevation: 4,
-    },
-    genderText: {
-        fontSize: 13,
-        fontWeight: 'bold',
-    },
-    genderTextInactive: {
-        color: THEME.colors.text_secondary,
-    },
-    genderTextActive: {
-        color: '#fff',
-    },
-    // Auth Footer
-    authFooter: {
-        alignItems: 'center',
-    },
-    registerButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '100%',
-        paddingVertical: 18,
-        borderRadius: 24,
-        gap: 8,
-    },
-    registerButtonActive: {
-        backgroundColor: THEME.colors.text_primary, // Dark brown button for contrast
-        shadowColor: '#5c4033',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 4,
-    },
-    registerButtonDisabled: {
-        backgroundColor: '#e7e5e4',
-    },
-    registerButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: 'bold',
-        letterSpacing: 0.5,
-    },
+  // --- Onboarding Screen Styles ---
+  onboardingContainer: { flex: 1, padding: 24, paddingTop: Platform.OS === 'ios' ? 40 : 24 },
+  processingContainerFull: { flex: 1, backgroundColor: THEME.colors.bg_paper, alignItems: 'center', justifyContent: 'center' },
+  onboardingProgressHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 48 },
+  onboardingDot: { height: 6, borderRadius: 3 },
+  onboardingDotActive: { width: 32, backgroundColor: THEME.colors.accent },
+  onboardingDotPast: { width: 16, backgroundColor: 'rgba(255, 126, 103, 0.4)' },
+  onboardingDotFuture: { width: 16, backgroundColor: '#f0dcd3' },
+  onboardingProgressText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 2 },
+  onboardingContent: { flex: 1, justifyContent: 'center' },
+  stepContainer: { flex: 1 },
+  stepContainerCenter: { flex: 1, justifyContent: 'center' },
+  stepTitle: { fontSize: 32, fontWeight: '900', color: THEME.colors.text_primary, marginBottom: 8 },
+  stepSubtitle: { fontSize: 14, color: THEME.colors.text_secondary },
+  obInput: { backgroundColor: '#fff', borderWidth: 2, borderColor: 'transparent', borderRadius: 16, padding: 16, fontSize: 18, color: THEME.colors.text_primary, marginTop: 8 },
+  obGenderBtn: { flex: 1, paddingVertical: 14, borderRadius: 16, borderWidth: 2, borderColor: 'transparent', backgroundColor: '#fff', alignItems: 'center' },
+  obGenderBtnActive: { borderColor: THEME.colors.accent, backgroundColor: '#fff9f2' },
+  obGenderBtnText: { fontSize: 14, fontWeight: 'bold', color: '#9c8980' },
+  obGenderBtnTextActive: { color: THEME.colors.accent },
+  chatBubble: { backgroundColor: '#fff', padding: 24, borderRadius: 32, borderTopLeftRadius: 4, borderWidth: 1, borderColor: '#ffedd5', marginBottom: 32, maxWidth: '95%' },
+  chatBubbleText: { fontSize: 24, fontWeight: '900', color: THEME.colors.text_primary, lineHeight: 32 },
+  obTextArea: { fontSize: 20, color: THEME.colors.text_primary, borderBottomWidth: 1.5, borderBottomColor: 'rgba(156, 137, 128, 0.2)', paddingBottom: 16, minHeight: 100, textAlignVertical: 'top' },
+  tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  obTagBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: '#fff', borderWidth: 1, borderColor: '#f0dcd3' },
+  obTagBtnActive: { backgroundColor: THEME.colors.accent, borderColor: THEME.colors.accent },
+  obTagBtnText: { fontSize: 14, fontWeight: 'bold', color: '#9c8980' },
+  obTagBtnTextActive: { color: '#fff' },
+  onboardingFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 32, paddingBottom: Platform.OS === 'ios' ? 20 : 0 },
+  obBackBtn: { paddingVertical: 12, paddingHorizontal: 16 },
+  obBackBtnText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_secondary },
+  obNextBtn: { height: 56, paddingHorizontal: 32, borderRadius: 28, backgroundColor: THEME.colors.bg_contrast, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  obNextBtnText: { fontSize: 18, fontWeight: 'bold', color: '#fff' },
+  disabledBtn: { backgroundColor: THEME.colors.bg_disabled },
+  disabledBtnText: { color: THEME.colors.text_disabled },
 });
 
-export function RegistrationScreen({ navigation }) {
-    const [name, setName] = useState('');
-    const [dob, setDob] = useState('');
-    const [gender, setGender] = useState('');
-    const insets = useSafeAreaInsets();
-
-    const { registerProfile }  = useRegInfoContext();
+export const RegistrationScreen = ({  }) => {
+    const [step, setStep] = useState(1);
+    const [isProcessing, setIsProcessing] = useState(false);
+    const [formData, setFormData] = useState({
+      name: '',
+      gender: '',
+      dob: '',
+      locationInfo: '',
+      sundayInfo: '',
+      stateTags: []
+    });
   
-    const handleRegister = useCallback(async () => {
-      if (name && dob && gender) {
-        await registerProfile({
-          basic_info: {
-            name, dob, gender
+    const AVAILABLE_TAGS = [
+      '#QuietQuitting', '#AmateurBarista', '#HustleHard', 
+      '#CoffeeThenWine', '#DigitalNomad', '#PeopleWatcher', 
+      '#MidnightEmo', '#Romantic', '#CityWalker'
+    ];
+  
+    const handleTagToggle = useCallback((tag) => {
+        setFormData(prev => {
+          if (prev.stateTags.includes(tag)) {
+            return { ...prev, stateTags: prev.stateTags.filter(t => t !== tag) };
           }
+          if (prev.stateTags.length >= 3) return prev; // Max 3 tags
+          return { ...prev, stateTags: [...prev.stateTags, tag] };
         });
-      }
-    }, [name, dob, gender]);
+      }, [setFormData]);
+  
+    const nextStep = useCallback(() => {
+        if (step < 4) {
+          setStep(step + 1);
+        } else {
+          setIsProcessing(true);
+          setTimeout(() => {
+            setIsProcessing(false);
+          //   onComplete(formData);
+          }, 2500);
+        }
+      }, [step, setStep, setIsProcessing]);
+  
+    const isStepValid = () => {
+      if (step === 1) return formData.name.trim() !== '' && formData.gender !== '' && formData.dob !== '';
+      if (step === 2) return formData.locationInfo.trim() !== '';
+      if (step === 3) return formData.sundayInfo.trim() !== '';
+      if (step === 4) return formData.stateTags.length > 0;
+      return true;
+    };
+  
+    if (isProcessing) {
+      return (
+        <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.processingContainerFull}>
+          <View style={[styles.loginOrb, styles.loginOrbCenter]} />
+          <BrainCircuit size={48} color={THEME.colors.accent} strokeWidth={1.5} style={{marginBottom: 24}} />
+          <Text style={styles.loginTitle}>Building Soul Map...</Text>
+          <Text style={styles.loginSubtitle}>Extracting entities & matching nodes</Text>
+        </Animated.View>
+      );
+    }
   
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
-          <ScrollView contentContainerStyle={styles.authContainer}>
+      <SafeAreaView style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
+        <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+          <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.onboardingContainer}>
             
-            {/* Header */}
-            <View style={styles.authHeader}>
-              <View style={styles.logoCircle}>
-                <Sun size={40} color={THEME.colors.accent} />
+            {/* Progress Indicator */}
+            <View style={styles.onboardingProgressHeader}>
+              <View style={{flexDirection: 'row', gap: 8}}>
+                {[1, 2, 3, 4].map(i => (
+                  <View key={i} style={[styles.onboardingDot, i === step ? styles.onboardingDotActive : (i < step ? styles.onboardingDotPast : styles.onboardingDotFuture)]} />
+                ))}
               </View>
-              <Text style={styles.authTitle}>Create Account</Text>
-              <Text style={styles.authSubtitle}>Start your journey ✨</Text>
+              <Text style={styles.onboardingProgressText}>
+                {step === 1 ? 'Identity' : step === 4 ? 'Vibe' : 'Soul Seed'}
+              </Text>
             </View>
   
-            {/* Form */}
-            <View style={styles.formSection}>
+            <View style={styles.onboardingContent}>
+              {step === 1 && (
+                <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainer}>
+                  <Text style={styles.stepTitle}>Who are you?</Text>
+                  <Text style={styles.stepSubtitle}>Let's establish your baseline.</Text>
+                  
+                  <View style={{marginTop: 32, gap: 24}}>
+                    <View>
+                      <Text style={styles.labelText}>Name</Text>
+                      <TextInput value={formData.name} onChangeText={t => setFormData({...formData, name: t})} placeholder="What should we call you?" placeholderTextColor={THEME.colors.text_disabled} style={styles.obInput} />
+                    </View>
+  
+                    <View>
+                      <Text style={styles.labelText}>Gender</Text>
+                      <View style={{flexDirection: 'row', gap: 12, marginTop: 8}}>
+                        {['Male', 'Female', 'Other'].map(g => (
+                          <TouchableOpacity key={g} onPress={() => setFormData({...formData, gender: g})} style={[styles.obGenderBtn, formData.gender === g ? styles.obGenderBtnActive : {}]}>
+                            <Text style={[styles.obGenderBtnText, formData.gender === g ? styles.obGenderBtnTextActive : {}]}>{g}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+  
+                    <View>
+                      <Text style={styles.labelText}>Date of Birth</Text>
+                      <TextInput value={formData.dob} onChangeText={t => setFormData({...formData, dob: t})} placeholder="YYYY-MM-DD" placeholderTextColor={THEME.colors.text_disabled} keyboardType="numeric" style={styles.obInput} />
+                    </View>
+                  </View>
+                </Animated.View>
+              )}
+  
+              {step === 2 && (
+                <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainerCenter}>
+                  <View style={styles.labelRow}>
+                    <Sparkles size={16} color={THEME.colors.accent} />
+                    <Text style={[styles.labelText, {color: THEME.colors.accent}]}>Extracting: Location & Role</Text>
+                  </View>
+                  
+                  <View style={styles.chatBubble}>
+                    <Text style={styles.chatBubbleText}>"Most workdays, which corner of which city are you haunting?"</Text>
+                  </View>
+  
+                  <TextInput value={formData.locationInfo} onChangeText={t => setFormData({...formData, locationInfo: t})} placeholder="e.g. Grinding in NYC, daylighting as a PM, hitting the gym by night..." placeholderTextColor="rgba(156, 137, 128, 0.4)" multiline autoFocus style={styles.obTextArea} />
+                </Animated.View>
+              )}
+  
+              {step === 3 && (
+                <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainerCenter}>
+                  <View style={styles.labelRow}>
+                    <Sparkles size={16} color={THEME.colors.accent} />
+                    <Text style={[styles.labelText, {color: THEME.colors.accent}]}>Extracting: Lifestyle</Text>
+                  </View>
+                  
+                  <View style={styles.chatBubble}>
+                    <Text style={styles.chatBubbleText}>"A wide open Sunday afternoon. What's your default mode?"</Text>
+                  </View>
+  
+                  <TextInput value={formData.sundayInfo} onChangeText={t => setFormData({...formData, sundayInfo: t})} placeholder="e.g. Finding a quiet indie cafe to read, or cycling by the river..." placeholderTextColor="rgba(156, 137, 128, 0.4)" multiline autoFocus style={styles.obTextArea} />
+                </Animated.View>
+              )}
+  
+              {step === 4 && (
+                <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainerCenter}>
+                  <View style={styles.labelRow}>
+                    <Cpu size={16} color={THEME.colors.accent} />
+                    <Text style={[styles.labelText, {color: THEME.colors.accent}]}>Extracting: Vibe Nodes</Text>
+                  </View>
+                  
+                  <View style={styles.chatBubble}>
+                    <Text style={styles.chatBubbleText}>"Pick up to three tags that capture your current era."</Text>
+                  </View>
+                  
+                  <Text style={[styles.labelText, {marginBottom: 16, marginTop: -8}]}>Select up to 3 tags</Text>
+                  
+                  <View style={styles.tagsContainer}>
+                    {AVAILABLE_TAGS.map(tag => {
+                      const isSelected = formData.stateTags.includes(tag);
+                      return (
+                        <TouchableOpacity key={tag} onPress={() => handleTagToggle(tag)} style={[styles.obTagBtn, isSelected ? styles.obTagBtnActive : {}]}>
+                          <Text style={[styles.obTagBtnText, isSelected ? styles.obTagBtnTextActive : {}]}>{tag}</Text>
+                        </TouchableOpacity>
+                      )
+                    })}
+                  </View>
+                </Animated.View>
+              )}
+            </View>
+  
+            {/* Footer Actions */}
+            <View style={styles.onboardingFooter}>
+              {step > 1 ? (
+                <TouchableOpacity onPress={() => setStep(step - 1)} style={styles.obBackBtn}>
+                  <Text style={styles.obBackBtnText}>Back</Text>
+                </TouchableOpacity>
+              ) : <View />}
               
-              {/* Name Input */}
-              <View style={styles.formGroup}>
-                <Text style={styles.label}>FULL NAME</Text>
-                <TextInput 
-                  style={styles.authInput}
-                  placeholder="e.g. Alex Chen"
-                  placeholderTextColor={THEME.colors.text_disabled}
-                  value={name}
-                  onChangeText={setName}
-                />
-              </View>
-  
-              {/* DOB Input */}
-              <View style={styles.formGroup}>
-                <Text style={styles.label}>DATE OF BIRTH</Text>
-                <View style={styles.authInputWithIcon}>
-                  <Calendar size={20} color={THEME.colors.text_secondary} style={{ marginRight: 12 }} />
-                  <TextInput 
-                    style={styles.authInputFlex}
-                    placeholder="YYYY-MM-DD"
-                    placeholderTextColor={THEME.colors.text_disabled}
-                    value={dob}
-                    onChangeText={setDob}
-                    keyboardType="numbers-and-punctuation"
-                  />
-                </View>
-              </View>
-  
-              {/* Gender Selection */}
-              <View style={styles.formGroup}>
-                <Text style={styles.label}>GENDER</Text>
-                <View style={styles.genderRow}>
-                  {['Male', 'Female', 'Non-binary'].map((option) => {
-                    const isActive = gender === option;
-                    return (
-                      <TouchableOpacity 
-                        key={option}
-                        style={[
-                          styles.genderButton,
-                          isActive ? styles.genderButtonActive : styles.genderButtonInactive
-                        ]}
-                        onPress={() => setGender(option)}
-                      >
-                        <Text style={[
-                          styles.genderText,
-                          isActive ? styles.genderTextActive : styles.genderTextInactive
-                        ]}>{option}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-  
-            </View>
-  
-            {/* Submit Button */}
-            <View style={styles.authFooter}>
-              <TouchableOpacity 
-                style={[
-                  styles.registerButton,
-                  (name && dob && gender) ? styles.registerButtonActive : styles.registerButtonDisabled
-                ]}
-                onPress={handleRegister}
-                disabled={!name || !dob || !gender}
-              >
-                <Text style={styles.registerButtonText}>Join Now</Text>
-                <ArrowRight size={20} color="#fff" />
+              <TouchableOpacity onPress={nextStep} disabled={!isStepValid()} style={[styles.obNextBtn, !isStepValid() && styles.disabledBtn]}>
+                <Text style={[styles.obNextBtnText, !isStepValid() && styles.disabledBtnText]}>{step === 4 ? 'Complete' : 'Continue'}</Text>
+                {step < 4 && <ArrowRight size={18} color={isStepValid() ? '#fff' : THEME.colors.text_disabled} />}
               </TouchableOpacity>
             </View>
   
-          </ScrollView>
+          </Animated.View>
         </KeyboardAvoidingView>
-      </View>
+      </SafeAreaView>
     );
-  }
+  };

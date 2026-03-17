@@ -2,11 +2,11 @@ export const StageName = 'dev';
 
 export const THEME = {
     colors: {
-        bg_contrast: '#ff9f89',    // 珊瑚蜜桃色
-        bg_paper: '#fff9f2',       // 暖奶油白
-        bg_card: '#ffffff',        // 纯白
-        bg_warm: '#ffeadd',        // 浅杏色
-        bg_disabled: '#f5f5f4',    // 禁用/未选中
+        bg_contrast: "#ff9f89",    
+        bg_paper: "#fff9f2",        
+        bg_card: "#ffffff",         
+        bg_warm: "#ffeadd",         
+        bg_disabled: "#f5f5f4",  
         
         border: '#f0dcd3',         // 极淡的粉棕色
         divider: '#f5e6e0',
@@ -17,6 +17,7 @@ export const THEME = {
         text_disabled: '#a8a29e',  // 禁用文字
         
         accent: '#ff7e67',         // 西柚红
+        accent_bg: "#ff7e67",
         
         // Platform Colors
         whatsapp: '#10b981',       // Emerald 500
