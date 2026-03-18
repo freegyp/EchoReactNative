@@ -1,0 +1,146 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { 
+  StyleSheet, Text, View, ScrollView, TextInput, 
+  TouchableOpacity, KeyboardAvoidingView, 
+  Platform, ActivityIndicator, Alert, Modal
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { 
+  MessageSquare, Users, UserCircle, Send, Lock, Unlock,
+  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, 
+  CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, 
+  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2
+} from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
+
+// --- React Navigation Imports ---
+import { NavigationContainer } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+
+// --- Reanimated & BlurView Imports ---
+import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
+import { BlurView } from 'expo-blur';
+
+import { THEME } from '@/constants';
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: THEME.colors.bg_paper },
+    fullScreenOverlay: { flex: 1, backgroundColor: THEME.colors.bg_paper, position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 100 },
+    screenContainer: { flex: 1 },
+    screenContent: { padding: 24, paddingBottom: 100 }, 
+    section: { marginBottom: 32 },
+    flexBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+
+    // Shared Typography & Layout
+    labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+    labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
+    dateText: { fontSize: 10, color: THEME.colors.text_secondary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+    monoText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: THEME.colors.text_secondary },
+
+    // --- Coach Screen Specifics ---
+    coachScrollContent: { padding: 24, paddingBottom: 40, flexGrow: 1 },
+    whisperCard: { backgroundColor: THEME.colors.accent_bg, borderRadius: 32, padding: 24, marginBottom: 32 },
+    whisperTag: { fontSize: 12, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1, color: 'rgba(255,255,255,0.9)' },
+    whisperTitle: { fontSize: 20, fontWeight: 'bold', color: '#fff', marginVertical: 8, lineHeight: 28 },
+    coachMiddleSection: { flex: 1, justifyContent: 'center' },
+    typingContainer: { alignItems: 'center', justifyContent: 'center', marginVertical: 40 },
+    focusCard: { backgroundColor: '#fff', borderRadius: 32, padding: 24, borderWidth: 2, borderColor: '#ffedd5' },
+    focusCardTag: { backgroundColor: '#f5f5f4', alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 16, marginBottom: 16 },
+    focusCardTagText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_secondary },
+    focusCardAnswer: { fontSize: 16, color: THEME.colors.text_primary, lineHeight: 24, marginBottom: 24 },
+    focusCardCloseBtn: { width: '100%', height: 48, borderRadius: 16, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center' },
+    focusCardCloseText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary },
+    pillBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 16, padding: 16, marginBottom: 12 },
+    pillIconWrapper: { width: 32, height: 32, borderRadius: 16, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+    pillText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary },
+    coachInputSafeArea: { backgroundColor: 'rgba(255,255,255,0.9)', borderTopWidth: 1, borderTopColor: THEME.colors.border },
+    coachInputContainer: { padding: 16, flexDirection: 'row', alignItems: 'center' },
+    coachInput: { flex: 1, height: 48, backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 24, paddingHorizontal: 20, fontSize: 16, color: THEME.colors.text_primary, marginRight: 8 },
+    coachSendBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+
+    searchBtnActive: { backgroundColor: THEME.colors.accent_bg, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
+    searchBtnInactive: { backgroundColor: '#f5f5f4' },
+});
+
+export const CoachScreen = () => {
+    const [sosQuery, setSosQuery] = useState('');
+    const [activeFocusCard, setActiveFocusCard] = useState(null);
+    const [isTyping, setIsTyping] = useState(false);
+  
+    const MOCK_PILLS = [
+      { icon: Activity, text: "Analyze my recent mood" },
+      { icon: Users, text: "How to approach Elena?" }
+    ];
+  
+    const handleAsk = (queryText) => {
+      if (!queryText.trim()) return;
+      setSosQuery(''); setIsTyping(true);
+      setTimeout(() => {
+        setIsTyping(false);
+        setActiveFocusCard({ query: queryText, answer: "Send a brief, low-stakes message about a shared context. Keep it under 2 sentences." });
+      }, 1500);
+    };
+  
+    return (
+      <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+        <View style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
+          <ScrollView style={{flex: 1}} contentContainerStyle={styles.screenContent}>
+            <View style={styles.whisperCard}>
+              <View style={styles.labelRow}>
+                <Sun size={18} color="rgba(255,255,255,0.7)" />
+                <Text style={styles.whisperTag}>Daily Whisper</Text>
+              </View>
+              <Text style={styles.whisperTitle}>"Your boundary is a filter, not a wall."</Text>
+            </View>
+  
+            <View style={styles.coachMiddleSection}>
+              {isTyping ? (
+                <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.typingContainer}>
+                  <ActivityIndicator size="large" color={THEME.colors.accent} />
+                  <Text style={[styles.labelText, { marginTop: 12 }]}>Coach is reflecting...</Text>
+                </Animated.View>
+              ) : activeFocusCard ? (
+                <Animated.View entering={FadeInDown} style={styles.focusCard}>
+                  <View style={styles.focusCardTag}>
+                    <Text style={styles.focusCardTagText}>You asked: "{activeFocusCard.query}"</Text>
+                  </View>
+                  <Text style={styles.focusCardAnswer}>{activeFocusCard.answer}</Text>
+                  <TouchableOpacity onPress={() => setActiveFocusCard(null)} style={styles.focusCardCloseBtn}>
+                    <Text style={styles.focusCardCloseText}>Close / Got it</Text>
+                  </TouchableOpacity>
+                </Animated.View>
+              ) : (
+                <Animated.View entering={FadeIn} style={{width: '100%', maxWidth: 320, alignSelf: 'center'}}>
+                  <Text style={[styles.labelText, { textAlign: 'center', marginBottom: 24 }]}>Quick Actions</Text>
+                  {MOCK_PILLS.map((pill, i) => {
+                    const Icon = pill.icon;
+                    return (
+                      <TouchableOpacity key={i} onPress={() => handleAsk(pill.text)} style={styles.pillBtn}>
+                        <View style={styles.pillIconWrapper}>
+                          <Icon size={16} color={THEME.colors.text_primary} />
+                        </View>
+                        <Text style={styles.pillText}>{pill.text}</Text>
+                      </TouchableOpacity>
+                    )
+                  })}
+                </Animated.View>
+              )}
+            </View>
+          </ScrollView>
+  
+          <SafeAreaView style={styles.coachInputSafeArea} edges={['bottom']}>
+            <View style={styles.coachInputContainer}>
+              <TextInput 
+                value={sosQuery} onChangeText={setSosQuery} onSubmitEditing={() => handleAsk(sosQuery)}
+                placeholder="What's on your mind?" placeholderTextColor={THEME.colors.text_disabled}
+                style={styles.coachInput} returnKeyType="send"
+              />
+              <TouchableOpacity onPress={() => handleAsk(sosQuery)} style={[styles.coachSendBtn, sosQuery ? styles.searchBtnActive : styles.searchBtnInactive]}>
+                <Send size={18} color={sosQuery ? "#fff" : THEME.colors.text_disabled} />
+              </TouchableOpacity>
+            </View>
+          </SafeAreaView>
+        </View>
+      </KeyboardAvoidingView>
+    );
+  };

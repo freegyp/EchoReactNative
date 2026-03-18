@@ -15,7 +15,7 @@ import {
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Purchases from 'react-native-purchases'
 
-// import { useRegInfoContext } from '@/wrappers/RegInfoContext';
+import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 
 import { THEME } from '@/constants';
 

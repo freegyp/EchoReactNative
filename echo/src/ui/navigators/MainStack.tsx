@@ -7,6 +7,7 @@ import { RegistrationScreen } from '@/ui/screens/RegistrationScreen';
 import { AddAccountScreen } from '@/ui/screens/AddAccountScreen';
 import { SubscriptionScreen } from '@/ui/screens/SubscriptionScreen';
 import { StoreScreen } from '@/ui/screens/StoreScreen';
+import { ProfileSettingsScreen } from '@/ui/screens/ProfileSettingsScreen';
 
 import { THEME } from '@/constants';
 // import { useRegInfoContext } from '@/wrappers/RegInfoContext';
@@ -18,40 +19,21 @@ type RootStackParamList = {
   Registration: undefined;
   Subscription: undefined;
   Store: undefined;
+  ProfileSettings: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function MainStack() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  // const {profileReady, profile} = useRegInfoContext();
-
-  // useEffect(() => {
-  //   if (!profileReady) {
-  //     navigation.reset({
-  //       index: 0,
-  //       routes: [{ name: 'Registration' }],
-  //     });
-  //   }else if(!(profile as any).attributes?.subscription_tier){
-  //     navigation.reset({
-  //       index: 0,
-  //       routes: [{ name: 'Subscription' }],
-  //     });
-  //   }else{
-  //     navigation.reset({
-  //       index: 0,
-  //       routes: [{ name: 'MainTabs' }],
-  //     });
-  //   }
-  // }, [profileReady, profile]);
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME.colors.bg_paper } }}>
-      {/* <Stack.Screen name="MainTabs" component={BottomTabs} /> */}
+      <Stack.Screen name="MainTabs" component={BottomTabs} />
       {/* <Stack.Screen name="ChatDetail" component={ChatDetailScreen} /> */}
+      <Stack.Screen name="ProfileSettings" component={ProfileSettingsScreen} />
       <Stack.Screen name="AddAccount" component={AddAccountScreen} />
       <Stack.Screen name="Subscription" component={SubscriptionScreen} />
-      <Stack.Screen name="Registration" component={RegistrationScreen} />
       <Stack.Screen name="Store" component={StoreScreen} />
     </Stack.Navigator>
   );

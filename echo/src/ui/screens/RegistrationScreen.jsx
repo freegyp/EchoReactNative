@@ -21,6 +21,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 
+import { useRegInfoContext } from '@/wrappers/RegInfoContext';
+
 import { THEME } from '@/constants';
 
 const styles = StyleSheet.create({
@@ -82,7 +84,9 @@ const styles = StyleSheet.create({
   disabledBtnText: { color: THEME.colors.text_disabled },
 });
 
-export const RegistrationScreen = ({  }) => {
+export const RegistrationScreen = () => {
+    const { updateProfile } = useRegInfoContext();
+    
     const [step, setStep] = useState(1);
     const [isProcessing, setIsProcessing] = useState(false);
     const [formData, setFormData] = useState({
@@ -108,19 +112,25 @@ export const RegistrationScreen = ({  }) => {
           if (prev.stateTags.length >= 3) return prev; // Max 3 tags
           return { ...prev, stateTags: [...prev.stateTags, tag] };
         });
-      }, [setFormData]);
+    }, [setFormData]);
+
+    const handleComplete = useCallback(async () => {
+        await updateProfile({
+            nickname: formData.name,
+            gender: formData.gender.toLowerCase(),
+            dob: formData.dob,
+        });
+    }, [formData, updateProfile]);
   
-    const nextStep = useCallback(() => {
+    const nextStep = useCallback(async () => {
         if (step < 4) {
-          setStep(step + 1);
+            setStep(step + 1);
         } else {
-          setIsProcessing(true);
-          setTimeout(() => {
+            setIsProcessing(true);
+            await handleComplete();
             setIsProcessing(false);
-          //   onComplete(formData);
-          }, 2500);
         }
-      }, [step, setStep, setIsProcessing]);
+    }, [step, setStep, setIsProcessing, handleComplete]);
   
     const isStepValid = () => {
       if (step === 1) return formData.name.trim() !== '' && formData.gender !== '' && formData.dob !== '';

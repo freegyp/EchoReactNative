@@ -1,0 +1,174 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { 
+  StyleSheet, Text, View, ScrollView, TextInput, 
+  TouchableOpacity, KeyboardAvoidingView, 
+  Platform, ActivityIndicator, Alert, Modal
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { 
+  MessageSquare, Users, UserCircle, Send, Lock, Unlock,
+  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, 
+  CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, 
+  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2
+} from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
+
+// --- React Navigation Imports ---
+import { NavigationContainer } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+
+// --- Reanimated & BlurView Imports ---
+import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
+import { BlurView } from 'expo-blur';
+
+import { THEME } from '@/constants';
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: THEME.colors.bg_paper },
+    fullScreenOverlay: { flex: 1, backgroundColor: THEME.colors.bg_paper, position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 100 },
+    screenContainer: { flex: 1 },
+    screenContent: { padding: 24, paddingBottom: 100 }, 
+    section: { marginBottom: 32 },
+    flexBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',  },
+    // Shared Typography & Layout
+    labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+    labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
+    dateText: { fontSize: 10, color: THEME.colors.text_secondary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+    monoText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: THEME.colors.text_secondary },
+    // Seek Screen Specifics
+    searchBoxContainer: { position: 'relative' },
+    searchInput: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.border, borderRadius: 24, padding: 20, fontSize: 18, color: THEME.colors.text_primary, minHeight: 120, textAlignVertical: 'top' },
+    searchBtn: { position: 'absolute', bottom: 16, right: 16, padding: 12, borderRadius: 24 },
+    searchBtnActive: { backgroundColor: THEME.colors.accent_bg, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
+    searchBtnInactive: { backgroundColor: '#f5f5f4' },
+    processingContainer: { paddingVertical: 48, alignItems: 'center', justifyContent: 'center' },
+    processingTitle: { fontSize: 20, fontWeight: 'bold', color: THEME.colors.text_primary, marginBottom: 8 },
+    resultsContainer: { marginTop: 8 },
+    card: { backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 24, padding: 20, marginBottom: 16 },
+    cardHeader: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 16 },
+    avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+    avatarText: { fontSize: 24, fontWeight: 'bold' },
+    cardHeaderText: { flex: 1 },
+    cardTitle: { fontSize: 18, fontWeight: 'bold', color: THEME.colors.text_primary },
+    cardSubtitle: { fontSize: 12, fontWeight: '500', color: THEME.colors.text_secondary },
+    matchReasonBox: { backgroundColor: '#fff7ed', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#ffedd5' },
+    matchReasonText: { fontSize: 14, color: THEME.colors.text_primary, fontStyle: 'italic', lineHeight: 22 },
+    // --- Connections (Links) Screen Specifics ---
+    connectionCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 24, padding: 20, marginBottom: 16 },
+    linkIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center' },
+    modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+    modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 40, borderTopRightRadius: 40, padding: 24, paddingBottom: Platform.OS === 'ios' ? 40 : 24, maxHeight: '90%' },
+    modalHandle: { width: 48, height: 6, backgroundColor: '#e7e5e4', borderRadius: 3, alignSelf: 'center', marginBottom: 24 },
+    modalProfileHeader: { alignItems: 'center', marginBottom: 32 },
+    modalAvatar: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 16, borderWidth: 8, borderColor: '#fafaf9' },
+    modalAvatarText: { fontSize: 36, fontWeight: 'bold' },
+    modalTitle: { fontSize: 24, fontWeight: 'bold', color: THEME.colors.text_primary, textAlign: 'center' },
+    modalSubtitle: { fontSize: 14, fontWeight: '500', color: THEME.colors.text_secondary, marginTop: 4 },
+    icebreakerBox: { backgroundColor: '#fff7ed', borderRadius: 24, padding: 20, borderWidth: 1, borderColor: '#ffedd5', marginBottom: 32 },
+    icebreakerTitle: { fontSize: 12, fontWeight: 'bold', color: '#7c2d12', textTransform: 'uppercase', letterSpacing: 1 },
+    icebreakerText: { fontSize: 14, fontWeight: '500', color: THEME.colors.text_primary, lineHeight: 22 },
+    linkItemBtn: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 24, borderWidth: 1, borderColor: THEME.colors.border, backgroundColor: '#fff', marginBottom: 12 },
+    linkPlatformIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
+    linkPlatformText: { fontSize: 16, fontWeight: 'bold', color: THEME.colors.text_primary },
+    linkHandleText: { fontSize: 12, color: THEME.colors.text_secondary },
+    copyIconWrapper: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#fafaf9', alignItems: 'center', justifyContent: 'center' },
+    closeBtn: { width: '100%', height: 56, borderRadius: 28, borderWidth: 2, borderColor: '#e7e5e4', alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+    closeBtnText: { fontSize: 16, fontWeight: 'bold', color: '#78716c' },
+});
+
+const MOCK_CONNECTIONS = [
+    { 
+      id: 101, name: "Candidate_E ✨", role: "Biology · Research", textColor: "#059669", bgColor: "#ecfdf5", 
+      icebreaker: "Ask her about the thesis she's writing on circadian rhythms. She loves talking about sleep science.", 
+      links: [
+        { id: 'l1', platform: "WhatsApp", handle: "+1 (757) 555-0199", icon: MessageSquare, iconColor: THEME.colors.whatsapp, iconBg: THEME.colors.whatsapp_bg },
+        { id: 'l2', platform: "Instagram", handle: "@cand_e_sci", icon: Camera, iconColor: THEME.colors.instagram, iconBg: THEME.colors.instagram_bg },
+        { id: 'l3', platform: "Email", handle: "e.research@uni.edu", icon: Mail, iconColor: THEME.colors.email, iconBg: THEME.colors.email_bg }
+      ] 
+    }
+];
+
+export const ConnectionsScreen = () => {
+    const [selectedUser, setSelectedUser] = useState(null);
+  
+    return (
+      <View style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
+        <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
+          <View style={styles.labelRow}>
+            <Users size={14} color={THEME.colors.text_secondary} />
+            <Text style={styles.monoText}>{MOCK_CONNECTIONS.length} Active Links</Text>
+          </View>
+  
+          <View style={{marginTop: 16}}>
+            {MOCK_CONNECTIONS.map((c) => (
+              <TouchableOpacity key={c.id} onPress={() => setSelectedUser(c)} style={styles.connectionCard} activeOpacity={0.7}>
+                <View style={styles.flexBetween}>
+                  <View style={styles.cardHeader}>
+                    <View style={[styles.avatar, { backgroundColor: c.bgColor }]}>
+                      <Text style={[styles.avatarText, { color: c.textColor }]}>{c.name.substring(0,1)}</Text>
+                    </View>
+                    <View style={styles.cardHeaderText}>
+                      <Text style={styles.cardTitle}>{c.name}</Text>
+                      <Text style={styles.cardSubtitle}>{c.role}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.linkIconWrapper}>
+                    <LinkIcon size={18} color={THEME.colors.accent} />
+                  </View>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
+  
+        {/* Detail Modal */}
+        <Modal visible={!!selectedUser} transparent animationType="slide" onRequestClose={() => setSelectedUser(null)}>
+          <View style={styles.modalBackdrop}>
+            <TouchableOpacity style={{flex: 1}} onPress={() => setSelectedUser(null)} />
+            {selectedUser && (
+              <View style={styles.modalContent}>
+                <View style={styles.modalHandle} />
+                <View style={styles.modalProfileHeader}>
+                  <View style={[styles.modalAvatar, { backgroundColor: selectedUser.bgColor }]}>
+                    <Text style={[styles.modalAvatarText, { color: selectedUser.textColor }]}>{selectedUser.name.substring(0,1)}</Text>
+                  </View>
+                  <Text style={styles.modalTitle}>{selectedUser.name}</Text>
+                  <Text style={styles.modalSubtitle}>{selectedUser.role}</Text>
+                </View>
+  
+                <View style={styles.icebreakerBox}>
+                  <View style={styles.labelRow}>
+                    <Zap size={16} color="#f97316" />
+                    <Text style={styles.icebreakerTitle}>Coach's Icebreaker</Text>
+                  </View>
+                  <Text style={styles.icebreakerText}>"{selectedUser.icebreaker}"</Text>
+                </View>
+  
+                <Text style={[styles.labelText, { marginBottom: 12 }]}>Connect via</Text>
+                {selectedUser.links.map((link) => {
+                  const Icon = link.icon;
+                  return (
+                    <TouchableOpacity key={link.id} style={styles.linkItemBtn} activeOpacity={0.7}>
+                      <View style={[styles.linkPlatformIcon, { backgroundColor: link.iconBg }]}>
+                        <Icon size={22} color={link.iconColor} />
+                      </View>
+                      <View style={{flex: 1}}>
+                        <Text style={styles.linkPlatformText}>{link.platform}</Text>
+                        <Text style={styles.linkHandleText}>{link.handle}</Text>
+                      </View>
+                      <View style={styles.copyIconWrapper}>
+                        <Copy size={16} color={THEME.colors.text_disabled} />
+                      </View>
+                    </TouchableOpacity>
+                  )
+                })}
+                <TouchableOpacity onPress={() => setSelectedUser(null)} style={styles.closeBtn}>
+                  <Text style={styles.closeBtnText}>Close</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </Modal>
+      </View>
+    );
+};

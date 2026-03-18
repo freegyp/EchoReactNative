@@ -11,7 +11,7 @@ import {
   Alert,
   // AsyncStorage,
 } from 'react-native';
-import firestore from '@react-native-firebase/firestore';
+// import firestore from '@react-native-firebase/firestore';
 import Purchases from 'react-native-purchases';
 
 import { ProfileAPI } from '@/api';
@@ -20,13 +20,19 @@ import { RegistrationScreen } from '@/ui/screens/RegistrationScreen';
 
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
 
-import { THEME } from '@/constants';
+// import { THEME } from '@/constants';
 
 export const RegInfoContext = createContext(null);
 
 export const RegInfoContextProvider = (props) => {
   const { firebaseUser } = useFirebaseAuthContext();
   const [profile, setProfile] = useState(null);
+
+  const updateProfile = useCallback(async (_profile) => {
+    if (firebaseUser) {
+      await ProfileAPI.updateProfile(_profile);
+    }
+  }, [firebaseUser]);
 
   useEffect(() => {
     if (firebaseUser) {
@@ -39,16 +45,12 @@ export const RegInfoContextProvider = (props) => {
   }, [firebaseUser, setProfile]);
 
   const contextValue = useMemo(() => ({
-    profile,
-  }), [profile]);
+    profile, updateProfile,
+  }), [profile, updateProfile]);
 
   return (
     <RegInfoContext.Provider value={contextValue}>
       {
-        // profileChecked ? props.children : (
-        //   <LoadingScreen />
-        // )
-        // props.children
         profile ? props.children : <RegistrationScreen />
       }
     </RegInfoContext.Provider>

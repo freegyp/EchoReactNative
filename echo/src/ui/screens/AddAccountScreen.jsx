@@ -54,7 +54,7 @@ export function AddAccountScreen({ navigation }) {
     const [step, setStep] = useState(1);
     const [selectedPlatform, setSelectedPlatform] = useState(null);
     const [handle, setHandle] = useState('');
-    const { addUserLink } = useContactsContext();
+    // const { addUserLink } = useContactsContext();
 
     const platforms = [
       { id: 'whatsapp', name: 'WhatsApp', icon: MessageCircle, color: THEME.colors.whatsapp, bg: THEME.colors.whatsapp_bg },
@@ -69,14 +69,14 @@ export function AddAccountScreen({ navigation }) {
       if (handle && selectedPlatform && !isLoading) {
         // Navigate back to Me screen with params
         setIsLoading(true);
-        await addUserLink({
-          platform: selectedPlatform.name,
-          handle: handle,
-        });
+        // await addUserLink({
+        //   platform: selectedPlatform.name,
+        //   handle: handle,
+        // });
         navigation.goBack();
         setIsLoading(false);
       }
-    }, [handle, selectedPlatform, isLoading, setIsLoading, addUserLink, navigation]);
+    }, [handle, selectedPlatform, isLoading, setIsLoading, navigation]);
   
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>

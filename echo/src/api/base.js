@@ -9,26 +9,105 @@ import Constants from 'expo-constants';
 
 import firestore from '@react-native-firebase/firestore';
 
-import { THEME } from '@/constants';
+import auth from '@react-native-firebase/auth';
+
+import { THEME, StageName } from '@/constants';
+
+// const FIREBASE_DB_ID = "echo-firestore";
+
+const BASE_URL = `https://echo-api-tf-${StageName}-158789665438.us-central1.run.app`;
 
 function handleRegistrationError(errorMessage) {
   alert(errorMessage);
   throw new Error(errorMessage);
 }
 
+const getAuthToken = async () => {
+  const currentUser = auth().currentUser;
+  if (!currentUser) {
+    throw new Error('User not logged in, cannot make API request');
+  }
+  // 获取 Token。Firebase 会自动处理过期刷新，极其省心
+  return await currentUser.getIdToken();
+};
+
+/**
+ * 🚀 封装好的 GET 请求
+ * @param {string} endpoint - 比如 '/users/me'
+ */
+export const apiGet = async (endpoint) => {
+  try {
+    const token = await getAuthToken();
+    
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`, // 👈 敲黑板：这就是咱们后端的“通行证”
+      },
+    });
+
+    // 处理后端的非 200 报错 (比如 401, 422, 500)
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.detail || `HTTP Error ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error(`[GET ${endpoint}] 请求失败:`, error);
+    throw error; // 抛出给 UI 层去弹 Toast
+  }
+};
+
+/**
+ * 🚀 封装好的 POST 请求
+ * @param {string} endpoint - 比如 '/users/update-profile'
+ * @param {object} payload - 比如 { nickname: 'Neo', gender: 'male' }
+ */
+export const apiPost = async (endpoint, payload) => {
+  try {
+    const token = await getAuthToken();
+    
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`, // 👈 同样带上通行证
+      },
+      // 自动把 JS 对象转成 JSON 字符串发给后端的 Pydantic 模具
+      body: JSON.stringify(payload), 
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.detail || `HTTP Error ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error(`[POST ${endpoint}] 请求失败:`, error);
+    throw error;
+  }
+};
+
 export function subscribeToFirestoreDoc(docPath, onData) {
+
   const docRef = firestore().doc(docPath);
   const unsubscribe = docRef.onSnapshot((snap) => {
+    // console.log("snap exists", snap.exists());
+    console.log('snap', snap);
     onData(snap.data());
   }, (error) => {
+    console.log('error', error);
     handleRegistrationError(`${error}`);
   });
   return unsubscribe;
 }
 
-export function fetchFirestoreDoc(docPath) {
+export async function fetchFirestoreDoc(docPath) {
   const docRef = firestore().doc(docPath);
-  return docRef.get();
+  return await docRef.get().data({ source: 'server' });
 }
 
 export async function RegisterForPushNotificationsAsync() {

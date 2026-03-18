@@ -12,6 +12,7 @@
       "resizeMode": "cover",
       "backgroundColor": "#ffffff"
     },
+    "jsEngine": "hermes",
     "schemes": [
       "echo"
     ],
