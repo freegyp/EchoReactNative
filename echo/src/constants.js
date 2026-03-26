@@ -1,3 +1,9 @@
+import { 
+    MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, ArrowRight,
+    MoreHorizontal, Lock, ChevronRight, Camera, Coffee, Sun, Calendar, X, Check,
+    Mail, Phone, CheckCircle, MessageSquare
+} from 'lucide-react-native';
+
 export const StageName = 'dev';
 
 export const THEME = {
@@ -32,3 +38,21 @@ export const THEME = {
         email_bg: '#eef2ff',
     }
 };
+
+export const LINK_PLATFORM_THEME = {
+    WhatsApp: {
+        icon: MessageCircle, color: THEME.colors.whatsapp, bg: THEME.colors.whatsapp_bg,
+    },
+    WeChat: {
+        icon: MessageSquare, color: THEME.colors.wechat, bg: THEME.colors.wechat_bg,
+    },
+    Instagram: {
+        icon: Camera, color: THEME.colors.instagram, bg: THEME.colors.instagram_bg,
+    },
+    Phone: {
+        icon: Phone, color: THEME.colors.phone, bg: THEME.colors.phone_bg,
+    },
+    Email: {
+        icon: Mail, color: THEME.colors.email, bg: THEME.colors.email_bg,
+    },
+}

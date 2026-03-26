@@ -118,6 +118,38 @@ export function subscribeToFirestoreDoc(docPath, { onData, onUpdated } = {}) {
   return unsubscribe;
 }
 
+export function subscribeToFirestoreCollection(collectionPath, { onData, onUpdated } = {}) {
+  const collectionRef = firestore().collection(collectionPath);
+  
+  const unsubscribe = collectionRef.onSnapshot((querySnapshot) => {
+    
+    // 场景 A：如果业务需要完整的列表数据
+    if (typeof onData === 'function') {
+      const items = [];
+      querySnapshot.forEach((doc) => {
+        // 👑 最佳实践：强行把 Firestore 原生的 doc.id 塞进对象里
+        // 这样就算后端忘了存 id，前端也能拿到唯一键用于 React 的 key={item.id}
+        items.push({ id: doc.id, ...doc.data() });
+      });
+      onData(items);
+    }
+    
+    // 场景 B：如果业务只关心这个集合“有没有东西”或“发生了变化”
+    if (typeof onUpdated === 'function') {
+      // empty 属性表示这个集合是不是空的
+      onUpdated(!querySnapshot.empty); 
+    }
+    
+  }, (error) => {
+    console.log('Collection subscription error', error);
+    if (typeof handleRegistrationError === 'function') {
+      handleRegistrationError(`${error}`);
+    }
+  });
+  
+  return unsubscribe;
+}
+
 export async function fetchFirestoreDoc(docPath) {
   const docRef = firestore().doc(docPath);
   return await docRef.get().data({ source: 'server' });

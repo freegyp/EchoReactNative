@@ -21,7 +21,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 
-import { THEME } from '@/constants';
+import { THEME, LINK_PLATFORM_THEME } from '@/constants';
 
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 
@@ -81,14 +81,17 @@ const MOCK_USER_GRAPH = [
 ];
 
 export const ProfileSettingsScreen = () => {
-    const { profile: userProfile, graphTags } = useRegInfoContext();
+    const { profile: userProfile, graphTags, socialLinks } = useRegInfoContext();
     const navigation = useNavigation();
 
     const userLinks = useMemo(() => {
-        return [
-            { id: 'init1', platform: 'WhatsApp', handle: '+1 (555) 000-0000', icon: MessageSquare, color: THEME.colors.whatsapp, bg: THEME.colors.whatsapp_bg }
-        ];
-    }, []);
+        // return [
+        //     { id: 'init1', platform: 'WhatsApp', handle: '+1 (555) 000-0000', icon: MessageSquare, color: THEME.colors.whatsapp, bg: THEME.colors.whatsapp_bg }
+        // ];
+        return socialLinks.map((item) => ({
+          ...item, ...LINK_PLATFORM_THEME[item.platform]
+        }));
+    }, [socialLinks,]);
 
     const onBack = useCallback(() => {
         navigation.goBack();

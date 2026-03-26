@@ -28,6 +28,7 @@ export const RegInfoContextProvider = (props) => {
   const { firebaseUser } = useFirebaseAuthContext();
   const [profile, setProfile] = useState(null);
   const [graphTags, setGraphTags] = useState([]);
+  const [socialLinks, setSocialLinks] = useState([]);
 
   const tagsOnUpdate = useCallback(async (exists) => {
     if (exists){
@@ -50,21 +51,29 @@ export const RegInfoContextProvider = (props) => {
     }
   }, [firebaseUser]);
 
+  const createOrUpdateUserLink = useCallback(async (socialLink) => {
+    if (firebaseUser) {
+      await ProfileAPI.createOrUpdateUserLink(socialLink);
+    }
+  }, [firebaseUser]);
+
   useEffect(() => {
     if (firebaseUser) {
       const unsubscribeProf = ProfileAPI.subscribeToProfile(firebaseUser.uid, setProfile);
       const unsubscribeTags = ProfileAPI.subscribeToGraphTraits(firebaseUser.uid, tagsOnUpdate);
+      const unsubscribeSocL = ProfileAPI.subscribeToCurrentUserLinks(firebaseUser.uid, setSocialLinks);
 
       return () => {
         unsubscribeProf();
         unsubscribeTags();
+        unsubscribeSocL();
       };
     }
   }, [firebaseUser, setProfile, tagsOnUpdate]);
 
   const contextValue = useMemo(() => ({
-    profile, updateProfile, submitOnboardingSurvey, graphTags,
-  }), [profile, updateProfile, submitOnboardingSurvey, graphTags,]);
+    profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, createOrUpdateUserLink
+  }), [profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, createOrUpdateUserLink]);
 
   return (
     <RegInfoContext.Provider value={contextValue}>

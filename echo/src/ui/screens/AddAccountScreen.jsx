@@ -10,12 +10,12 @@ import {
     MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, ArrowRight,
     MoreHorizontal, Lock, ChevronRight, Camera, Coffee, Sun, Calendar, X, Check,
     Mail, Phone, CheckCircle, MessageSquare
-  } from 'lucide-react-native';
+} from 'lucide-react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 import { useContactsContext } from '@/wrappers/ContactsContext';
-import { THEME } from '@/constants';
+import { THEME, LINK_PLATFORM_THEME } from '@/constants';
 
 const styles = StyleSheet.create({
     container: {
@@ -54,29 +54,30 @@ export function AddAccountScreen({ navigation }) {
     const [step, setStep] = useState(1);
     const [selectedPlatform, setSelectedPlatform] = useState(null);
     const [handle, setHandle] = useState('');
-    // const { addUserLink } = useContactsContext();
+    const { createOrUpdateUserLink } = useRegInfoContext();
 
-    const platforms = [
-      { id: 'whatsapp', name: 'WhatsApp', icon: MessageCircle, color: THEME.colors.whatsapp, bg: THEME.colors.whatsapp_bg },
-      // { id: 'wechat', name: 'WeChat', icon: MessageSquare, color: THEME.colors.wechat, bg: THEME.colors.wechat_bg },
-      { id: 'instagram', name: 'Instagram', icon: Camera, color: THEME.colors.instagram, bg: THEME.colors.instagram_bg },
-      { id: 'phone', name: 'Phone', icon: Phone, color: THEME.colors.phone, bg: THEME.colors.phone_bg },
-      // { id: 'email', name: 'Email', icon: Mail, color: THEME.colors.email, bg: THEME.colors.email_bg }
-    ];
+    const platforms = ['WhatsApp', 'Instagram', 'Phone'].map((pltf) => ({
+      id: pltf.toLowerCase(), name: pltf, ...LINK_PLATFORM_THEME[pltf]
+    }))
   
     const [isLoading, setIsLoading] = useState(false);
     const handleNext = useCallback(async () => {
       if (handle && selectedPlatform && !isLoading) {
         // Navigate back to Me screen with params
-        setIsLoading(true);
-        // await addUserLink({
-        //   platform: selectedPlatform.name,
-        //   handle: handle,
-        // });
-        navigation.goBack();
-        setIsLoading(false);
+        try{
+          setIsLoading(true);
+          await createOrUpdateUserLink({
+            platform: selectedPlatform.name,
+            handle: handle,
+          });
+          navigation.goBack();
+        } catch (err){
+          console.log(err.message);
+        } finally{
+          setIsLoading(false);
+        }
       }
-    }, [handle, selectedPlatform, isLoading, setIsLoading, navigation]);
+    }, [handle, selectedPlatform, isLoading, setIsLoading, navigation, createOrUpdateUserLink]);
   
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
