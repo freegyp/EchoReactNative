@@ -27,6 +27,16 @@ export const RegInfoContext = createContext(null);
 export const RegInfoContextProvider = (props) => {
   const { firebaseUser } = useFirebaseAuthContext();
   const [profile, setProfile] = useState(null);
+  const [graphTags, setGraphTags] = useState([]);
+
+  const tagsOnUpdate = useCallback(async (exists) => {
+    if (exists){
+      const res = await ProfileAPI.getGraphTraits();
+      setGraphTags(res.tags);
+    }else{
+      setGraphTags([]);
+    }
+  }, [setGraphTags]);
 
   const updateProfile = useCallback(async (_profile) => {
     if (firebaseUser) {
@@ -42,17 +52,19 @@ export const RegInfoContextProvider = (props) => {
 
   useEffect(() => {
     if (firebaseUser) {
-      const unsubscribe = ProfileAPI.subscribeToProfile(firebaseUser.uid, setProfile);
+      const unsubscribeProf = ProfileAPI.subscribeToProfile(firebaseUser.uid, setProfile);
+      const unsubscribeTags = ProfileAPI.subscribeToGraphTraits(firebaseUser.uid, tagsOnUpdate);
 
       return () => {
-        unsubscribe();
+        unsubscribeProf();
+        unsubscribeTags();
       };
     }
-  }, [firebaseUser, setProfile]);
+  }, [firebaseUser, setProfile, tagsOnUpdate]);
 
   const contextValue = useMemo(() => ({
-    profile, updateProfile, submitOnboardingSurvey,
-  }), [profile, updateProfile, submitOnboardingSurvey,]);
+    profile, updateProfile, submitOnboardingSurvey, graphTags,
+  }), [profile, updateProfile, submitOnboardingSurvey, graphTags,]);
 
   return (
     <RegInfoContext.Provider value={contextValue}>

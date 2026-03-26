@@ -91,17 +91,30 @@ export const apiPost = async (endpoint, payload) => {
   }
 };
 
-export function subscribeToFirestoreDoc(docPath, onData) {
-
+export function subscribeToFirestoreDoc(docPath, { onData, onUpdated } = {}) {
   const docRef = firestore().doc(docPath);
+  
   const unsubscribe = docRef.onSnapshot((snap) => {
-    // console.log("snap exists", snap.exists());
-    console.log('snap', snap);
-    onData(snap.data());
+    // console.log('snap', snap);
+    
+    // 场景 A：如果业务需要完整的底层数据，调用 onData
+    if (typeof onData === 'function') {
+      onData(snap.data());
+    }
+    
+    // 场景 B (Signal-then-Fetch)：如果业务只关心“是否有更新/是否存在”，调用 onUpdated
+    if (typeof onUpdated === 'function') {
+      onUpdated(snap.exists);
+    }
+    
   }, (error) => {
     console.log('error', error);
-    handleRegistrationError(`${error}`);
+    // 确保你的 handleRegistrationError 已经在这个文件里被正确 import
+    if (typeof handleRegistrationError === 'function') {
+      handleRegistrationError(`${error}`);
+    }
   });
+  
   return unsubscribe;
 }
 

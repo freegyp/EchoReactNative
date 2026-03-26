@@ -81,7 +81,7 @@ const MOCK_USER_GRAPH = [
 ];
 
 export const ProfileSettingsScreen = () => {
-    const { profile: userProfile } = useRegInfoContext();
+    const { profile: userProfile, graphTags } = useRegInfoContext();
     const navigation = useNavigation();
 
     const userLinks = useMemo(() => {
@@ -176,9 +176,9 @@ export const ProfileSettingsScreen = () => {
                 <BrainCircuit size={18} color={THEME.colors.accent} />
                 <Text style={styles.labelText}>How Echo Sees You</Text>
               </View>
-              {[...MOCK_USER_GRAPH, ...(userProfile?.stateTags || [])].map((text, idx) => (
+              {[ ...(graphTags || [])].map((tag, idx) => (
                 <View key={idx} style={styles.graphItemCard}>
-                  <Text style={styles.graphItemText}>{text}</Text>
+                  <Text style={styles.graphItemText}>{tag.description}</Text>
                 </View>
               ))}
             </View>
