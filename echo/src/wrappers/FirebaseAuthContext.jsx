@@ -18,6 +18,8 @@ import {
     signOut,
     signInWithCredential,
     GoogleAuthProvider,
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
 } from '@react-native-firebase/auth';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
@@ -51,6 +53,14 @@ export const FirebaseAuthContextProvider = (props) => {
     const signOutFirebase = useCallback(async () => {
         await signOut(getAuth());
         await GoogleSignin.signOut();
+    }, []);
+
+    const createUserWithEmailAndPasswordFirebase = useCallback(async (email, password) => {
+        await createUserWithEmailAndPassword(getAuth(), email, password);
+    }, []);
+
+    const signInWithEmailAndPasswordFirebase = useCallback(async (email, password) => {
+        await signInWithEmailAndPassword(getAuth(), email, password);
     }, []);
 
     const signInWithGoogle = useCallback(async () => {
@@ -87,7 +97,12 @@ export const FirebaseAuthContextProvider = (props) => {
         firebaseUser,
         signOutFirebase,
         signInWithGoogle,
-    }), [initializing, signedIn, firebaseUser, signOutFirebase, signInWithGoogle]);
+        createUserWithEmailAndPasswordFirebase,
+        signInWithEmailAndPasswordFirebase,
+    }), [
+        initializing, signedIn, firebaseUser, signOutFirebase, signInWithGoogle, 
+        createUserWithEmailAndPasswordFirebase, signInWithEmailAndPasswordFirebase,
+    ]);
 
     return (
         <FirebaseAuthContext.Provider value={contextValue}>

@@ -78,7 +78,11 @@ const GoogleIcon = () => (
 );
 
 export const SignInScreen = ({}) => {
-    const { signInWithGoogle } = useFirebaseAuthContext();
+    const { 
+      signInWithGoogle,
+      createUserWithEmailAndPasswordFirebase,
+      signInWithEmailAndPasswordFirebase,
+    } = useFirebaseAuthContext();
 
     const [loadingProvider, setLoadingProvider] = useState(null);
     const [email, setEmail] = useState('');
@@ -100,17 +104,25 @@ export const SignInScreen = ({}) => {
         
     }, [signInWithGoogle, setLoadingProvider]);
 
-    const handleSubmit = useCallback(() => {
-      if (isSignUp) {
-        if (email && password && password === confirmPassword) {
-          // handleLogin('email');
+    const handleSubmit = useCallback(async () => {
+      try {
+        if (loadingProvider !== null) {
+          return;
         }
-      } else {
-        if (email && password) {
-          // handleLogin('email');
+        setLoadingProvider('email');
+        
+        if (isSignUp) {
+          await createUserWithEmailAndPasswordFirebase(email, password);
+        } else {
+          await signInWithEmailAndPasswordFirebase(email, password);
         }
+      } catch (error) {
+        Alert.alert('Error', error.message);
+      } finally {
+        setLoadingProvider(null);
       }
-    }, [email, password, confirmPassword, isSignUp, ]);
+    }, [email, password, confirmPassword, isSignUp, createUserWithEmailAndPasswordFirebase, 
+      signInWithEmailAndPasswordFirebase, setLoadingProvider, loadingProvider]);
   
     const isSubmitDisabled = useMemo(() => (isSignUp
       ? loadingProvider !== null || !email || !password || !confirmPassword || password !== confirmPassword

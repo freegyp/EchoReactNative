@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, use } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
   TouchableOpacity, KeyboardAvoidingView, 
@@ -6,10 +6,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
-  MessageSquare, Users, UserCircle, Send, Lock, Unlock,
-  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, 
-  CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, 
-  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2
+  ArrowRight, Cpu, Compass, BrainCircuit, Sparkles, MapPin, BatteryCharging, ShieldAlert
 } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -84,72 +81,182 @@ const styles = StyleSheet.create({
   disabledBtnText: { color: THEME.colors.text_disabled },
 });
 
-export const RegistrationScreen = () => {
-    const { updateProfile } = useRegInfoContext();
-    
-    const [step, setStep] = useState(1);
-    const [isProcessing, setIsProcessing] = useState(false);
-    const [formData, setFormData] = useState({
-      name: '',
-      gender: '',
-      dob: '',
-      locationInfo: '',
-      sundayInfo: '',
-      stateTags: []
-    });
-  
-    const AVAILABLE_TAGS = [
-      '#QuietQuitting', '#AmateurBarista', '#HustleHard', 
-      '#CoffeeThenWine', '#DigitalNomad', '#PeopleWatcher', 
-      '#MidnightEmo', '#Romantic', '#CityWalker'
-    ];
-  
-    const handleTagToggle = useCallback((tag) => {
-        setFormData(prev => {
-          if (prev.stateTags.includes(tag)) {
-            return { ...prev, stateTags: prev.stateTags.filter(t => t !== tag) };
-          }
-          if (prev.stateTags.length >= 3) return prev; // Max 3 tags
-          return { ...prev, stateTags: [...prev.stateTags, tag] };
-        });
-    }, [setFormData]);
+const ONBOARDING_QUESTIONS = [
+  {
+    id: 'locationInfo',
+    type: 'text',
+    icon: MapPin,
+    label: 'Extracting: Reality Anchor',
+    question: '"Most workdays, which corner of which city are you haunting? And what\'s your current grind?"',
+    placeholder: 'e.g. Grinding in NYC, daylighting as a PM, hitting the gym by night...',
+  },
+  {
+    id: 'sundayInfo',
+    type: 'text',
+    icon: BatteryCharging,
+    label: 'Extracting: Energy Mode',
+    question: '"A wide open Sunday afternoon. What\'s your default mode?"',
+    placeholder: 'e.g. Finding a quiet indie cafe to read, or cycling by the river...',
+  },
+  {
+    id: 'ickInfo',
+    type: 'text',
+    icon: ShieldAlert,
+    label: 'Extracting: Boundaries',
+    question: '"What’s an instant vibe-killer for you? The kind of energy that makes you want to leave the room."',
+    placeholder: 'e.g. People who constantly interrupt, forced small talk, or chaotic crowds...',
+  },
+  {
+    id: 'intentInfo',
+    type: 'text',
+    icon: Compass,
+    label: 'Extracting: Intent',
+    question: '"If Echo connects you with someone genuinely interesting today, what role are you hoping they play?"',
+    placeholder: 'e.g. Just someone to grab coffee and talk tech, or a gym accountability partner...',
+  },
+  {
+    id: 'stateTags',
+    type: 'tags',
+    icon: Cpu,
+    label: 'Extracting: Vibe Nodes',
+    question: '"Pick up to three tags that capture your current era."',
+  }
+];
 
-    const handleComplete = useCallback(async () => {
-        await updateProfile({
-            nickname: formData.name,
-            gender: formData.gender.toLowerCase(),
-            dob: formData.dob,
+const AVAILABLE_TAGS = [
+  '#QuietQuitting', '#AmateurBarista', '#HustleHard', 
+  '#CoffeeThenWine', '#DigitalNomad', '#PeopleWatcher', 
+  '#MidnightEmo', '#Romantic', '#CityWalker'
+];
+
+export const RegistrationScreen = () => {
+  const { updateProfile, submitOnboardingSurvey } = useRegInfoContext();
+    
+  const [step, setStep] = useState(1);
+  const [isProcessing, setIsProcessing] = useState(false);
+  
+  // 扩展了 formData 以支持新增的问题
+  const [formData, setFormData] = useState({
+    name: '',
+    gender: '',
+    dob: ''
+  });
+
+  const [surveyData, setSurveyData] = useState({
+    locationInfo: '',
+    sundayInfo: '',
+    ickInfo: '',
+    intentInfo: '',
+    stateTags: []
+  });
+
+  const surveyPayload = useMemo(() => {
+    const pairs = [];
+    
+    ONBOARDING_QUESTIONS.forEach(q => {
+      const rawValue = surveyData[q.id];
+      // 如果是 tags 数组，就拼接成逗号分隔的字符串；否则直接用原始字符串
+      const answerString = Array.isArray(rawValue) ? rawValue.join(', ') : rawValue;
+      
+      // 防呆：过滤掉用户完全没填的空数据
+      if (answerString && answerString.trim() !== '') {
+        pairs.push({
+          // 去掉前缀，只保留核心词，比如 "Reality Anchor" 
+          question: q.label.replace('Extracting: ', ''), 
+          answer: answerString.trim()
         });
-    }, [formData, updateProfile]);
-  
-    const nextStep = useCallback(async () => {
-        if (step < 4) {
-            setStep(step + 1);
-        } else {
-            setIsProcessing(true);
-            await handleComplete();
-            setIsProcessing(false);
+      }
+    });
+    
+    return {qa_pairs: pairs};
+  }, [surveyData]);
+
+  // 动态计算总步数：基础页(1) + 动态问题数量
+  const TOTAL_STEPS = 1 + ONBOARDING_QUESTIONS.length;
+
+  const handleTagToggle = useCallback((tag) => {
+      setSurveyData(prev => {
+        if (prev.stateTags.includes(tag)) {
+          return { ...prev, stateTags: prev.stateTags.filter(t => t !== tag) };
         }
-    }, [step, setStep, setIsProcessing, handleComplete]);
-  
-    const isStepValid = () => {
-      if (step === 1) return formData.name.trim() !== '' && formData.gender !== '' && formData.dob !== '';
-      if (step === 2) return formData.locationInfo.trim() !== '';
-      if (step === 3) return formData.sundayInfo.trim() !== '';
-      if (step === 4) return formData.stateTags.length > 0;
-      return true;
-    };
-  
-    if (isProcessing) {
-      return (
-        <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.processingContainerFull}>
-          <View style={[styles.loginOrb, styles.loginOrbCenter]} />
-          <BrainCircuit size={48} color={THEME.colors.accent} strokeWidth={1.5} style={{marginBottom: 24}} />
-          <Text style={styles.loginTitle}>Building Soul Map...</Text>
-          <Text style={styles.loginSubtitle}>Extracting entities & matching nodes</Text>
-        </Animated.View>
-      );
+        if (prev.stateTags.length >= 3) return prev; 
+        return { ...prev, stateTags: [...prev.stateTags, tag] };
+      });
+  }, []);
+
+  const handleDobChange = useCallback((text) => {
+    // 1. 剥离纯数字：用正则把所有不是数字的字符（包括横杠）全干掉
+    let cleaned = text.replace(/\D/g, '');
+
+    // 2. 限制长度：出生日期最多只有 8 位数字 (YYYYMMDD)
+    if (cleaned.length > 8) {
+      cleaned = cleaned.substring(0, 8);
     }
+
+    // 3. 重新组装装扮：根据当前输入的长度，动态插入横杠
+    let formatted = cleaned;
+    if (cleaned.length > 6) {
+      // 已经输入到日子了，例如 19910818 -> 1991-08-18
+      formatted = `${cleaned.substring(0, 4)}-${cleaned.substring(4, 6)}-${cleaned.substring(6)}`;
+    } else if (cleaned.length > 4) {
+      // 刚输入到月份，例如 199108 -> 1991-08
+      formatted = `${cleaned.substring(0, 4)}-${cleaned.substring(4)}`;
+    }
+
+    // 4. 更新回 State
+    setFormData(prev => ({ ...prev, dob: formatted }));
+  }, [setFormData]);
+
+  const handleComplete = useCallback(async () => {
+      // 注意：这里未来你需要把 intentInfo, ickInfo 等字段也一并传给后端
+      await updateProfile({
+          nickname: formData.name,
+          gender: formData.gender.toLowerCase(),
+          dob: formData.dob,
+          // onboardingData: formData // 建议把完整的 formData 传过去让 worker.py 处理
+      });
+
+      await submitOnboardingSurvey(surveyPayload);
+  }, [formData, updateProfile, submitOnboardingSurvey, surveyPayload]);
+
+  const nextStep = useCallback(async () => {
+      if (step < TOTAL_STEPS) {
+          setStep(step + 1);
+      } else {
+          setIsProcessing(true);
+          await handleComplete();
+          setIsProcessing(false);
+      }
+  }, [step, TOTAL_STEPS, handleComplete]);
+
+  // 👑 动态校验逻辑
+  const isStepValid = useMemo(() => {
+    if (step === 1) return formData.name.trim() !== '' && formData.gender !== '' && formData.dob !== '';
+    
+    // 根据当前 step 获取对应的动态问题配置
+    const currentQ = ONBOARDING_QUESTIONS[step - 2]; 
+    if (currentQ.type === 'text') {
+      return surveyData[currentQ.id].trim() !== '';
+    } else if (currentQ.type === 'tags') {
+      return surveyData[currentQ.id].length > 0;
+    }
+    return true;
+  }, [formData, surveyData])
+
+  if (isProcessing) {
+    return (
+      <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.processingContainerFull}>
+        <View style={[styles.loginOrb, styles.loginOrbCenter]} />
+        <BrainCircuit size={48} color={THEME.colors.accent} strokeWidth={1.5} style={{marginBottom: 24}} />
+        <Text style={styles.loginTitle}>Building Soul Map...</Text>
+        <Text style={styles.loginSubtitle}>Extracting entities & matching nodes</Text>
+      </Animated.View>
+    );
+  }
+
+  // 取出当前渲染的动态问题 (如果 step > 1)
+  const currentQuestion = step > 1 ? ONBOARDING_QUESTIONS[step - 2] : null;
+  const CurrentIcon = currentQuestion?.icon || Sparkles;
   
     return (
       <SafeAreaView style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
@@ -159,9 +266,12 @@ export const RegistrationScreen = () => {
             {/* Progress Indicator */}
             <View style={styles.onboardingProgressHeader}>
               <View style={{flexDirection: 'row', gap: 8}}>
-                {[1, 2, 3, 4].map(i => (
-                  <View key={i} style={[styles.onboardingDot, i === step ? styles.onboardingDotActive : (i < step ? styles.onboardingDotPast : styles.onboardingDotFuture)]} />
-                ))}
+                {Array.from({length: TOTAL_STEPS}).map((_, i) => {
+                  const displayIndex = i + 1;
+                  return (
+                    <View key={displayIndex} style={[styles.onboardingDot, displayIndex === step ? styles.onboardingDotActive : (displayIndex < step ? styles.onboardingDotPast : styles.onboardingDotFuture)]} />
+                  );
+                })}
               </View>
               <Text style={styles.onboardingProgressText}>
                 {step === 1 ? 'Identity' : step === 4 ? 'Vibe' : 'Soul Seed'}
@@ -193,66 +303,49 @@ export const RegistrationScreen = () => {
   
                     <View>
                       <Text style={styles.labelText}>Date of Birth</Text>
-                      <TextInput value={formData.dob} onChangeText={t => setFormData({...formData, dob: t})} placeholder="YYYY-MM-DD" placeholderTextColor={THEME.colors.text_disabled} keyboardType="numeric" style={styles.obInput} />
+                      <TextInput value={formData.dob} onChangeText={handleDobChange} placeholder="YYYY-MM-DD" placeholderTextColor={THEME.colors.text_disabled} keyboardType="numeric" maxLength={10} style={styles.obInput} />
                     </View>
                   </View>
                 </Animated.View>
               )}
   
-              {step === 2 && (
-                <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainerCenter}>
+              {step > 1 && currentQuestion && (
+                <View style={styles.stepContainerCenter}>
                   <View style={styles.labelRow}>
-                    <Sparkles size={16} color={THEME.colors.accent} />
-                    <Text style={[styles.labelText, {color: THEME.colors.accent}]}>Extracting: Location & Role</Text>
+                    <CurrentIcon size={16} color={THEME.colors.accent} />
+                    <Text style={[styles.labelText, {color: THEME.colors.accent}]}>{currentQuestion.label}</Text>
                   </View>
                   
                   <View style={styles.chatBubble}>
-                    <Text style={styles.chatBubbleText}>"Most workdays, which corner of which city are you haunting?"</Text>
+                    <Text style={styles.chatBubbleText}>{currentQuestion.question}</Text>
                   </View>
   
-                  <TextInput value={formData.locationInfo} onChangeText={t => setFormData({...formData, locationInfo: t})} placeholder="e.g. Grinding in NYC, daylighting as a PM, hitting the gym by night..." placeholderTextColor="rgba(156, 137, 128, 0.4)" multiline autoFocus style={styles.obTextArea} />
-                </Animated.View>
-              )}
-  
-              {step === 3 && (
-                <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainerCenter}>
-                  <View style={styles.labelRow}>
-                    <Sparkles size={16} color={THEME.colors.accent} />
-                    <Text style={[styles.labelText, {color: THEME.colors.accent}]}>Extracting: Lifestyle</Text>
-                  </View>
-                  
-                  <View style={styles.chatBubble}>
-                    <Text style={styles.chatBubbleText}>"A wide open Sunday afternoon. What's your default mode?"</Text>
-                  </View>
-  
-                  <TextInput value={formData.sundayInfo} onChangeText={t => setFormData({...formData, sundayInfo: t})} placeholder="e.g. Finding a quiet indie cafe to read, or cycling by the river..." placeholderTextColor="rgba(156, 137, 128, 0.4)" multiline autoFocus style={styles.obTextArea} />
-                </Animated.View>
-              )}
-  
-              {step === 4 && (
-                <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainerCenter}>
-                  <View style={styles.labelRow}>
-                    <Cpu size={16} color={THEME.colors.accent} />
-                    <Text style={[styles.labelText, {color: THEME.colors.accent}]}>Extracting: Vibe Nodes</Text>
-                  </View>
-                  
-                  <View style={styles.chatBubble}>
-                    <Text style={styles.chatBubbleText}>"Pick up to three tags that capture your current era."</Text>
-                  </View>
-                  
-                  <Text style={[styles.labelText, {marginBottom: 16, marginTop: -8}]}>Select up to 3 tags</Text>
-                  
-                  <View style={styles.tagsContainer}>
-                    {AVAILABLE_TAGS.map(tag => {
-                      const isSelected = formData.stateTags.includes(tag);
-                      return (
-                        <TouchableOpacity key={tag} onPress={() => handleTagToggle(tag)} style={[styles.obTagBtn, isSelected ? styles.obTagBtnActive : {}]}>
-                          <Text style={[styles.obTagBtnText, isSelected ? styles.obTagBtnTextActive : {}]}>{tag}</Text>
-                        </TouchableOpacity>
-                      )
-                    })}
-                  </View>
-                </Animated.View>
+                  {currentQuestion.type === 'text' ? (
+                    <TextInput 
+                      value={surveyData[currentQuestion.id]} 
+                      onChangeText={t => setSurveyData({...surveyData, [currentQuestion.id]: t})} 
+                      placeholder={currentQuestion.placeholder} 
+                      placeholderTextColor="rgba(156, 137, 128, 0.4)" 
+                      multiline 
+                      autoFocus 
+                      style={styles.obTextArea} 
+                    />
+                  ) : (
+                    <>
+                      <Text style={[styles.labelText, {marginBottom: 16, marginTop: -8}]}>Select up to 3 tags</Text>
+                      <View style={styles.tagsContainer}>
+                        {AVAILABLE_TAGS.map(tag => {
+                          const isSelected = surveyData.stateTags.includes(tag);
+                          return (
+                            <TouchableOpacity key={tag} onPress={() => handleTagToggle(tag)} style={[styles.obTagBtn, isSelected ? styles.obTagBtnActive : {}]}>
+                              <Text style={[styles.obTagBtnText, isSelected ? styles.obTagBtnTextActive : {}]}>{tag}</Text>
+                            </TouchableOpacity>
+                          )
+                        })}
+                      </View>
+                    </>
+                  )}
+                </View>
               )}
             </View>
   
@@ -264,9 +357,11 @@ export const RegistrationScreen = () => {
                 </TouchableOpacity>
               ) : <View />}
               
-              <TouchableOpacity onPress={nextStep} disabled={!isStepValid()} style={[styles.obNextBtn, !isStepValid() && styles.disabledBtn]}>
-                <Text style={[styles.obNextBtnText, !isStepValid() && styles.disabledBtnText]}>{step === 4 ? 'Complete' : 'Continue'}</Text>
-                {step < 4 && <ArrowRight size={18} color={isStepValid() ? '#fff' : THEME.colors.text_disabled} />}
+              <TouchableOpacity onPress={nextStep} disabled={!isStepValid} style={[styles.obNextBtn, !isStepValid && styles.disabledBtn]}>
+                <Text style={[styles.obNextBtnText, !isStepValid && styles.disabledBtnText]}>
+                  {step === TOTAL_STEPS ? 'Complete' : 'Continue'}
+                </Text>
+                {step < TOTAL_STEPS && <ArrowRight size={18} color={isStepValid ? '#fff' : THEME.colors.text_disabled} />}
               </TouchableOpacity>
             </View>
   

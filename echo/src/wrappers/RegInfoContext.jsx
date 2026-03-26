@@ -34,6 +34,12 @@ export const RegInfoContextProvider = (props) => {
     }
   }, [firebaseUser]);
 
+  const submitOnboardingSurvey = useCallback(async (survey) => {
+    if (firebaseUser) {
+      await ProfileAPI.submitOnboardingSurvey(survey);
+    }
+  }, [firebaseUser]);
+
   useEffect(() => {
     if (firebaseUser) {
       const unsubscribe = ProfileAPI.subscribeToProfile(firebaseUser.uid, setProfile);
@@ -45,8 +51,8 @@ export const RegInfoContextProvider = (props) => {
   }, [firebaseUser, setProfile]);
 
   const contextValue = useMemo(() => ({
-    profile, updateProfile,
-  }), [profile, updateProfile]);
+    profile, updateProfile, submitOnboardingSurvey,
+  }), [profile, updateProfile, submitOnboardingSurvey,]);
 
   return (
     <RegInfoContext.Provider value={contextValue}>
