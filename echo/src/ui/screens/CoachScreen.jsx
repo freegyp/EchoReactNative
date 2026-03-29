@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
   TouchableOpacity, KeyboardAvoidingView, 
@@ -17,11 +17,14 @@ import Svg, { Path } from 'react-native-svg';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
+import { useCoachContext } from '@/wrappers/CoachContext';
+
 // --- Reanimated & BlurView Imports ---
 import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 
 import { THEME } from '@/constants';
+import { query } from '@react-native-firebase/firestore';
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: THEME.colors.bg_paper },
@@ -51,8 +54,8 @@ const styles = StyleSheet.create({
     focusCardCloseBtn: { width: '100%', height: 48, borderRadius: 16, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center' },
     focusCardCloseText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary },
     pillBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 16, padding: 16, marginBottom: 12 },
-    pillIconWrapper: { width: 32, height: 32, borderRadius: 16, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-    pillText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary },
+    pillIconWrapper: { flexShrink: 1, width: 32, height: 32, borderRadius: 16, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+    pillText: { flex: 1, fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary },
     coachInputSafeArea: { backgroundColor: 'rgba(255,255,255,0.9)', borderTopWidth: 1, borderTopColor: THEME.colors.border },
     coachInputContainer: { padding: 16, flexDirection: 'row', alignItems: 'center' },
     coachInput: { flex: 1, height: 48, backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 24, paddingHorizontal: 20, fontSize: 16, color: THEME.colors.text_primary, marginRight: 8 },
@@ -62,24 +65,42 @@ const styles = StyleSheet.create({
     searchBtnInactive: { backgroundColor: '#f5f5f4' },
 });
 
+const ICON_MAP = {
+  reflection: BrainCircuit,
+  relationship: Users,
+  action: Compass,
+  journaling: PenTool,
+  default: Sparkles
+};
+
 export const CoachScreen = () => {
     const [sosQuery, setSosQuery] = useState('');
+    const [stackedQuestion, setStackedQuestion] = useState('');
     const [activeFocusCard, setActiveFocusCard] = useState(null);
-    const [isTyping, setIsTyping] = useState(false);
+
+    const { tipQuestions, tipReply, isTyping, sendCoachQuestion } = useCoachContext();
+
+    const TIP_PILLS = useMemo(() => {
+      return tipQuestions.map((item) => ({
+        id: item.id,
+        icon: ICON_MAP[item.category],
+        text: item.text,
+      }));
+    }, [tipQuestions,]);
   
-    const MOCK_PILLS = [
-      { icon: Activity, text: "Analyze my recent mood" },
-      { icon: Users, text: "How to approach Elena?" }
-    ];
-  
-    const handleAsk = (queryText) => {
+    const handleAsk = useCallback(async (queryText) => {
       if (!queryText.trim()) return;
-      setSosQuery(''); setIsTyping(true);
-      setTimeout(() => {
-        setIsTyping(false);
-        setActiveFocusCard({ query: queryText, answer: "Send a brief, low-stakes message about a shared context. Keep it under 2 sentences." });
-      }, 1500);
-    };
+      setStackedQuestion("");
+      await sendCoachQuestion(queryText.trim());
+      setStackedQuestion(queryText.trim());
+    }, [sendCoachQuestion, setStackedQuestion,]);
+
+    useEffect(() => {
+      if (stackedQuestion && tipReply) {
+        console.log("Setting active focus card...");
+        setActiveFocusCard({ query: stackedQuestion, answer: tipReply });
+      }
+    }, [stackedQuestion, tipReply, setActiveFocusCard]);
   
     return (
       <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -112,7 +133,7 @@ export const CoachScreen = () => {
               ) : (
                 <Animated.View entering={FadeIn} style={{width: '100%', maxWidth: 320, alignSelf: 'center'}}>
                   <Text style={[styles.labelText, { textAlign: 'center', marginBottom: 24 }]}>Quick Actions</Text>
-                  {MOCK_PILLS.map((pill, i) => {
+                  {TIP_PILLS.map((pill, i) => {
                     const Icon = pill.icon;
                     return (
                       <TouchableOpacity key={i} onPress={() => handleAsk(pill.text)} style={styles.pillBtn}>

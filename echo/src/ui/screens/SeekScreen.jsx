@@ -17,6 +17,8 @@ import Svg, { Path } from 'react-native-svg';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
+import { useSeekContext } from '@/wrappers/SeekContext';
+
 // --- Reanimated & BlurView Imports ---
 import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout, useSharedValue, useAnimatedStyle, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
@@ -78,8 +80,12 @@ const MOCK_SEEK_RESULTS = [
 
 export const SeekScreen = () => {
     const [query, setQuery] = useState('');
-    const [step, setStep] = useState('idle'); // 'idle' | 'parsing' | 'confirming' | 'searching' | 'results'
-    const [extractedTags, setExtractedTags] = useState([]);
+    // const [step, setStep] = useState('idle'); // 'idle' | 'parsing' | 'confirming' | 'searching' | 'results'
+    // const [extractedTags, setExtractedTags] = useState([]);
+    const { 
+      parsedIntents:extractedTags, step, setStep, 
+      initiateSearchIntentProcessing, resetSeek
+    } = useSeekContext();
   
     // Bouncing animation value for the searching state
     const bounceY = useSharedValue(0);
@@ -103,28 +109,22 @@ export const SeekScreen = () => {
       transform: [{ translateY: bounceY.value }]
     }));
   
-    const handleExtract = () => {
+    const handleExtract = useCallback(async () => {
       if (!query.trim()) return;
-      setStep('parsing');
-      // Simulate AI extraction delay
-      setTimeout(() => {
-        setExtractedTags(['Female', 'Blonde', 'Likes biking', 'Interested in museums']);
-        setStep('confirming');
-      }, 2000);
-    };
+      await initiateSearchIntentProcessing(query);
+    }, [query,]);
   
     const handleConfirmSearch = () => {
-      setStep('searching');
-      setTimeout(() => {
-        setStep('results');
-      }, 2000);
+      // setStep('searching');
+      // setTimeout(() => {
+      //   setStep('results');
+      // }, 2000);
     };
   
-    const handleReset = () => {
-      setStep('idle');
+    const handleReset = useCallback(() => {
+      resetSeek();
       setQuery('');
-      setExtractedTags([]);
-    };
+    }, [resetSeek, setQuery,]);
   
     return (
       <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
@@ -179,7 +179,7 @@ export const SeekScreen = () => {
               <View style={styles.extractedTagsContainer}>
                 {extractedTags.map((tag, i) => (
                   <View key={i} style={styles.extractedTag}>
-                    <Text style={styles.extractedTagText}>{tag}</Text>
+                    <Text style={styles.extractedTagText}>{tag.display_label}</Text>
                   </View>
                 ))}
               </View>

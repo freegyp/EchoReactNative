@@ -6,23 +6,20 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
-  MessageSquare, Users, UserCircle, Send, Lock, Unlock,
-  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, 
-  CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, 
-  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2
+  MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock,
+  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus,
+  CheckCircle, PenTool, Heart, Sun, ArrowRight as ArrowRightIcon, X, Link as LinkIcon, 
+  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2, Trash2
 } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
 
-// --- React Navigation Imports ---
-import { NavigationContainer } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useJournalsContext } from '@/wrappers/JournalsContext';
+import { useSignalsContext } from '@/wrappers/SignalsContext'; // 👈 引入 Signals 监听器
 
-// --- Reanimated & BlurView Imports ---
 import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
-
 import { THEME } from '@/constants';
 
+// ... (保持原有的 styles 常量完全不变，此处省略以节省空间，你代码里保留即可) ...
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: THEME.colors.bg_paper },
     fullScreenOverlay: { flex: 1, backgroundColor: THEME.colors.bg_paper, position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 100 },
@@ -30,19 +27,20 @@ const styles = StyleSheet.create({
     screenContent: { padding: 24, paddingBottom: 100 }, 
     section: { marginBottom: 32 },
     flexBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    // Shared Typography & Layout
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
     labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
     dateText: { fontSize: 10, color: THEME.colors.text_secondary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
     monoText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: THEME.colors.text_secondary },
-    // Journal Screen Specifics
     journalInput: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.border, borderRadius: 24, padding: 24, fontSize: 18, color: THEME.colors.text_primary, minHeight: 200, textAlignVertical: 'top', marginBottom: 16 },
     journalInputEditing: { borderColor: THEME.colors.accent },
     primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 56, borderRadius: 28, backgroundColor: THEME.colors.bg_contrast, gap: 8 },
     primaryBtnText: { color: THEME.colors.text_inverse, fontSize: 18, fontWeight: 'bold' },
     magicDraftBtn: { width: 56, height: 56, borderRadius: 28, backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.border, alignItems: 'center', justifyContent: 'center' },
-    cancelBtn: { alignItems: 'center', padding: 8, marginTop: -4 },
+    editActionsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: -4, paddingHorizontal: 4 },
+    cancelBtn: { alignItems: 'center', padding: 8 },
     cancelBtnText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary },
+    deleteBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 8 },
+    deleteBtnText: { fontSize: 12, fontWeight: 'bold', color: '#f87171' },
     entryCard: { backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 24, borderWidth: 1, borderColor: THEME.colors.border, padding: 20, marginBottom: 16, position: 'relative', overflow: 'hidden' },
     entryCardEditing: { borderColor: THEME.colors.accent },
     entryIndicator: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 4 },
@@ -52,7 +50,6 @@ const styles = StyleSheet.create({
     editBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff7ed', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, gap: 4 },
     editBtnText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.accent },
     entryText: { fontSize: 14, color: THEME.colors.text_primary, paddingLeft: 8, fontStyle: 'italic', lineHeight: 20 },
-    // --- Temporary Draft Modal Styles ---
     temporaryCardWrapper: { borderRadius: 32, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.6)' },
     temporaryBlurContent: { padding: 24, backgroundColor: 'rgba(255, 255, 255, 0.25)' },
     temporaryHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 20 },
@@ -72,42 +69,49 @@ const styles = StyleSheet.create({
     temporaryNextBtnTextActive: { color: THEME.colors.accent },
 });
 
-const TemporaryDraftModal = ({ isVisible, onClose, onSeal }) => {
+
+// 👑 接收外部传入的真实 questions, isGenerating 和 finalDraft
+const TemporaryDraftModal = ({ 
+    isVisible, onClose, onSeal, 
+    questions = [], onSubmitAnswers, 
+    isGenerating, finalDraft 
+}) => {
     const [step, setStep] = useState(0);
     const [answer, setAnswer] = useState('');
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [finalDraft, setFinalDraft] = useState('');
-  
-    const QUESTIONS = [
-      "What is on your mind at this very moment?",
-      "If this feeling were a color or a temperature, what would it be?",
-      "Ultimately, what does this mean to you right now?"
-    ];
+    const [collectedAnswers, setCollectedAnswers] = useState([]); // 收集所有答案
   
     useEffect(() => {
       if (isVisible) {
         setStep(0);
         setAnswer('');
-        setIsGenerating(false);
-        setFinalDraft('');
+        setCollectedAnswers([]);
       }
     }, [isVisible]);
   
-    const handleNext = () => {
+    const handleNext = useCallback(() => {
       if (!answer.trim()) return;
-      if (step < QUESTIONS.length - 1) {
+
+      if (finalDraft) {
+        onSeal(finalDraft);
+        onClose();
+      }
+      
+      const newAnswers = [...collectedAnswers, { question: questions[step], answer: answer.trim() }];
+      
+      if (step < questions.length - 1) {
+        setCollectedAnswers(newAnswers);
         setStep(step + 1);
         setAnswer('');
       } else {
-        setIsGenerating(true);
-        setTimeout(() => {
-          setIsGenerating(false);
-          setFinalDraft("Today's mood is like an early autumn breeze, carrying a touch of amber nostalgia. Though a bit lost, writing these fragments down brings a peaceful sense of release.");
-        }, 2000);
+        // 答完最后一题，把所有组合好的答案通过回调抛给外层组件
+        onSubmitAnswers(newAnswers);
       }
-    };
+    }, [finalDraft, onSeal, answer, setAnswer, step, setStep, setCollectedAnswers, onSubmitAnswers, onClose,]);
   
-    if (!isVisible) return null;
+    if (!isVisible || questions.length === 0) {
+      console.log("Invisible or no question...", questions);
+      return null;
+    }
   
     return (
       <Animated.View entering={FadeIn} exiting={FadeOut} style={[StyleSheet.absoluteFill, { zIndex: 999, justifyContent: 'flex-end' }]}>
@@ -134,12 +138,12 @@ const TemporaryDraftModal = ({ isVisible, onClose, onSeal }) => {
                 </Animated.View>
               ) : (
                 <Animated.View key={`step-${step}`} entering={FadeIn.delay(100)} exiting={FadeOut} layout={Layout.springify()}>
-                  <Text style={styles.temporaryQuestionText}>{QUESTIONS[step]}</Text>
+                  <Text style={styles.temporaryQuestionText}>{questions[step]}</Text>
                   <TextInput value={answer} onChangeText={setAnswer} placeholder="Tap to type, let your thoughts flow..." placeholderTextColor="rgba(156, 137, 128, 0.4)" autoFocus onSubmitEditing={handleNext} style={styles.temporaryInput} />
                   <View style={styles.temporaryActions}>
-                    <Text style={styles.temporaryStepIndicator}>{step + 1} / {QUESTIONS.length}</Text>
+                    <Text style={styles.temporaryStepIndicator}>{step + 1} / {questions.length}</Text>
                     <TouchableOpacity onPress={handleNext} disabled={!answer.trim()} style={[styles.temporaryNextBtn, answer.trim() ? styles.temporaryNextBtnActive : {}]}>
-                      <Text style={[styles.temporaryNextBtnText, answer.trim() ? styles.temporaryNextBtnTextActive : {}]}>{step === QUESTIONS.length - 1 ? 'Complete' : 'Next'}</Text>
+                      <Text style={[styles.temporaryNextBtnText, answer.trim() ? styles.temporaryNextBtnTextActive : {}]}>{step === questions.length - 1 ? 'Complete' : 'Next'}</Text>
                     </TouchableOpacity>
                   </View>
                 </Animated.View>
@@ -149,116 +153,267 @@ const TemporaryDraftModal = ({ isVisible, onClose, onSeal }) => {
         </KeyboardAvoidingView>
       </Animated.View>
     );
-  };
+};
 
 export const JournalScreen = () => {
-    const [entry, setEntry] = useState('');
-    const [editingId, setEditingId] = useState(null);
-    const [isDraftModalVisible, setIsDraftModalVisible] = useState(false);
-    
-    const [entries, setEntries] = useState([
-      { id: 1, timestamp: Date.now() - (2 * 60 * 60 * 1000), text: "Felt really anxious at the networking event. Need to focus on my breathing next time.", sealed: true },
-      { id: 2, timestamp: Date.now() - (48 * 60 * 60 * 1000), text: "Had a great coffee chat with Elena today. The vibe was immaculate.", sealed: true }
-    ]);
+  const [entry, setEntry] = useState('');
+  const [editingId, setEditingId] = useState(null);
   
-    const formatTime = (ts) => {
-      const d = new Date(ts);
-      return `${d.getMonth()+1}/${d.getDate()} • ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`;
-    };
-  
-    const handleSeal = (customText) => {
+  // Modal 和 草稿流相关的状态
+  const [isDraftModalVisible, setIsDraftModalVisible] = useState(false);
+  const [isPreparingDraft, setIsPreparingDraft] = useState(false);
+  const [quizQuestions, setQuizQuestions] = useState([]);
+  const [isGeneratingDraft, setIsGeneratingDraft] = useState(false);
+  const [generatedDraft, setGeneratedDraft] = useState('');
+
+  const [isSealing, setIsSealing] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const { 
+    journals: entries, 
+    createJournal, 
+    editJournal, 
+    deleteJournal,
+    generateCheckInQuiz,
+    submitCheckInQuizAnswer
+  } = useJournalsContext();
+
+  const { waitForSignal } = useSignalsContext(); // 👈 取出监听武器
+
+  const formatTime = (ts) => {
+    const d = new Date(ts);
+    return `${d.getMonth()+1}/${d.getDate()} • ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`;
+  };
+
+  const handleSeal = useCallback(async (customText) => {
+    try {
       const textToSave = customText || entry;
       if (!textToSave.trim()) return;
-  
-      if (editingId && !customText) {
-        setEntries(entries.map(e => e.id === editingId ? { ...e, text: textToSave } : e));
+
+      if (isSealing) return;
+      setIsSealing(true);
+
+      if (editingId) {
+        await editJournal(editingId, {content: textToSave});
         setEditingId(null);
       } else {
-        setEntries([{ id: Date.now(), timestamp: Date.now(), text: textToSave, sealed: true }, ...entries]);
-        if (customText) setEditingId(null);
+        await createJournal({content: textToSave});
       }
       setEntry('');
-    };
-  
-    const handleEdit = (item) => {
-      setEntry(item.text);
-      setEditingId(item.id);
-    };
-  
-    const cancelEdit = () => {
-      setEditingId(null);
-      setEntry('');
-    };
-  
-    return (
-      <View style={{ flex: 1 }}>
-        <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-          <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
-            <View style={styles.section}>
-              <View style={[styles.flexBetween, { marginBottom: 12 }]}>
-                <View style={styles.labelRow}>
-                  <PenTool size={14} color={THEME.colors.accent} />
-                  <Text style={styles.labelText}>{editingId ? "Modifying Thought" : "Private Thoughts"}</Text>
-                </View>
-                <Text style={styles.dateText}>{new Date().toLocaleDateString()}</Text>
+    } catch (error) {
+      Alert.alert('Error', error.message);
+    } finally {
+      setIsSealing(false);
+    }
+  }, [entry, setEntry, isSealing, setIsSealing, editingId, setEditingId, createJournal, editJournal]);
+
+  const handleEdit = useCallback((item) => {
+    setEntry(item.content);
+    setEditingId(item.id);
+  }, [setEntry, setEditingId]);
+
+  const cancelEdit = useCallback(() => {
+    setEditingId(null);
+    setEntry('');
+  }, [setEntry, setEditingId]);
+
+  const handleDelete = useCallback(async (id) => {
+    try {
+      if (editingId === id) {
+        setIsDeleting(true);
+        await deleteJournal(editingId);
+        setEditingId(null);
+        setEntry('');
+      }
+    } catch (error) {
+      Alert.alert('Error', error.message);
+    } finally {
+      setIsDeleting(false);
+    }
+  }, [editingId, setEditingId, setEntry, deleteJournal, isDeleting, setIsDeleting]);
+
+
+  // 👑 第一步：请求问卷问题
+  const handleOpenDraft = useCallback(async () => {
+    setIsPreparingDraft(true);
+    try {
+      // TODO: 未来接入真实的定位服务，目前先传 0,0 即可
+      const reqId = await generateCheckInQuiz(0, 0); 
+      
+      waitForSignal(reqId, (payload, eventType) => {
+        setIsPreparingDraft(false);
+        if (eventType === 'checkin_ready') {
+          console.log("Payload:", payload);
+          const questionsArray = payload.questions || [];
+          setQuizQuestions(questionsArray);
+          
+          setGeneratedDraft(''); 
+          setIsDraftModalVisible(true);
+        } else {
+          Alert.alert("Error", payload.message || "Failed to prepare check-in.");
+        }
+      });
+    } catch (error) {
+      setIsPreparingDraft(false);
+      Alert.alert('Error', "Could not connect to the whisper engine.");
+    }
+  }, [generateCheckInQuiz, waitForSignal, setQuizQuestions, setGeneratedDraft,
+    setIsDraftModalVisible, setIsPreparingDraft,
+  ]);
+
+  // 👑 第二步：提交答案并等待草稿生成
+  const handleSubmitAnswers = useCallback(async (answers) => {
+    setIsGeneratingDraft(true);
+    try {
+      const reqId = await submitCheckInQuizAnswer(answers);
+      
+      waitForSignal(reqId, (payload, eventType) => {
+        setIsGeneratingDraft(false);
+        if (eventType === 'journal_draft_ready') {
+          // 后端返回了完整的草稿内容
+          setGeneratedDraft(payload.draft_content);
+        } else {
+          Alert.alert("Error", payload.message || "Failed to generate draft.");
+        }
+      });
+    } catch (error) {
+      setIsGeneratingDraft(false);
+      Alert.alert('Error', "Could not generate draft.");
+    }
+  }, [submitCheckInQuizAnswer, waitForSignal, setIsGeneratingDraft, setGeneratedDraft,]);
+
+
+  return (
+    <View style={{ flex: 1 }}>
+      <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+        <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
+        <View style={styles.section}>
+            <View style={[styles.flexBetween, { marginBottom: 12 }]}>
+              <View style={styles.labelRow}>
+                <PenTool size={14} color={THEME.colors.accent} />
+                <Text style={styles.labelText}>{editingId ? "Modifying Thought" : "Private Thoughts"}</Text>
               </View>
-              
-              <TextInput 
-                value={entry} onChangeText={setEntry} placeholder="Clear your mind. No one else will read this..." 
-                placeholderTextColor={THEME.colors.text_disabled} multiline
-                style={[styles.journalInput, editingId && styles.journalInputEditing]}
-              />
-              
-              <View style={{ flexDirection: 'column', gap: 12 }}>
-                <View style={{ flexDirection: 'row', gap: 12 }}>
-                  <TouchableOpacity onPress={() => setIsDraftModalVisible(true)} style={styles.magicDraftBtn}>
+              <Text style={styles.dateText}>{new Date().toLocaleDateString()}</Text>
+            </View>
+            
+            <TextInput 
+              value={entry} 
+              onChangeText={setEntry} 
+              placeholder="Clear your mind. No one else will read this..." 
+              placeholderTextColor={THEME.colors.text_disabled} 
+              multiline
+              editable={!isSealing && !isDeleting}
+              style={[
+                styles.journalInput, 
+                editingId && styles.journalInputEditing,
+                (isSealing || isDeleting) && { opacity: 0.6, backgroundColor: THEME.colors.bg_disabled }
+              ]}
+            />
+            
+            <View style={{ flexDirection: 'column', gap: 12 }}>
+              <View style={{ flexDirection: 'row', gap: 12 }}>
+              <TouchableOpacity 
+                  onPress={handleOpenDraft} 
+                  disabled={isSealing || isDeleting || isPreparingDraft}
+                  style={[styles.magicDraftBtn, (isSealing || isDeleting || isPreparingDraft) && { opacity: 0.6 }]}
+                >
+                  {isPreparingDraft ? (
+                    <ActivityIndicator size="small" color={THEME.colors.accent} />
+                  ) : (
                     <Wand2 size={20} color={THEME.colors.accent} />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleSeal()} disabled={!entry.trim()} style={[styles.primaryBtn, { flex: 1 }, !entry.trim() && styles.disabledBtn]}>
-                    {editingId ? <PenTool size={18} color={entry.trim() ? "#fff" : THEME.colors.text_disabled} /> : <Lock size={18} color={entry.trim() ? "#fff" : THEME.colors.text_disabled} />}
-                    <Text style={[styles.primaryBtnText, !entry.trim() && styles.disabledBtnText]}>{editingId ? "Update Entry" : "Seal Entry"}</Text>
-                  </TouchableOpacity>
-                </View>
-                {editingId && (
-                  <TouchableOpacity onPress={cancelEdit} style={styles.cancelBtn}>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity 
+                  onPress={() => handleSeal()} 
+                  disabled={!entry.trim() || isSealing || isDeleting} 
+                  style={[styles.primaryBtn, { flex: 1 }, (!entry.trim() || isSealing || isDeleting) && styles.disabledBtn]}
+                >
+                  {isSealing ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : editingId ? (
+                    <PenTool size={18} color={entry.trim() ? "#fff" : THEME.colors.text_disabled} />
+                  ) : (
+                    <Lock size={18} color={entry.trim() ? "#fff" : THEME.colors.text_disabled} />
+                  )}
+                  <Text style={[styles.primaryBtnText, (!entry.trim() || isSealing || isDeleting) && styles.disabledBtnText]}>
+                    {isSealing ? (editingId ? "Updating..." : "Sealing...") : (editingId ? "Update Entry" : "Seal Entry")}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              {editingId && (
+                <View style={styles.editActionsRow}>
+                  <TouchableOpacity 
+                    onPress={cancelEdit} 
+                    disabled={isSealing || isDeleting}
+                    style={[styles.cancelBtn, (isSealing || isDeleting) && { opacity: 0.5 }]}
+                  >
                     <Text style={styles.cancelBtnText}>Cancel Edit</Text>
                   </TouchableOpacity>
-                )}
-              </View>
+                  <TouchableOpacity 
+                    onPress={() => handleDelete(editingId)} 
+                    disabled={isSealing || isDeleting}
+                    style={[styles.deleteBtn, (isSealing || isDeleting) && { opacity: 0.5 }]}
+                  >
+                    {isDeleting ? (
+                      <ActivityIndicator size="small" color="#f87171" />
+                    ) : (
+                      <Trash2 size={12} color="#f87171" />
+                    )}
+                    <Text style={styles.deleteBtnText}>
+                      {isDeleting ? 'Deleting...' : 'Delete Entry'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
-  
-            <View style={styles.section}>
-              <View style={[styles.labelRow, { marginBottom: 16 }]}>
-                <Clock size={14} color={THEME.colors.text_secondary} />
-                <Text style={styles.labelText}>Past Entries</Text>
-              </View>
-              {entries.map((item) => {
-                const isEditable = (Date.now() - item.timestamp) < 24 * 60 * 60 * 1000;
-                const isCurrentlyEditing = editingId === item.id;
-                return (
-                  <View key={item.id} style={[styles.entryCard, isCurrentlyEditing && styles.entryCardEditing]}>
-                    <View style={[styles.entryIndicator, { backgroundColor: isCurrentlyEditing ? THEME.colors.accent : '#e7e5e4' }]} />
-                    <View style={styles.entryHeader}>
-                      <Text style={styles.entryTime}>{formatTime(item.timestamp)}</Text>
-                      <View style={styles.entryActions}>
-                        {isEditable && !isCurrentlyEditing && (
-                          <TouchableOpacity onPress={() => handleEdit(item)} style={styles.editBtn}>
-                            <PenTool size={10} color={THEME.colors.accent} />
-                            <Text style={styles.editBtnText}>Edit</Text>
-                          </TouchableOpacity>
-                        )}
-                        {isEditable ? <Unlock size={14} color={THEME.colors.accent} /> : <Lock size={14} color={THEME.colors.text_disabled} />}
-                      </View>
+          </View>
+
+          <View style={styles.section}>
+            <View style={[styles.labelRow, { marginBottom: 16 }]}>
+              <Clock size={14} color={THEME.colors.text_secondary} />
+              <Text style={styles.labelText}>Past Entries</Text>
+            </View>
+            
+            {entries.map((item) => {
+              const isEditable = !item.locked; 
+              const isCurrentlyEditing = editingId === item.id;
+              
+              return (
+                <View key={item.id} style={[styles.entryCard, isCurrentlyEditing && styles.entryCardEditing]}>
+                  <View style={[styles.entryIndicator, { backgroundColor: isCurrentlyEditing ? THEME.colors.accent : '#e7e5e4' }]} />
+                  <View style={styles.entryHeader}>
+                    <Text style={styles.entryTime}>{formatTime(new Date(item.created_at))}</Text>
+                    
+                    <View style={styles.entryActions}>
+                      {isEditable && !isCurrentlyEditing && (
+                        <TouchableOpacity onPress={() => handleEdit(item)} style={styles.editBtn}>
+                          <PenTool size={10} color={THEME.colors.accent} />
+                          <Text style={styles.editBtnText}>Edit</Text>
+                        </TouchableOpacity>
+                      )}
+                      {isEditable ? <Unlock size={14} color={THEME.colors.accent} /> : <Lock size={14} color={THEME.colors.text_disabled} />}
                     </View>
-                    <Text style={[styles.entryText, isCurrentlyEditing && { opacity: 0.4 }]}>{item.text}</Text>
                   </View>
-                );
-              })}
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-  
-        <TemporaryDraftModal isVisible={isDraftModalVisible} onClose={() => setIsDraftModalVisible(false)} onSeal={handleSeal} />
-      </View>
-    );
+                  <Text style={[styles.entryText, isCurrentlyEditing && { opacity: 0.4 }]}>
+                    {item.content}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <TemporaryDraftModal 
+        isVisible={isDraftModalVisible} 
+        onClose={() => setIsDraftModalVisible(false)} 
+        onSeal={handleSeal}
+        // 👑 新传入的真实联动数据
+        questions={quizQuestions}
+        onSubmitAnswers={handleSubmitAnswers}
+        isGenerating={isGeneratingDraft}
+        finalDraft={generatedDraft}
+      />
+    </View>
+  );
 };

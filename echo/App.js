@@ -12,7 +12,11 @@ import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
 import MainStack from '@/ui/navigators/MainStack';
 import { FirebaseAuthContextProvider } from '@/wrappers/FirebaseAuthContext';
+import { SignalsContextProvider } from '@/wrappers/SignalsContext';
 import { RegInfoContextProvider } from '@/wrappers/RegInfoContext';
+import { CoachContextProvider } from '@/wrappers/CoachContext';
+import { SeekContextProvider } from '@/wrappers/SeekContext';
+import { JournalsContextProvider } from '@/wrappers/JournalsContext';
 import { ContactsContextProvider } from '@/wrappers/ContactsContext'
 import { UpdateCheckHelper } from '@/wrappers/UpdateCheckHelper';
 import { OnboardingHelper } from '@/wrappers/OnboardingHelper';
@@ -88,13 +92,21 @@ export default function App() {
       <UpdateCheckHelper>
         <OnboardingHelper>
           <FirebaseAuthContextProvider>
-            <RegInfoContextProvider>
-              <ContactsContextProvider>
-                <NavigationContainer>
-                  <MainStack />
-                </NavigationContainer>
-              </ContactsContextProvider>
-            </RegInfoContextProvider>
+            <SignalsContextProvider>
+              <RegInfoContextProvider>
+                <CoachContextProvider>
+                  <SeekContextProvider>
+                    <JournalsContextProvider>
+                      <ContactsContextProvider>
+                        <NavigationContainer>
+                          <MainStack />
+                        </NavigationContainer>
+                      </ContactsContextProvider>
+                    </JournalsContextProvider>
+                  </SeekContextProvider>
+                </CoachContextProvider>
+              </RegInfoContextProvider>
+            </SignalsContextProvider>
           </FirebaseAuthContextProvider>
         </OnboardingHelper>
       </UpdateCheckHelper>

@@ -91,6 +91,65 @@ export const apiPost = async (endpoint, payload) => {
   }
 };
 
+/**
+ * 🚀 封装好的 PUT 请求 (用于修改/更新现有资源)
+ * @param {string} endpoint - 比如 '/journals/12345abcde'
+ * @param {object} payload - 比如 { content: '今天心情变好了，修改一下日记' }
+ */
+export const apiPut = async (endpoint, payload) => {
+  try {
+    const token = await getAuthToken();
+    
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      method: 'PUT', // 👈 HTTP 标准：更新资源
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`, 
+      },
+      body: JSON.stringify(payload), 
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.detail || `HTTP Error ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error(`[PUT ${endpoint}] 请求失败:`, error);
+    throw error;
+  }
+};
+
+/**
+ * 🚀 封装好的 DELETE 请求 (用于删除资源)
+ * @param {string} endpoint - 比如 '/journals/12345abcde'
+ */
+export const apiDelete = async (endpoint) => {
+  try {
+    const token = await getAuthToken();
+    
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      method: 'DELETE', // 👈 HTTP 标准：删除资源
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`, 
+      },
+      // DELETE 请求通常不需要 body，因为要删谁已经写在 endpoint 路径里了
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.detail || `HTTP Error ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error(`[DELETE ${endpoint}] 请求失败:`, error);
+    throw error;
+  }
+};
+
 export function subscribeToFirestoreDoc(docPath, { onData, onUpdated } = {}) {
   const docRef = firestore().doc(docPath);
   
