@@ -17,6 +17,8 @@ import Svg, { Path } from 'react-native-svg';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
+import { useContactsContext } from '@/wrappers/ContactsContext';
+
 // --- Reanimated & BlurView Imports ---
 import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
@@ -56,6 +58,9 @@ const styles = StyleSheet.create({
     // --- Connections (Links) Screen Specifics ---
     connectionCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 24, padding: 20, marginBottom: 16 },
     linkIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center' },
+    pendingBadgeRow: { marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#f5f5f4', flexDirection: 'row', alignItems: 'center', gap: 8 },
+    pendingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#fdba74' },
+    pendingBadgeText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_disabled, textTransform: 'uppercase', letterSpacing: 1 },
     modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
     modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 40, borderTopRightRadius: 40, padding: 24, paddingBottom: Platform.OS === 'ios' ? 40 : 24, maxHeight: '90%' },
     modalHandle: { width: 48, height: 6, backgroundColor: '#e7e5e4', borderRadius: 3, alignSelf: 'center', marginBottom: 24 },
@@ -72,103 +77,160 @@ const styles = StyleSheet.create({
     linkPlatformText: { fontSize: 16, fontWeight: 'bold', color: THEME.colors.text_primary },
     linkHandleText: { fontSize: 12, color: THEME.colors.text_secondary },
     copyIconWrapper: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#fafaf9', alignItems: 'center', justifyContent: 'center' },
-    closeBtn: { width: '100%', height: 56, borderRadius: 28, borderWidth: 2, borderColor: '#e7e5e4', alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+    pendingModalBox: { backgroundColor: '#fff7ed', borderRadius: 32, padding: 32, borderWidth: 2, borderColor: '#ffedd5', borderStyle: 'dashed', alignItems: 'center' },
+    pendingModalTitle: { fontSize: 18, fontWeight: 'bold', color: THEME.colors.text_primary, marginBottom: 8 },
+    pendingModalDesc: { fontSize: 14, color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 22, marginBottom: 24, paddingHorizontal: 16 },
+    confirmResonanceBtn: { width: '100%', height: 56, borderRadius: 28, backgroundColor: THEME.colors.bg_contrast, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
+    confirmResonanceBtnText: { fontSize: 16, fontWeight: 'bold', color: '#fff' },
+    closeBtn: { width: '100%', height: 56, borderRadius: 28, borderWidth: 2, borderColor: '#e7e5e4', alignItems: 'center', justifyContent: 'center', marginTop: 16, marginBottom: 32 },
     closeBtnText: { fontSize: 16, fontWeight: 'bold', color: '#78716c' },
 });
 
 const MOCK_CONNECTIONS = [
-    { 
-      id: 101, name: "Candidate_E ✨", role: "Biology · Research", textColor: "#059669", bgColor: "#ecfdf5", 
-      icebreaker: "Ask her about the thesis she's writing on circadian rhythms. She loves talking about sleep science.", 
-      links: [
-        { id: 'l1', platform: "WhatsApp", handle: "+1 (757) 555-0199", icon: MessageSquare, iconColor: THEME.colors.whatsapp, iconBg: THEME.colors.whatsapp_bg },
-        { id: 'l2', platform: "Instagram", handle: "@cand_e_sci", icon: Camera, iconColor: THEME.colors.instagram, iconBg: THEME.colors.instagram_bg },
-        { id: 'l3', platform: "Email", handle: "e.research@uni.edu", icon: Mail, iconColor: THEME.colors.email, iconBg: THEME.colors.email_bg }
-      ] 
-    }
+  { 
+    id: 101, name: "Candidate_E ✨", role: "Biology · Research", textColor: "#059669", bgColor: "#ecfdf5", 
+    icebreaker: "Ask her about the thesis she's writing on circadian rhythms. She loves talking about sleep science.", 
+    isConfirmed: true,
+    links: [
+      { id: 'l1', platform: "WhatsApp", handle: "+1 (757) 555-0199", icon: MessageSquare, iconColor: THEME.colors.whatsapp, iconBg: THEME.colors.whatsapp_bg },
+      { id: 'l2', platform: "Instagram", handle: "@cand_e_sci", icon: Camera, iconColor: THEME.colors.instagram, iconBg: THEME.colors.instagram_bg },
+      { id: 'l3', platform: "Email", handle: "e.research@uni.edu", icon: Mail, iconColor: THEME.colors.email, iconBg: THEME.colors.email_bg }
+    ] 
+  },
+  { 
+    id: 102, name: "Silent Reader", role: "Literature · Coffee", textColor: "#2563eb", bgColor: "#eff6ff", 
+    icebreaker: "Ask them what book kept them up until 3 AM recently.", 
+    isConfirmed: false,
+    links: [] 
+  }
 ];
 
 export const ConnectionsScreen = () => {
-    const [selectedUser, setSelectedUser] = useState(null);
-  
-    return (
-      <View style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
-        <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
-          <View style={styles.labelRow}>
-            <Users size={14} color={THEME.colors.text_secondary} />
-            <Text style={styles.monoText}>{MOCK_CONNECTIONS.length} Active Links</Text>
-          </View>
-  
-          <View style={{marginTop: 16}}>
-            {MOCK_CONNECTIONS.map((c) => (
-              <TouchableOpacity key={c.id} onPress={() => setSelectedUser(c)} style={styles.connectionCard} activeOpacity={0.7}>
-                <View style={styles.flexBetween}>
-                  <View style={styles.cardHeader}>
-                    <View style={[styles.avatar, { backgroundColor: c.bgColor }]}>
+  const [selectedUser, setSelectedUser] = useState(null);
+  // const [connections, setConnections] = useState(MOCK_CONNECTIONS);
+
+  const { contacts, listContacts, acceptContact, } = useContactsContext();
+
+  // const handleConfirm = (id) => {
+  //   // setConnections(prev => prev.map(c => c.id === id ? { ...c, isConfirmed: true } : c));
+  //   // setSelectedUser(prev => ({ ...prev, isConfirmed: true }));
+  // };
+
+  return (
+    <View style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
+      <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
+        <View style={styles.labelRow}>
+          <Users size={14} color={THEME.colors.text_secondary} />
+          <Text style={styles.monoText}>{contacts.length} Active Links</Text>
+        </View>
+
+        <View style={{marginTop: 16}}>
+          {contacts.map((c) => (
+            <TouchableOpacity key={c.id} onPress={() => setSelectedUser(c)} style={[styles.connectionCard, !c.isConfirmed && { opacity: 0.8 }]} activeOpacity={0.7}>
+              <View style={styles.flexBetween}>
+                <View style={styles.cardHeader}>
+                  <View style={[styles.avatar, { backgroundColor: c.bgColor }]}>
+                    {c.isConfirmed ? (
                       <Text style={[styles.avatarText, { color: c.textColor }]}>{c.name.substring(0,1)}</Text>
-                    </View>
-                    <View style={styles.cardHeaderText}>
-                      <Text style={styles.cardTitle}>{c.name}</Text>
-                      <Text style={styles.cardSubtitle}>{c.role}</Text>
-                    </View>
+                    ) : (
+                      <Lock size={20} color={c.textColor} />
+                    )}
                   </View>
-                  <View style={styles.linkIconWrapper}>
-                    <LinkIcon size={18} color={THEME.colors.accent} />
+                  <View style={styles.cardHeaderText}>
+                    <Text style={styles.cardTitle}>{c.name}</Text>
+                    <Text style={styles.cardSubtitle}>{c.role}</Text>
                   </View>
                 </View>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </ScrollView>
-  
-        {/* Detail Modal */}
-        <Modal visible={!!selectedUser} transparent animationType="slide" onRequestClose={() => setSelectedUser(null)}>
-          <View style={styles.modalBackdrop}>
-            <TouchableOpacity style={{flex: 1}} onPress={() => setSelectedUser(null)} />
-            {selectedUser && (
-              <View style={styles.modalContent}>
-                <View style={styles.modalHandle} />
-                <View style={styles.modalProfileHeader}>
-                  <View style={[styles.modalAvatar, { backgroundColor: selectedUser.bgColor }]}>
-                    <Text style={[styles.modalAvatarText, { color: selectedUser.textColor }]}>{selectedUser.name.substring(0,1)}</Text>
-                  </View>
-                  <Text style={styles.modalTitle}>{selectedUser.name}</Text>
-                  <Text style={styles.modalSubtitle}>{selectedUser.role}</Text>
+                <View style={[styles.linkIconWrapper, !c.isConfirmed && { backgroundColor: '#f5f5f4' }]}>
+                  {c.isConfirmed ? <LinkIcon size={18} color={THEME.colors.accent} /> : <Clock size={18} color={THEME.colors.text_disabled} />}
                 </View>
-  
-                <View style={styles.icebreakerBox}>
-                  <View style={styles.labelRow}>
-                    <Zap size={16} color="#f97316" />
-                    <Text style={styles.icebreakerTitle}>Coach's Icebreaker</Text>
-                  </View>
-                  <Text style={styles.icebreakerText}>"{selectedUser.icebreaker}"</Text>
-                </View>
-  
-                <Text style={[styles.labelText, { marginBottom: 12 }]}>Connect via</Text>
-                {selectedUser.links.map((link) => {
-                  const Icon = link.icon;
-                  return (
-                    <TouchableOpacity key={link.id} style={styles.linkItemBtn} activeOpacity={0.7}>
-                      <View style={[styles.linkPlatformIcon, { backgroundColor: link.iconBg }]}>
-                        <Icon size={22} color={link.iconColor} />
-                      </View>
-                      <View style={{flex: 1}}>
-                        <Text style={styles.linkPlatformText}>{link.platform}</Text>
-                        <Text style={styles.linkHandleText}>{link.handle}</Text>
-                      </View>
-                      <View style={styles.copyIconWrapper}>
-                        <Copy size={16} color={THEME.colors.text_disabled} />
-                      </View>
-                    </TouchableOpacity>
-                  )
-                })}
-                <TouchableOpacity onPress={() => setSelectedUser(null)} style={styles.closeBtn}>
-                  <Text style={styles.closeBtnText}>Close</Text>
-                </TouchableOpacity>
               </View>
-            )}
-          </View>
-        </Modal>
-      </View>
-    );
+              {!c.isConfirmed && (
+                <View style={styles.pendingBadgeRow}>
+                  <View style={styles.pendingDot} />
+                  <Text style={styles.pendingBadgeText}>Pending Resonance</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          ))}
+        </View>
+      </ScrollView>
+
+      {/* Detail Modal */}
+      <Modal visible={!!selectedUser} transparent animationType="slide" onRequestClose={() => setSelectedUser(null)}>
+        <View style={styles.modalBackdrop}>
+          <TouchableOpacity style={{flex: 1}} onPress={() => setSelectedUser(null)} />
+          {selectedUser && (
+            <ScrollView style={styles.modalContent}>
+              <View style={styles.modalHandle} />
+              <View style={styles.modalProfileHeader}>
+                <View style={[styles.modalAvatar, { backgroundColor: selectedUser.bgColor }]}>
+                  {selectedUser.isConfirmed ? (
+                    <Text style={[styles.modalAvatarText, { color: selectedUser.textColor }]}>{selectedUser.name.substring(0,1)}</Text>
+                  ) : (
+                    <Lock size={32} color={selectedUser.textColor} />
+                  )}
+                </View>
+                <Text style={styles.modalTitle}>{selectedUser.name}</Text>
+                <Text style={styles.modalSubtitle}>{selectedUser.role}</Text>
+              </View>
+
+              <View style={styles.icebreakerBox}>
+                <View style={styles.labelRow}>
+                  <Zap size={16} color="#f97316" />
+                  <Text style={styles.icebreakerTitle}>Coach's Icebreaker</Text>
+                </View>
+                <Text style={styles.icebreakerText}>"{selectedUser.icebreaker}"</Text>
+              </View>
+
+              <View style={{ marginBottom: 32 }}>
+                {selectedUser.isConfirmed ? (
+                  <>
+                    <View style={styles.labelRow}>
+                      <LinkIcon size={16} color={THEME.colors.accent} />
+                      <Text style={styles.labelText}>Connect via</Text>
+                    </View>
+                    {selectedUser.links && selectedUser.links.length > 0 ? (
+                      selectedUser.links.map((link) => {
+                        const Icon = link.icon;
+                        return (
+                          <TouchableOpacity key={link.id} style={styles.linkItemBtn} activeOpacity={0.7}>
+                            <View style={[styles.linkPlatformIcon, { backgroundColor: link.iconBg }]}>
+                              <Icon size={22} color={link.iconColor} />
+                            </View>
+                            <View style={{flex: 1}}>
+                              <Text style={styles.linkPlatformText}>{link.platform}</Text>
+                              <Text style={styles.linkHandleText}>{link.handle}</Text>
+                            </View>
+                            <View style={styles.copyIconWrapper}>
+                              <Copy size={16} color={THEME.colors.text_disabled} />
+                            </View>
+                          </TouchableOpacity>
+                        )
+                      })
+                    ) : (
+                      <Text style={styles.noLinksText}>No contact links shared yet.</Text>
+                    )}
+                  </>
+                ) : (
+                  <View style={styles.pendingModalBox}>
+                    <Lock size={32} color="#fdba74" style={{ marginBottom: 16 }} />
+                    <Text style={styles.pendingModalTitle}>Pending Resonance</Text>
+                    <Text style={styles.pendingModalDesc}>Contact details will be securely revealed once you confirm resonance with {selectedUser.name}.</Text>
+                    <TouchableOpacity onPress={() => acceptContact(selectedUser.id)} style={styles.confirmResonanceBtn}>
+                      <Zap size={18} color="#fff" />
+                      <Text style={styles.confirmResonanceBtnText}>Confirm Resonance</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+              <TouchableOpacity onPress={() => setSelectedUser(null)} style={styles.closeBtn}>
+                <Text style={styles.closeBtnText}>Close</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          )}
+        </View>
+      </Modal>
+    </View>
+  );
 };

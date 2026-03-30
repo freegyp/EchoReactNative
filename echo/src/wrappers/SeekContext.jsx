@@ -12,23 +12,83 @@ import {
 import { SeekAPI } from '@/api';
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
 import { useSignalsContext } from "@/wrappers/SignalsContext";
+import { useContactsContext } from "./ContactsContext";
 
 export const SeekContext = createContext(null);
 
 export const SeekContextProvider = (props) => {
     const { firebaseUser } = useFirebaseAuthContext();
     const { waitForSignal } = useSignalsContext();
+    const { sparkContact } = useContactsContext();
 
     // 👑 暴露给 UI 的状态
     const [step, setStep] = useState('idle'); // 'idle' | 'parsing' | 'confirming' | 'searching' | 'results'
     const [isParsing, setIsParsing] = useState(false);
+    const [isSearching, setIsSearching] = useState(false);
+    const [isSparking, setIsSparking] = useState(false);
     const [parsedIntents, setParsedIntents] = useState([]); // 👈 新增：存放解析出的特征标签
+    const [searchedCandidates, setSearchedCandidates] = useState([]);
+    const [stackedHardFilters, setStackedHardFilters] = useState(null);
+    const [stackedSoftIntents, setStackedSoftIntents] = useState([]);
+
+    const sendSparkToContact = useCallback(async (target_uid) => {
+        if (firebaseUser) {
+            try {
+                if (isSparking) return;
+                setIsSparking(true);
+
+                await sparkContact(target_uid);
+
+                setSearchedCandidates(prev => prev.filter(candidate => candidate.id !== target_uid));
+            } catch (error) {
+                Alert.alert("Send spark failed", error.message);
+            } finally {
+                setIsSparking(false);
+            }
+        }
+    }, [firebaseUser, sparkContact, setSearchedCandidates, isSparking, setIsSparking]);
+
+    const initiateSearchIntentConfirmation = useCallback(async () => {
+        if (firebaseUser) {
+            try {
+                if (isSearching) return;
+                setIsSearching(true);
+                setStep('searching');
+                setSearchedCandidates([]);
+
+                const res = await SeekAPI.initiateSearchIntentConfirmation({
+                    hard_filters: stackedHardFilters,
+                    intents: stackedSoftIntents,
+                });
+                const reqId = res.request_id;
+
+                waitForSignal(reqId, (payload, eventType) => {
+                    setIsSearching(false);
+
+                    if (eventType === "search_results_ready") {
+                        console.log("解析出的后端原始数据:", payload);
+
+                        setSearchedCandidates(payload.candidates ?? []);
+
+                        setStep('results');
+                    }
+                });
+            } catch (error) {
+                setIsSearching(false);
+                Alert.alert("Search confirm failed", error.message);
+            }
+        }
+    }, [
+        firebaseUser, waitForSignal, setSearchedCandidates, setStep, stackedHardFilters,
+        stackedSoftIntents, isSearching, setIsSearching,
+    ]);
 
     const initiateSearchIntentProcessing = useCallback(async (queryText) => {
         if (firebaseUser) {
             try {
+                if (isParsing) return;
                 setIsParsing(true);
-                setStep('parsing')
+                setStep('parsing');
                 setParsedIntents([]); // 👑 每次发起新搜索时，先清空上一次的旧标签
                 
                 const res = await SeekAPI.initiateSearchIntentProcessing(queryText);
@@ -38,14 +98,66 @@ export const SeekContextProvider = (props) => {
                     setIsParsing(false);
 
                     if (eventType === "search_parsed_success") {
-                        console.log("解析出的搜索特征:", payload);
-                        // 👑 从 payload 中提取 intents 数组并存入 State
-                        // payload 结构类似于 { intents: [{display_label: "...", search_query: "..."}, ...], request_id: "..." }
-                        setParsedIntents(payload.intents || []);
+                        console.log("解析出的后端原始数据:", payload);
+                        
+                        const combinedIntents = [];
+                        const hardFilters = payload.hard_filters || {};
+                        const softIntents = payload.intents || [];
+
+                        setStackedHardFilters(hardFilters);
+                        setStackedSoftIntents(softIntents);
+
+                        // 1. 处理性别 (Gender)
+                        if (hardFilters.gender) {
+                            combinedIntents.push({
+                                display_label: hardFilters.gender,
+                                isHardFilter: true, // 💡 加个标记，方便你 UI 层给它染个不同颜色
+                                filterKey: 'gender',
+                                rawValue: hardFilters.gender
+                            });
+                        }
+
+                        // 2. 处理年龄区间 (Age Range)
+                        if (hardFilters.min_age || hardFilters.max_age) {
+                            let ageLabel = '';
+                            if (hardFilters.min_age && hardFilters.max_age) {
+                                ageLabel = `${hardFilters.min_age} - ${hardFilters.max_age} yo`;
+                            } else if (hardFilters.min_age) {
+                                ageLabel = `${hardFilters.min_age}+ yo`;
+                            } else if (hardFilters.max_age) {
+                                ageLabel = `Up to ${hardFilters.max_age} yo`;
+                            }
+                            
+                            combinedIntents.push({
+                                display_label: ageLabel,
+                                isHardFilter: true,
+                                filterKey: 'age',
+                                rawValue: { min: hardFilters.min_age, max: hardFilters.max_age }
+                            });
+                        }
+
+                        // 3. 处理星座 (Zodiac)
+                        if (hardFilters.zodiac_sign) {
+                            combinedIntents.push({
+                                display_label: hardFilters.zodiac_sign,
+                                isHardFilter: true,
+                                filterKey: 'zodiac_sign',
+                                rawValue: hardFilters.zodiac_sign
+                            });
+                        }
+
+                        // 4. 把柔性特征 (Soft Intents) 追加进去
+                        // softIntents 里面本身就已经自带 display_label、search_query 和 graph_category 了
+                        combinedIntents.push(...softIntents.map(intent => ({
+                            ...intent,
+                            isHardFilter: false 
+                        })));
+
+                        // 5. 存入统一的 State 供 UI 渲染
+                        setParsedIntents(combinedIntents);
                         setStep('confirming');
                         
                     } else if (eventType === "search_rejected") {
-                        // 顺手把安检机/废话拦截的处理也加上
                         Alert.alert("提示", payload.message || "无法解析你的搜索意图");
                     }
                 });
@@ -54,7 +166,9 @@ export const SeekContextProvider = (props) => {
                 Alert.alert("Search intent failed", error.message);
             }
         }
-    }, [firebaseUser, waitForSignal, setIsParsing, setParsedIntents, setStep,]);
+    }, [firebaseUser, waitForSignal, setIsParsing, setParsedIntents, setStep, setStackedHardFilters,
+        setStackedSoftIntents, isParsing,
+    ]);
 
     const resetSeek = useCallback(() => {
         setStep('idle');
@@ -63,8 +177,10 @@ export const SeekContextProvider = (props) => {
 
     const contextValue = useMemo(() => ({
         isParsing, parsedIntents, initiateSearchIntentProcessing, step, setStep, resetSeek,
+        initiateSearchIntentConfirmation, searchedCandidates, sendSparkToContact
     }), [
         isParsing, parsedIntents, initiateSearchIntentProcessing, step, setStep, resetSeek,
+        initiateSearchIntentConfirmation, searchedCandidates, sendSparkToContact
     ]);
 
     return (

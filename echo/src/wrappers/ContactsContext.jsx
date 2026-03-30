@@ -12,61 +12,42 @@ import {
 } from 'react-native';
 
 import { ContactsAPI } from '@/api';
-import { useRegInfoContext } from "./RegInfoContext";
+import { useFirebaseAuthContext } from "./FirebaseAuthContext";
 
 export const ContactsContext = createContext(null);
 
 export const ContactsContextProvider = (props) => {
-    // const { profile } = useRegInfoContext();
+    const { firebaseUser } = useFirebaseAuthContext();
+    const [contacts, setContacts] = useState([]);
 
-    // const { lastJsonMessage } = useWSConnContext();
+    const listContacts = useCallback(async () => {
+        if (firebaseUser) {
+            const res = await ContactsAPI.listContacts();
+            setContacts(res.data);
+        }
+    }, [firebaseUser, setContacts,]);
 
-    // const [curUserLinks, setCurUserLinks] = useState([]);
+    const acceptContact = useCallback(async (target_uid) => {
+        if (firebaseUser) {
+            await ContactsAPI.acceptContact(target_uid);
+        }
+    }, [firebaseUser,]);
 
-    // const [contacts, setContacts] = useState([]);
+    const sparkContact = useCallback(async (target_uid) => {
+        if (firebaseUser) {
+            await ContactsAPI.sparkContact(target_uid);
+        }
+    }, [firebaseUser,]);
 
-    // const addUserLink = useCallback(async (link) => {
-    //     const response = await ContactsAPI.addUserLink(link);
-    //     const fetchedLinks = await ContactsAPI.fetchUserLinks();
-    //     setCurUserLinks(fetchedLinks?.links ?? []);
-    // }, [setCurUserLinks]);
-
-    // const removeUserLink = useCallback(async (link) => {
-    //     const response = await ContactsAPI.removeUserLink(link);
-    //     const fetchedLinks = await ContactsAPI.fetchUserLinks();
-    //     setCurUserLinks(fetchedLinks?.links ?? []);
-    // }, [setCurUserLinks]);
-
-    // useEffect(() => {
-    //     (async () => {
-    //         if (profile){
-    //             const fetchedContacts = await ContactsAPI.fetchContacts();
-    //             setContacts(fetchedContacts?.contacts ?? []);
-    //         }
-    //     })();
-    //     (async () => {
-    //         if (profile){
-    //             const fetchedLinks = await ContactsAPI.fetchUserLinks();
-    //             setCurUserLinks(fetchedLinks?.links ?? []);
-    //         }
-    //     })();
-    // }, [profile, setContacts, setCurUserLinks,]);
-
-    // useEffect(() => {
-    //     if (lastJsonMessage && lastJsonMessage.type === "contacts_updated"){
-    //         (async () => {
-    //             const fetchedContacts = await ContactsAPI.fetchContacts();
-    //             setContacts(fetchedContacts?.contacts ?? []);
-    //         })();
-    //     }
-    // }, [lastJsonMessage, setContacts]);
+    useEffect(() => {
+        if (firebaseUser) {
+            listContacts();
+        }
+    }, [firebaseUser, listContacts,]);
 
     const contextValue = useMemo(() => ({
-        // contacts,
-        // curUserLinks,
-        // addUserLink,
-        // removeUserLink,
-    }), []);
+        contacts, listContacts, acceptContact, sparkContact,
+    }), [contacts, listContacts, acceptContact, sparkContact,]);
 
     return (
         <ContactsContext.Provider value={contextValue}>

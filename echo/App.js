@@ -94,17 +94,17 @@ export default function App() {
           <FirebaseAuthContextProvider>
             <SignalsContextProvider>
               <RegInfoContextProvider>
-                <CoachContextProvider>
-                  <SeekContextProvider>
-                    <JournalsContextProvider>
-                      <ContactsContextProvider>
+                <ContactsContextProvider>
+                  <CoachContextProvider>
+                    <SeekContextProvider>
+                      <JournalsContextProvider>
                         <NavigationContainer>
                           <MainStack />
                         </NavigationContainer>
-                      </ContactsContextProvider>
-                    </JournalsContextProvider>
-                  </SeekContextProvider>
-                </CoachContextProvider>
+                      </JournalsContextProvider>
+                    </SeekContextProvider>
+                  </CoachContextProvider>
+                </ContactsContextProvider>
               </RegInfoContextProvider>
             </SignalsContextProvider>
           </FirebaseAuthContextProvider>

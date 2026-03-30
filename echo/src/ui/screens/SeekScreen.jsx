@@ -68,15 +68,20 @@ const styles = StyleSheet.create({
     cardHeaderText: { flex: 1 },
     cardTitle: { fontSize: 18, fontWeight: 'bold', color: THEME.colors.text_primary },
     cardSubtitle: { fontSize: 12, fontWeight: '500', color: THEME.colors.text_secondary },
+    sparkBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
+    sparkBtnActive: { backgroundColor: THEME.colors.bg_contrast, elevation: 4, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 },
+    sparkBtnDisabled: { backgroundColor: '#f5f5f4', elevation: 0, shadowOpacity: 0 },
+    sparkBtnText: { fontSize: 12, fontWeight: 'bold', color: '#fff' },
+    sparkBtnTextDisabled: { color: THEME.colors.text_disabled },
     matchReasonBox: { backgroundColor: '#fff7ed', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#ffedd5' },
     matchReasonText: { fontSize: 14, color: THEME.colors.text_primary, fontStyle: 'italic', lineHeight: 22 },
 });
 
 // --- Mock Data ---
-const MOCK_SEEK_RESULTS = [
-    { id: 1, name: "Elena (Candidate_E)", role: "Art History · Cyclist", description: "Matches your preference for blonde hair and cycling. Frequently visits the modern art museum on weekends.", textColor: "#d97706", bgColor: "#fffbeb" },
-    { id: 2, name: "Sarah M.", role: "Architecture · Triathlete", description: "Avid cyclist. Mentioned a love for museum cafes in her psychological profile.", textColor: "#e11d48", bgColor: "#fff1f2" }
-];
+// const MOCK_SEEK_RESULTS = [
+//     { id: 1, name: "Elena (Candidate_E)", role: "Art History · Cyclist", description: "Matches your preference for blonde hair and cycling. Frequently visits the modern art museum on weekends.", textColor: "#d97706", bgColor: "#fffbeb" },
+//     { id: 2, name: "Sarah M.", role: "Architecture · Triathlete", description: "Avid cyclist. Mentioned a love for museum cafes in her psychological profile.", textColor: "#e11d48", bgColor: "#fff1f2" }
+// ];
 
 export const SeekScreen = () => {
     const [query, setQuery] = useState('');
@@ -84,7 +89,9 @@ export const SeekScreen = () => {
     // const [extractedTags, setExtractedTags] = useState([]);
     const { 
       parsedIntents:extractedTags, step, setStep, 
-      initiateSearchIntentProcessing, resetSeek
+      initiateSearchIntentProcessing, resetSeek,
+      initiateSearchIntentConfirmation, searchedCandidates,
+      sendSparkToContact,
     } = useSeekContext();
   
     // Bouncing animation value for the searching state
@@ -114,17 +121,18 @@ export const SeekScreen = () => {
       await initiateSearchIntentProcessing(query);
     }, [query,]);
   
-    const handleConfirmSearch = () => {
-      // setStep('searching');
-      // setTimeout(() => {
-      //   setStep('results');
-      // }, 2000);
-    };
+    const handleConfirmSearch = useCallback(async () => {
+      await initiateSearchIntentConfirmation()
+    }, [initiateSearchIntentConfirmation,]);
   
     const handleReset = useCallback(() => {
       resetSeek();
       setQuery('');
     }, [resetSeek, setQuery,]);
+
+    const handleSpark = useCallback((id) => {
+      sendSparkToContact(id);
+    }, [sendSparkToContact]);
   
     return (
       <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
@@ -219,22 +227,38 @@ export const SeekScreen = () => {
                 <Text style={styles.newSearchText}>New Search</Text>
               </TouchableOpacity>
             </View>
-            {MOCK_SEEK_RESULTS.map((c) => (
-              <View key={c.id} style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <View style={[styles.avatar, {backgroundColor: c.bgColor}]}>
-                    <Text style={[styles.avatarText, {color: c.textColor}]}>{c.name.substring(0,1)}</Text>
+            {searchedCandidates.map((c) => {
+              const isSparked = sparkedIds.includes(c.id);
+              return (
+                <View key={c.id} style={styles.card}>
+                  <View style={[styles.flexBetween, { marginBottom: 16, alignItems: 'flex-start' }]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                      <View style={[styles.avatar, {backgroundColor: c.bgColor}]}>
+                        <Text style={[styles.avatarText, {color: c.textColor}]}>{c.name.substring(0,1)}</Text>
+                      </View>
+                      <View style={styles.cardHeaderText}>
+                        <Text style={styles.cardTitle}>{c.name}</Text>
+                        <Text style={styles.cardSubtitle}>{c.role}</Text>
+                      </View>
+                    </View>
+                    <TouchableOpacity 
+                      onPress={() => handleSpark(c.id)}
+                      disabled={isSparked}
+                      style={[styles.sparkBtn, isSparked ? styles.sparkBtnDisabled : styles.sparkBtnActive]}
+                      activeOpacity={0.8}
+                    >
+                      <Zap size={14} color={isSparked ? THEME.colors.text_disabled : '#fff'} />
+                      <Text style={[styles.sparkBtnText, isSparked && styles.sparkBtnTextDisabled]}>
+                        {isSparked ? 'Sparked' : 'Spark'}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
-                  <View style={styles.cardHeaderText}>
-                    <Text style={styles.cardTitle}>{c.name}</Text>
-                    <Text style={styles.cardSubtitle}>{c.role}</Text>
+                  <View style={styles.matchReasonBox}>
+                    <Text style={styles.matchReasonText}>"{c.description}"</Text>
                   </View>
                 </View>
-                <View style={styles.matchReasonBox}>
-                  <Text style={styles.matchReasonText}>"{c.description}"</Text>
-                </View>
-              </View>
-            ))}
+              );
+            })}
           </Animated.View>
         )}
       </ScrollView>
