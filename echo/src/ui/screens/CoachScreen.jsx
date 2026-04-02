@@ -7,16 +7,16 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
   MessageSquare, Users, UserCircle, Send, Lock, Unlock,
-  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, 
+  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Crown,
   CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, 
   Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2
 } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
 
 // --- React Navigation Imports ---
-import { NavigationContainer } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useNavigation } from '@react-navigation/native';
 
+import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 import { useCoachContext } from '@/wrappers/CoachContext';
 
 // --- Reanimated & BlurView Imports ---
@@ -24,7 +24,7 @@ import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOu
 import { BlurView } from 'expo-blur';
 
 import { THEME } from '@/constants';
-import { query } from '@react-native-firebase/firestore';
+// import { query } from '@react-native-firebase/firestore';
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: THEME.colors.bg_paper },
@@ -54,11 +54,20 @@ const styles = StyleSheet.create({
     focusCardCloseBtn: { width: '100%', height: 48, borderRadius: 16, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center' },
     focusCardCloseText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary },
     pillBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 16, padding: 16, marginBottom: 12 },
-    pillIconWrapper: { flexShrink: 1, width: 32, height: 32, borderRadius: 16, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-    pillText: { flex: 1, fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary },
-    coachInputSafeArea: { backgroundColor: 'rgba(255,255,255,0.9)', borderTopWidth: 1, borderTopColor: THEME.colors.border },
-    coachInputContainer: { padding: 16, flexDirection: 'row', alignItems: 'center' },
-    coachInput: { flex: 1, height: 48, backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 24, paddingHorizontal: 20, fontSize: 16, color: THEME.colors.text_primary, marginRight: 8 },
+    pillIconWrapper: { width: 32, height: 32, borderRadius: 16, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+    pillText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary },
+    coachInputSafeArea: { backgroundColor: 'rgba(255,255,255,0.9)', borderTopWidth: 1, borderTopColor: THEME.colors.border, padding: 16 },
+    
+    // Free Mode Coach Input
+    lockedCoachInput: { backgroundColor: '#f5f5f4', borderWidth: 2, borderColor: '#e7e5e4', borderStyle: 'dashed', borderRadius: 20, padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    lockedCoachIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#e7e5e4', alignItems: 'center', justifyContent: 'center' },
+    lockedCoachText: { fontSize: 14, fontWeight: '500', color: THEME.colors.text_disabled },
+    coachPlusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: THEME.colors.bg_contrast, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
+    coachPlusText: { fontSize: 10, fontWeight: 'bold', color: '#fff', letterSpacing: 1 },
+
+    // Premium Mode Coach Input
+    coachInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    coachActiveInput: { flex: 1, height: 48, backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 24, paddingHorizontal: 20, fontSize: 16, color: THEME.colors.text_primary },
     coachSendBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 
     searchBtnActive: { backgroundColor: THEME.colors.accent_bg, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
@@ -79,6 +88,9 @@ export const CoachScreen = () => {
     const [activeFocusCard, setActiveFocusCard] = useState(null);
 
     const { tipQuestions, tipReply, isTyping, sendCoachQuestion } = useCoachContext();
+    const { isPremium } = useRegInfoContext();
+
+    const navigation = useNavigation();
 
     const TIP_PILLS = useMemo(() => {
       return tipQuestions.map((item) => ({
@@ -94,6 +106,12 @@ export const CoachScreen = () => {
       await sendCoachQuestion(queryText.trim());
       setStackedQuestion(queryText.trim());
     }, [sendCoachQuestion, setStackedQuestion,]);
+
+    const onOpenPremium = useCallback(() => {
+      if (!isPremium) {
+        navigation.navigate('Subscription');
+      }
+    }, [navigation, isPremium]);
 
     useEffect(() => {
       if (stackedQuestion && tipReply) {
@@ -150,16 +168,33 @@ export const CoachScreen = () => {
           </ScrollView>
   
           <SafeAreaView style={styles.coachInputSafeArea} edges={['bottom']}>
-            <View style={styles.coachInputContainer}>
-              <TextInput 
-                value={sosQuery} onChangeText={setSosQuery} onSubmitEditing={() => handleAsk(sosQuery)}
-                placeholder="What's on your mind?" placeholderTextColor={THEME.colors.text_disabled}
-                style={styles.coachInput} returnKeyType="send"
-              />
-              <TouchableOpacity onPress={() => handleAsk(sosQuery)} style={[styles.coachSendBtn, sosQuery ? styles.searchBtnActive : styles.searchBtnInactive]}>
-                <Send size={18} color={sosQuery ? "#fff" : THEME.colors.text_disabled} />
+            {isPremium ? (
+              <View style={styles.coachInputContainer}>
+                <TextInput 
+                  value={sosQuery} 
+                  onChangeText={setSosQuery} 
+                  onSubmitEditing={() => handleAsk(sosQuery)}
+                  placeholder="Type a custom scenario..." 
+                  placeholderTextColor={THEME.colors.text_disabled}
+                  style={styles.coachInput} 
+                  returnKeyType="send"
+                />
+                <TouchableOpacity onPress={() => handleAsk(sosQuery)} style={[styles.coachSendBtn, sosQuery ? styles.searchBtnActive : styles.searchBtnInactive]}>
+                  <Send size={18} color={sosQuery ? "#fff" : THEME.colors.text_disabled} />
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity onPress={onOpenPremium} style={styles.lockedCoachInput} activeOpacity={0.8}>
+                <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+                  <View style={styles.lockedCoachIcon}><Lock size={16} color="#a8a29e" /></View>
+                  <Text style={styles.lockedCoachText}>Type a custom scenario...</Text>
+                </View>
+                <View style={styles.coachPlusBadge}>
+                  <Crown size={12} color="#fff" strokeWidth={3} />
+                  <Text style={styles.coachPlusText}>PLUS</Text>
+                </View>
               </TouchableOpacity>
-            </View>
+            )}
           </SafeAreaView>
         </View>
       </KeyboardAvoidingView>

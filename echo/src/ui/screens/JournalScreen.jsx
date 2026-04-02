@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
   TouchableOpacity, KeyboardAvoidingView, 
@@ -14,6 +14,7 @@ import {
 
 import { useJournalsContext } from '@/wrappers/JournalsContext';
 import { useSignalsContext } from '@/wrappers/SignalsContext'; // 👈 引入 Signals 监听器
+import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 
 import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
@@ -33,6 +34,13 @@ const styles = StyleSheet.create({
     monoText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: THEME.colors.text_secondary },
     journalInput: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.border, borderRadius: 24, padding: 24, fontSize: 18, color: THEME.colors.text_primary, minHeight: 200, textAlignVertical: 'top', marginBottom: 16 },
     journalInputEditing: { borderColor: THEME.colors.accent },
+    journalStatsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12 },
+    journalStatsText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_secondary },
+    journalLockedOverlayBox: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 24, overflow: 'hidden' },
+    journalBlurOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: THEME.colors.border, borderRadius: 24 },
+    journalLockedTitle: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary, marginBottom: 8 },
+    journalUpgradeBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2 },
+    journalUpgradeBadgeText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.accent, textTransform: 'uppercase', letterSpacing: 0.5 },
     primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 56, borderRadius: 28, backgroundColor: THEME.colors.bg_contrast, gap: 8 },
     primaryBtnText: { color: THEME.colors.text_inverse, fontSize: 18, fontWeight: 'bold' },
     magicDraftBtn: { width: 56, height: 56, borderRadius: 28, backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.border, alignItems: 'center', justifyContent: 'center' },
@@ -180,6 +188,24 @@ export const JournalScreen = () => {
 
   const { waitForSignal } = useSignalsContext(); // 👈 取出监听武器
 
+  const { profile } = useRegInfoContext();
+
+  const MAX_ENTRIES = useMemo(() => {
+    return profile?.journal_daily_limit ?? 0;
+  }, [profile,]);
+
+  const MAX_WORDS = useMemo(() => {
+    return profile?.journal_char_limit ?? 0;
+  }, [profile,]);
+
+  const entriesToday = useMemo(() => {
+    return profile?.journal_posts_today ?? 0;
+  }, [profile,]);
+
+  const isLocked = useMemo(() => {
+    return !editingId && entriesToday >= MAX_ENTRIES;
+  }, [editingId, entriesToday, MAX_ENTRIES,]);
+
   const formatTime = (ts) => {
     const d = new Date(ts);
     return `${d.getMonth()+1}/${d.getDate()} • ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`;
@@ -296,21 +322,52 @@ export const JournalScreen = () => {
               <Text style={styles.dateText}>{new Date().toLocaleDateString()}</Text>
             </View>
             
-            <TextInput 
-              value={entry} 
-              onChangeText={setEntry} 
-              placeholder="Clear your mind. No one else will read this..." 
-              placeholderTextColor={THEME.colors.text_disabled} 
-              multiline
-              editable={!isSealing && !isDeleting}
-              style={[
-                styles.journalInput, 
-                editingId && styles.journalInputEditing,
-                (isSealing || isDeleting) && { opacity: 0.6, backgroundColor: THEME.colors.bg_disabled }
-              ]}
-            />
+            <View style={{ position: 'relative' }}>
+              <TextInput 
+                value={entry} 
+                onChangeText={setEntry} 
+                maxLength={MAX_WORDS}
+                placeholder="Clear your mind. No one else will read this..." 
+                placeholderTextColor={THEME.colors.text_disabled} 
+                multiline
+                editable={!isSealing && !isDeleting && !isLocked}
+                style={[
+                  styles.journalInput, 
+                  editingId && styles.journalInputEditing,
+                  (isSealing || isDeleting || isLocked) && { opacity: 0.6, backgroundColor: THEME.colors.bg_disabled }
+                ]}
+              />
+
+              {isLocked && (
+                <TouchableOpacity 
+                  activeOpacity={0.8}
+                  // onPress={!isPremium ? onOpenPremium : undefined}
+                  style={styles.journalLockedOverlayBox}
+                >
+                  <BlurView intensity={20} tint="light" style={styles.journalBlurOverlay}>
+                    <Lock size={32} color={THEME.colors.text_disabled} style={{marginBottom: 12}} />
+                    <Text style={styles.journalLockedTitle}>Daily limit reached</Text>
+                    {!isPremium && (
+                      <View style={styles.journalUpgradeBadge}>
+                        <Crown size={12} color={THEME.colors.accent} />
+                        <Text style={styles.journalUpgradeBadgeText}>Upgrade to Echo Plus</Text>
+                      </View>
+                    )}
+                  </BlurView>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <View style={styles.journalStatsRow}>
+              <Text style={[styles.journalStatsText, entriesToday >= MAX_ENTRIES && {color: THEME.colors.accent}]}>
+                Entries today: {entriesToday} / {MAX_ENTRIES}
+              </Text>
+              <Text style={[styles.journalStatsText, entry.length >= MAX_WORDS && {color: '#ef4444'}]}>
+                Words: {entry.length} / {MAX_WORDS}
+              </Text>
+            </View>
             
-            <View style={{ flexDirection: 'column', gap: 12 }}>
+            <View style={{ flexDirection: 'column', gap: 12, marginTop: 8  }}>
               <View style={{ flexDirection: 'row', gap: 12 }}>
               <TouchableOpacity 
                   onPress={handleOpenDraft} 

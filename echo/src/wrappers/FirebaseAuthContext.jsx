@@ -9,9 +9,11 @@ import React, {
 } from "react";
 import {
     Alert,
-    // AsyncStorage,
+    Platform,
 } from 'react-native';
+import Purchases from 'react-native-purchases';
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { 
     getAuth, 
     onAuthStateChanged, 
@@ -20,11 +22,32 @@ import {
     GoogleAuthProvider,
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
-} from '@react-native-firebase/auth';
+    initializeAuth, 
+    getReactNativePersistence
+} from 'firebase/auth';
+import { initializeApp, getApps, getApp } from 'firebase/app';
+
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
 import { LoadingScreen } from '@/ui/screens/LoadingScreen';
 import { SignInScreen } from '@/ui/screens/SignInScreen';
+
+const firebaseConfig = {
+    apiKey: "AIzaSyCvWATyVOBGTiI6I8cM-lD66ZdSNpL5ZNU",
+    authDomain: "echo-480608.firebaseapp.com",
+    databaseURL: "https://echo-480608-default-rtdb.firebaseio.com",
+    projectId: "echo-480608",
+    storageBucket: "echo-480608.firebasestorage.app",
+    messagingSenderId: "158789665438",
+    appId: "1:158789665438:web:51c17440929f938ddeb18f",
+    measurementId: "G-40EW7JPKGJ"
+};
+
+const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+
+const auth = initializeAuth(app, {
+    persistence: getReactNativePersistence(AsyncStorage)
+});
 
 export const FirebaseAuthContext = createContext(null);
 
@@ -46,34 +69,31 @@ export const FirebaseAuthContextProvider = (props) => {
     }, [setSignedIn, setInitializing, setFirebaseUser]);
 
     useEffect(() => {
-        const subscriber = onAuthStateChanged(getAuth(), handleAuthStateChanged);
-        return () => subscriber();
+        const subscriber = onAuthStateChanged(auth, handleAuthStateChanged);
+        return () => subscriber(); // JS SDK 的 onAuthStateChanged 同样返回一个 unsubscribe 函数
     }, [handleAuthStateChanged]);
 
     const signOutFirebase = useCallback(async () => {
-        await signOut(getAuth());
+        await signOut(auth);
         await GoogleSignin.signOut();
     }, []);
 
     const createUserWithEmailAndPasswordFirebase = useCallback(async (email, password) => {
-        await createUserWithEmailAndPassword(getAuth(), email, password);
+        await createUserWithEmailAndPassword(auth, email, password);
     }, []);
 
     const signInWithEmailAndPasswordFirebase = useCallback(async (email, password) => {
-        await signInWithEmailAndPassword(getAuth(), email, password);
+        await signInWithEmailAndPassword(auth, email, password);
     }, []);
 
     const signInWithGoogle = useCallback(async () => {
         await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-        // Get the users ID token
         const signInResult = await GoogleSignin.signIn();
 
         console.log('signInResult', signInResult);
 
-        // Try the new style of google-sign in result, from v13+ of that module
         let idToken = signInResult.data?.idToken;
         if (!idToken) {
-            // if you are using older versions of google-signin, try old style result
             idToken = signInResult.idToken;
         }
         if (!idToken) {
@@ -82,14 +102,38 @@ export const FirebaseAuthContextProvider = (props) => {
 
         console.log('idToken', idToken);
 
-        // Create a Google credential with the token
+        // 创建 Google 凭证，这一步 JS SDK 完美兼容
         const googleCredential = GoogleAuthProvider.credential(signInResult.data.idToken);
 
-        // Sign-in the user with the credential
-        const signInResultFirebase = await signInWithCredential(getAuth(), googleCredential);
+        const signInResultFirebase = await signInWithCredential(auth, googleCredential);
 
         console.log('signInWithGoogle', signInResultFirebase);
     }, []);
+
+    useEffect(() => {
+        if (firebaseUser) {
+            (async () => {
+                try {
+                    if (!Purchases.isConfigured()) {
+                        const iosApiKey = 'appl_XAmpGXrEfBuhJwiLzUtWuGQvDSB';
+                        const androidApiKey = 'test_dzULcBWOCoxWboBrPRJyIhoNktl';
+
+                        if (Platform.OS === 'ios') {
+                            Purchases.configure({apiKey: iosApiKey});
+                        } else if (Platform.OS === 'android') {
+                            Purchases.configure({apiKey: androidApiKey});
+                        }
+                    }
+
+                    const { customerInfo, created } = await Purchases.logIn(firebaseUser.uid);
+
+                    console.log("Successfully bound RevenueCat identity!", customerInfo);
+                } catch (e) {
+                    console.log("Failed to bind RevenueCat:", e);
+                }
+            })();
+        }
+    }, [firebaseUser,]);
 
     const contextValue = useMemo(() => ({
         initializing,

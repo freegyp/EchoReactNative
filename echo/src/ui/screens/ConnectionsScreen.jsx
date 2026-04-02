@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
   TouchableOpacity, KeyboardAvoidingView, 
@@ -116,16 +116,20 @@ export const ConnectionsScreen = () => {
   //   // setSelectedUser(prev => ({ ...prev, isConfirmed: true }));
   // };
 
+  const connections = useMemo(() => {
+    return [...contacts.pending_received, ...contacts.matched];
+  }, [contacts]);
+
   return (
     <View style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
       <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
         <View style={styles.labelRow}>
           <Users size={14} color={THEME.colors.text_secondary} />
-          <Text style={styles.monoText}>{contacts.length} Active Links</Text>
+          <Text style={styles.monoText}>{connections.length} Active Links</Text>
         </View>
 
         <View style={{marginTop: 16}}>
-          {contacts.map((c) => (
+          {connections.map((c) => (
             <TouchableOpacity key={c.id} onPress={() => setSelectedUser(c)} style={[styles.connectionCard, !c.isConfirmed && { opacity: 0.8 }]} activeOpacity={0.7}>
               <View style={styles.flexBetween}>
                 <View style={styles.cardHeader}>

@@ -1,15 +1,14 @@
-// import { get, post } from 'aws-amplify/api';
-// import { fetchAuthSession } from 'aws-amplify/auth';
-
 import { Platform } from 'react-native';
 
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 
-import firestore from '@react-native-firebase/firestore';
-
-import auth from '@react-native-firebase/auth';
+// 👇 1. 替换 Firebase 引入方式
+// 移除: import firestore from '@react-native-firebase/firestore';
+// 移除: import auth from '@react-native-firebase/auth';
+import { getAuth, getIdToken, onAuthStateChanged } from 'firebase/auth';
+import { getFirestore, doc, collection, onSnapshot, getDoc } from 'firebase/firestore';
 
 import { THEME, StageName } from '@/constants';
 
@@ -22,13 +21,26 @@ function handleRegistrationError(errorMessage) {
   throw new Error(errorMessage);
 }
 
+// 👇 2. 改造 Token 获取逻辑 (引入 Promise 等待状态恢复机制，保证后台安全)
 const getAuthToken = async () => {
-  const currentUser = auth().currentUser;
-  if (!currentUser) {
-    throw new Error('User not logged in, cannot make API request');
-  }
-  // 获取 Token。Firebase 会自动处理过期刷新，极其省心
-  return await currentUser.getIdToken();
+  const auth = getAuth(); // 获取当前 App 的 Auth 实例
+
+  return new Promise((resolve, reject) => {
+    // onAuthStateChanged 可以确保即使用户状态存在本地异步存储中（AsyncStorage），也能正确拿到
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      unsubscribe(); // 拿到状态后立即取消监听
+      if (user) {
+        try {
+          const token = await getIdToken(user);
+          resolve(token);
+        } catch (error) {
+          reject(new Error('Failed to get token: ' + error.message));
+        }
+      } else {
+        reject(new Error('User not logged in, cannot make API request'));
+      }
+    });
+  });
 };
 
 /**
@@ -150,25 +162,26 @@ export const apiDelete = async (endpoint) => {
   }
 };
 
+// 👇 3. 改造 Firestore 监听逻辑 (纯 JS 风格)
 export function subscribeToFirestoreDoc(docPath, { onData, onUpdated } = {}) {
-  const docRef = firestore().doc(docPath);
+  const db = getFirestore();
+  const docRef = doc(db, docPath); // JS SDK 创建引用方式
   
-  const unsubscribe = docRef.onSnapshot((snap) => {
-    // console.log('snap', snap);
+  const unsubscribe = onSnapshot(docRef, (snap) => {
     
     // 场景 A：如果业务需要完整的底层数据，调用 onData
     if (typeof onData === 'function') {
+      // snap.data() 在文档不存在时可能为 undefined
       onData(snap.data());
     }
     
     // 场景 B (Signal-then-Fetch)：如果业务只关心“是否有更新/是否存在”，调用 onUpdated
     if (typeof onUpdated === 'function') {
-      onUpdated(snap.exists);
+      onUpdated(snap.exists()); // JS SDK 中 exists 是一个函数
     }
     
   }, (error) => {
     console.log('error', error);
-    // 确保你的 handleRegistrationError 已经在这个文件里被正确 import
     if (typeof handleRegistrationError === 'function') {
       handleRegistrationError(`${error}`);
     }
@@ -178,16 +191,16 @@ export function subscribeToFirestoreDoc(docPath, { onData, onUpdated } = {}) {
 }
 
 export function subscribeToFirestoreCollection(collectionPath, { onData, onUpdated } = {}) {
-  const collectionRef = firestore().collection(collectionPath);
+  const db = getFirestore();
+  const collectionRef = collection(db, collectionPath); // JS SDK 创建引用方式
   
-  const unsubscribe = collectionRef.onSnapshot((querySnapshot) => {
+  const unsubscribe = onSnapshot(collectionRef, (querySnapshot) => {
     
     // 场景 A：如果业务需要完整的列表数据
     if (typeof onData === 'function') {
       const items = [];
       querySnapshot.forEach((doc) => {
         // 👑 最佳实践：强行把 Firestore 原生的 doc.id 塞进对象里
-        // 这样就算后端忘了存 id，前端也能拿到唯一键用于 React 的 key={item.id}
         items.push({ id: doc.id, ...doc.data() });
       });
       onData(items);
@@ -209,9 +222,16 @@ export function subscribeToFirestoreCollection(collectionPath, { onData, onUpdat
   return unsubscribe;
 }
 
+// 👇 4. 改造一次性读取逻辑
 export async function fetchFirestoreDoc(docPath) {
-  const docRef = firestore().doc(docPath);
-  return await docRef.get().data({ source: 'server' });
+  const db = getFirestore();
+  const docRef = doc(db, docPath);
+  
+  // 原生 SDK 里的 { source: 'server' } 在 JS SDK 里稍有不同。
+  // 默认情况下 JS SDK 会自己决定是否读缓存。
+  // 如果你确实强依赖强制从服务端拉取，在 JS SDK 中不需要特别声明，getDoc 默认会尝试网络。
+  const docSnap = await getDoc(docRef);
+  return docSnap.data();
 }
 
 export async function RegisterForPushNotificationsAsync() {

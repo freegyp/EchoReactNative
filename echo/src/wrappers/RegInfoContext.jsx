@@ -11,16 +11,12 @@ import {
   Alert,
   // AsyncStorage,
 } from 'react-native';
-// import firestore from '@react-native-firebase/firestore';
-import Purchases from 'react-native-purchases';
 
 import { ProfileAPI } from '@/api';
 import { LoadingScreen } from '@/ui/screens/LoadingScreen';
 import { RegistrationScreen } from '@/ui/screens/RegistrationScreen';
 
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
-
-// import { THEME } from '@/constants';
 
 export const RegInfoContext = createContext(null);
 
@@ -29,6 +25,14 @@ export const RegInfoContextProvider = (props) => {
   const [profile, setProfile] = useState(null);
   const [graphTags, setGraphTags] = useState([]);
   const [socialLinks, setSocialLinks] = useState([]);
+  const [subscriptionMarked, setSubscriptionMarked] = useState(false);
+
+  const isPremium = useMemo(() => {
+    if (profile?.subscription_tier === "premium") {
+      return true;
+    }
+    return false;
+  }, [profile,]);
 
   const tagsOnUpdate = useCallback(async (exists) => {
     if (exists){
@@ -57,6 +61,20 @@ export const RegInfoContextProvider = (props) => {
     }
   }, [firebaseUser]);
 
+  const markFreemiumSubscription = useCallback(async () => {
+    if (firebaseUser) {
+      await ProfileAPI.markFreemiumSubscription();
+    }
+  }, [firebaseUser]);
+
+  useEffect(() => {
+    if (profile && profile.subscription_tier) {
+      setSubscriptionMarked(true);
+    }else{
+      setSubscriptionMarked(false);
+    }
+  }, [profile, setSubscriptionMarked,]);
+
   useEffect(() => {
     if (firebaseUser) {
       const unsubscribeProf = ProfileAPI.subscribeToProfile(firebaseUser.uid, setProfile);
@@ -72,8 +90,11 @@ export const RegInfoContextProvider = (props) => {
   }, [firebaseUser, setProfile, tagsOnUpdate]);
 
   const contextValue = useMemo(() => ({
-    profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, createOrUpdateUserLink
-  }), [profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, createOrUpdateUserLink]);
+    profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, subscriptionMarked,
+    createOrUpdateUserLink, markFreemiumSubscription, isPremium
+  }), [profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, subscriptionMarked,
+    createOrUpdateUserLink,  markFreemiumSubscription, isPremium
+  ]);
 
   return (
     <RegInfoContext.Provider value={contextValue}>

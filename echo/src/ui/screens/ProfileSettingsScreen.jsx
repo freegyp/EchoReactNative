@@ -7,8 +7,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
     MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock,
-    Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus,
-    CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, 
+    Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus, Crown, ArrowRight as ArrowRightIcon,
+    CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, Star,
     Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2
 } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -24,6 +24,7 @@ import { BlurView } from 'expo-blur';
 import { THEME, LINK_PLATFORM_THEME } from '@/constants';
 
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
+import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: THEME.colors.bg_paper },
@@ -52,6 +53,25 @@ const styles = StyleSheet.create({
     profileAvatarLetter: { color: THEME.colors.text_inverse, fontSize: 32, fontWeight: '900' },
     profileName: { fontSize: 24, fontWeight: '900', color: THEME.colors.text_primary },
     profileSince: { fontSize: 14, fontWeight: '500', color: THEME.colors.text_secondary, marginTop: 4 },
+    plusBadgeSmall: { flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: THEME.colors.accent, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+    plusBadgeSmallText: { fontSize: 8, fontWeight: 'bold', color: '#fff', letterSpacing: 1 },
+
+    // Premium Upgrade Banner
+    premiumBanner: { backgroundColor: '#1c1917', borderRadius: 32, padding: 24, overflow: 'hidden', marginBottom: 32, shadowColor: '#1c1917', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.2, shadowRadius: 16, elevation: 6 },
+    premiumBannerOrb: { position: 'absolute', top: '-20%', right: '-10%', width: 150, height: 150, backgroundColor: THEME.colors.bg_contrast, borderRadius: 75, opacity: 0.2 },
+    premiumBannerIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+    premiumBannerTitle: { fontSize: 20, fontWeight: '900', color: '#fff', marginBottom: 4 },
+    premiumBannerDesc: { fontSize: 14, color: '#d6d3d1', lineHeight: 20, marginBottom: 16 },
+    premiumBannerBtn: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: THEME.colors.bg_contrast, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
+    premiumBannerBtnText: { fontSize: 12, fontWeight: 'bold', color: '#fff', textTransform: 'uppercase', letterSpacing: 1 },
+    
+    // Premium Active Status
+    activePremiumCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff7ed', borderWidth: 1, borderColor: '#ffedd5', borderRadius: 32, padding: 24, marginBottom: 32 },
+    activePremiumIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: THEME.colors.accent, alignItems: 'center', justifyContent: 'center', shadowColor: THEME.colors.accent, shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.3, shadowRadius: 8 },
+    activePremiumTitle: { fontSize: 16, fontWeight: '900', color: THEME.colors.text_primary },
+    activePremiumSubtitle: { fontSize: 12, fontWeight: '500', color: THEME.colors.text_secondary, marginTop: 2 },
+    managePremiumBtn: { backgroundColor: '#fff', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#fecdd3' },
+    managePremiumBtnText: { fontSize: 12, fontWeight: 'bold', color: '#f43f5e' },
     
     settingsList: { backgroundColor: THEME.colors.bg_card, borderRadius: 24, borderWidth: 1, borderColor: THEME.colors.border, overflow: 'hidden' },
     settingItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20 },
@@ -81,8 +101,13 @@ const MOCK_USER_GRAPH = [
 ];
 
 export const ProfileSettingsScreen = () => {
-    const { profile: userProfile, graphTags, socialLinks } = useRegInfoContext();
+    const { signOutFirebase } = useFirebaseAuthContext();
+    const { profile: userProfile, graphTags, socialLinks, isPremium } = useRegInfoContext();
     const navigation = useNavigation();
+
+    const credits = useMemo(() => {
+      return userProfile?.intro_credits ?? 0;
+    }, [userProfile,]);
 
     const userLinks = useMemo(() => {
         // return [
@@ -98,12 +123,18 @@ export const ProfileSettingsScreen = () => {
     }, [navigation]);
 
     const onLogout = useCallback(() => {
-
-    }, []);
+      signOutFirebase();
+    }, [signOutFirebase,]);
 
     const onAddAccount = useCallback(() => {
         navigation.navigate('AddAccount');
     }, [navigation]);
+
+    const onOpenPremium = useCallback(() => {
+      if (!isPremium) {
+        navigation.navigate('Subscription');
+      }
+    }, [navigation, isPremium]);
     
     return (
         <View style={styles.fullScreenOverlay}>
@@ -122,10 +153,52 @@ export const ProfileSettingsScreen = () => {
                 <Text style={styles.profileAvatarLetter}>{userProfile?.nickname ? userProfile.nickname.substring(0,1).toUpperCase() : 'Y'}</Text>
               </View>
               <View>
-                <Text style={styles.profileName}>{userProfile?.nickname || 'Yupeng'}</Text>
+                <View style={{flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4}}>
+                  <Text style={styles.profileName}>{userProfile?.nickname || ''}</Text>
+                  {isPremium && (
+                      <View style={styles.plusBadgeSmall}>
+                        <Crown size={10} color="#fff" strokeWidth={3} />
+                        <Text style={styles.plusBadgeSmallText}>PLUS</Text>
+                      </View>
+                  )}
+                </View>
                 <Text style={styles.profileSince}>Echo Member since 2024</Text>
               </View>
             </View>
+
+            {!isPremium ? (
+              <TouchableOpacity onPress={onOpenPremium} style={styles.premiumBanner} activeOpacity={0.9}>
+                <View style={styles.premiumBannerOrb} />
+                <View style={{flexDirection: 'row', alignItems: 'flex-start', gap: 16}}>
+                  <View style={styles.premiumBannerIcon}>
+                    <Crown size={24} color={THEME.colors.bg_contrast} />
+                  </View>
+                  <View style={{flex: 1}}>
+                    <Text style={styles.premiumBannerTitle}>Upgrade to Echo Plus</Text>
+                    <Text style={styles.premiumBannerDesc}>Unlock deep soul reports, limitless seeks, and custom AI coach scenarios.</Text>
+                    <View style={styles.premiumBannerBtn}>
+                      <Text style={styles.premiumBannerBtnText}>Explore Benefits</Text>
+                      <ArrowRightIcon size={14} color="#fff" />
+                    </View>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.activePremiumCard}>
+                <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+                  <View style={styles.activePremiumIcon}>
+                    <Crown size={20} color="#fff" strokeWidth={2} />
+                  </View>
+                  <View>
+                    <Text style={styles.activePremiumTitle}>Echo Plus Active</Text>
+                    <Text style={styles.activePremiumSubtitle}>You have unlimited access.</Text>
+                  </View>
+                </View>
+                <TouchableOpacity onPress={() => Alert.alert("Manage Subscription", "Redirecting to App Store Subscriptions...")} style={styles.managePremiumBtn}>
+                  <Text style={styles.managePremiumBtnText}>Manage</Text>
+                </TouchableOpacity>
+              </View>
+            )}
       
             <View style={styles.section}>
               <View style={[styles.labelRow, { marginBottom: 16 }]}>
@@ -133,6 +206,14 @@ export const ProfileSettingsScreen = () => {
                 <Text style={styles.labelText}>Basic Info</Text>
               </View>
               <View style={styles.settingsList}>
+                <View style={styles.settingItem}>
+                  <Text style={styles.settingItemTitleText}>Credits Balance</Text>
+                  <View style={{flexDirection: 'row', alignItems: 'center', gap: 4}}>
+                    <Star size={14} color="#fbbf24" fill="#fbbf24" />
+                    <Text style={styles.settingItemValueText}>{credits}</Text>
+                  </View>
+                </View>
+                <View style={styles.divider} />
                 <View style={styles.settingItem}>
                   <Text style={styles.settingItemTitleText}>Gender</Text>
                   <Text style={styles.settingItemValueText}>{userProfile?.gender?.toUpperCase() || 'Male'}</Text>

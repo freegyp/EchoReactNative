@@ -1,0 +1,128 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : ""
+      }
+    ]
+  },
+  "identifier" : "7B81B669",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "12.99",
+      "familyShareable" : false,
+      "internalID" : "6759390832",
+      "localizations" : [
+        {
+          "description" : "10 Match Introduction Credits",
+          "displayName" : "10 Credits",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.Pepster.echo.introcredits.10credits",
+      "referenceName" : "10 Credits",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "internalID" : "6759390594",
+      "localizations" : [
+        {
+          "description" : "3 Match Introduction Credits",
+          "displayName" : "3 Credits",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.Pepster.echo.introcredits.3credits",
+      "referenceName" : "3 Credits",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6758765244",
+    "_askToBuyEnabled" : false,
+    "_billingGracePeriodEnabled" : false,
+    "_billingIssuesEnabled" : false,
+    "_developerTeamID" : "GYX2A4CSX7",
+    "_disableDialogs" : false,
+    "_failTransactionsEnabled" : false,
+    "_lastSynchronizedDate" : 796713261.48477006,
+    "_locale" : "en_US",
+    "_renewalBillingIssuesEnabled" : false,
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ],
+    "_timeRate" : 0
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21939211",
+      "localizations" : [
+
+      ],
+      "name" : "Basic",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "9.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6759326147",
+          "introductoryOffer" : null,
+          "localizations" : [
+
+          ],
+          "productID" : "com.Pepster.echo.basic.1month",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Basic Subscription (1 Month)",
+          "subscriptionGroupID" : "21939211",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "24.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "6759326374",
+          "introductoryOffer" : null,
+          "localizations" : [
+
+          ],
+          "productID" : "com.Pepster.echo.basic.3month",
+          "recurringSubscriptionPeriod" : "P3M",
+          "referenceName" : "Basic Subscription (3 Month)",
+          "subscriptionGroupID" : "21939211",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

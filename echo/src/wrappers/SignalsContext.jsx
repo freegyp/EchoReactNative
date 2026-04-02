@@ -10,7 +10,9 @@ import React, {
 
 // import { JournalsAPI } from '@/api';
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
-import { getDatabase, ref, onChildAdded, remove } from '@react-native-firebase/database';
+
+// 👇 唯一的改动：去掉了 '@react-native-firebase/database'，换成了纯 JS 的 'firebase/database'
+import { getDatabase, ref, onChildAdded, remove } from 'firebase/database';
 
 export const SignalsContext = createContext(null);
 
@@ -45,19 +47,19 @@ export const SignalsContextProvider = (props) => {
         if (!firebaseUser?.uid) return;
 
         // 1. 获取数据库实例和引用路径
+        // 因为我们在 App.js 已经 initializeApp 了，这里的 getDatabase() 会自动找到实例
         const db = getDatabase();
         const signalsPath = `signals/${firebaseUser.uid}`;
         const signalsRef = ref(db, signalsPath);
 
         // 2. 使用新版 onChildAdded 监听
-        // 新版 API 的好处是它直接返回一个取消监听的函数 (unsubscribe)
+        // JS SDK 同样完美支持直接返回一个取消监听的函数 (unsubscribe)
         const unsubscribe = onChildAdded(signalsRef, (snapshot) => {
             const signalData = snapshot.val();
             const signalKey = snapshot.key;
 
             // 🚨 穿透打印：看看到底收到了个什么鬼东西！
             console.log(`\n🔍 [Debug] 捕获到节点 Key:`, signalKey);
-            // console.log(`🔍 [Debug] 节点内容 Data:`, JSON.stringify(signalData, null, 2));
 
             if (!signalData || typeof signalData !== 'object' || !signalData.event_type) {
                 console.warn(`👻 [SignalsContext] 发现本地缓存的幽灵节点 [${signalKey}]，直接忽略...`);
@@ -82,7 +84,7 @@ export const SignalsContextProvider = (props) => {
                 }
             }
 
-            // 🛡️ 阅后即焚
+            // 🛡️ 阅后即焚 (JS SDK 下这步依然非常迅速)
             const specificSignalRef = ref(db, `${signalsPath}/${signalKey}`);
             remove(specificSignalRef)
                 .then(() => console.log(`✨ 信号 ${signalKey} 已阅后即焚`))

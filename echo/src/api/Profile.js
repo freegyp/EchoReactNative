@@ -26,4 +26,7 @@ export const ProfileAPI = {
         console.log(socialLink);
         return await apiPost(`/users/links`, socialLink);
     },
+    markFreemiumSubscription: async () => {
+        return await apiPost("/users/subscription/freemium", {});
+    },
 };

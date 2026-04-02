@@ -10,7 +10,7 @@ import { StoreScreen } from '@/ui/screens/StoreScreen';
 import { ProfileSettingsScreen } from '@/ui/screens/ProfileSettingsScreen';
 
 import { THEME } from '@/constants';
-// import { useRegInfoContext } from '@/wrappers/RegInfoContext';
+import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 
 type RootStackParamList = {
   MainTabs: undefined;
@@ -26,6 +26,22 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function MainStack() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+
+  const { subscriptionMarked } = useRegInfoContext();
+
+  useEffect(() => {
+    if (subscriptionMarked) {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'MainTabs' }],
+      });
+    }else {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Subscription' }],
+      });
+    }
+  }, [subscriptionMarked]);
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME.colors.bg_paper } }}>

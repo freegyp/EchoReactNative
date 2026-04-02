@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
   TouchableOpacity, KeyboardAvoidingView, 
@@ -7,7 +7,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
   MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock,
-  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus,
+  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus, Star, Check,
   CheckCircle, PenTool, Heart, Sun, ArrowRight as ArrowRightIcon, X, Link as LinkIcon, 
   Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2
 } from 'lucide-react-native';
@@ -17,6 +17,7 @@ import Svg, { Path } from 'react-native-svg';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
+import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 import { useSeekContext } from '@/wrappers/SeekContext';
 
 // --- Reanimated & BlurView Imports ---
@@ -75,6 +76,8 @@ const styles = StyleSheet.create({
     sparkBtnTextDisabled: { color: THEME.colors.text_disabled },
     matchReasonBox: { backgroundColor: '#fff7ed', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#ffedd5' },
     matchReasonText: { fontSize: 14, color: THEME.colors.text_primary, fontStyle: 'italic', lineHeight: 22 },
+    creditsBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: THEME.colors.border, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 2, elevation: 1 },
+    creditsText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_primary },
 });
 
 // --- Mock Data ---
@@ -85,8 +88,7 @@ const styles = StyleSheet.create({
 
 export const SeekScreen = () => {
     const [query, setQuery] = useState('');
-    // const [step, setStep] = useState('idle'); // 'idle' | 'parsing' | 'confirming' | 'searching' | 'results'
-    // const [extractedTags, setExtractedTags] = useState([]);
+    const { profile } = useRegInfoContext();
     const { 
       parsedIntents:extractedTags, step, setStep, 
       initiateSearchIntentProcessing, resetSeek,
@@ -115,6 +117,10 @@ export const SeekScreen = () => {
     const animatedBounceStyle = useAnimatedStyle(() => ({
       transform: [{ translateY: bounceY.value }]
     }));
+
+    const credits = useMemo(() => {
+      return profile?.intro_credits ?? 0;
+    }, [profile,]);
   
     const handleExtract = useCallback(async () => {
       if (!query.trim()) return;
@@ -137,10 +143,21 @@ export const SeekScreen = () => {
     return (
       <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
         <View style={styles.section}>
-          <View style={styles.labelRow}>
-            <BrainCircuit size={14} color={THEME.colors.accent} />
-            <Text style={styles.labelText}>I'm looking for...</Text>
+          <View style={styles.flexBetween}>
+            <View style={styles.labelRow}>
+              <BrainCircuit size={14} color={THEME.colors.accent} />
+              <Text style={styles.labelText}>I'm looking for...</Text>
+            </View>
+            <TouchableOpacity 
+              // onPress={() => credits <= 0 && onOpenPremium()} 
+              style={[styles.creditsBadge, credits <= 0 && {borderColor: '#fca5a5'}]}
+              activeOpacity={0.8}
+            >
+              <Star size={14} color="#fbbf24" fill="#fbbf24" />
+              <Text style={[styles.creditsText, credits <= 0 && {color: '#ef4444'}]}>{credits} Credits</Text>
+            </TouchableOpacity>
           </View>
+
           <View style={styles.searchBoxContainer}>
             <TextInput 
               value={query} 
