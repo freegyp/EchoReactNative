@@ -117,6 +117,7 @@ export const ConnectionsScreen = () => {
   // };
 
   const connections = useMemo(() => {
+    if (!contacts || (!contacts.pending_received && !contacts.matched)) return [];
     return [...contacts.pending_received, ...contacts.matched];
   }, [contacts]);
 

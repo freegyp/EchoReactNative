@@ -169,14 +169,14 @@ export const CoachScreen = () => {
   
           <SafeAreaView style={styles.coachInputSafeArea} edges={['bottom']}>
             {isPremium ? (
-              <View style={styles.coachInputContainer}>
+              <View style={styles.coachInputRow}>
                 <TextInput 
                   value={sosQuery} 
                   onChangeText={setSosQuery} 
                   onSubmitEditing={() => handleAsk(sosQuery)}
                   placeholder="Type a custom scenario..." 
                   placeholderTextColor={THEME.colors.text_disabled}
-                  style={styles.coachInput} 
+                  style={styles.coachActiveInput} 
                   returnKeyType="send"
                 />
                 <TouchableOpacity onPress={() => handleAsk(sosQuery)} style={[styles.coachSendBtn, sosQuery ? styles.searchBtnActive : styles.searchBtnInactive]}>
