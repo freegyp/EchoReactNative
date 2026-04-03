@@ -117,8 +117,27 @@ export const ConnectionsScreen = () => {
   // };
 
   const connections = useMemo(() => {
-    if (!contacts || (!contacts.pending_received && !contacts.matched)) return [];
-    return [...contacts.pending_received, ...contacts.matched];
+    if (!contacts || (!contacts.pending_received && !contacts.pending_sent && !contacts.matched)) return [];
+    
+    // 1. 先把三个数组合并
+    const allContacts = [
+      ...contacts.pending_received, 
+      ...contacts.matched, 
+      ...contacts.pending_sent
+    ];
+
+    // 2. 遍历合并后的数组，处理 role 字段
+    return allContacts.map(contact => {
+      // 检查 role 是否存在且是一个数组
+      if (Array.isArray(contact.role)) {
+        return {
+          ...contact,
+          role: contact.role.join(' . ') // 用 " . " 连接
+        };
+      }
+      // 如果本来就是字符串或者没有 role，直接返回原对象
+      return contact;
+    });
   }, [contacts]);
 
   return (

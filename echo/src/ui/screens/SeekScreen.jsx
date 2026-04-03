@@ -14,7 +14,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 
 // --- React Navigation Imports ---
-import { NavigationContainer } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
@@ -32,7 +32,7 @@ const styles = StyleSheet.create({
     screenContainer: { flex: 1 },
     screenContent: { padding: 24, paddingBottom: 100 }, 
     section: { marginBottom: 32 },
-    flexBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    flexBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, },
     // Shared Typography & Layout
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
     labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
@@ -95,6 +95,10 @@ export const SeekScreen = () => {
       initiateSearchIntentConfirmation, searchedCandidates,
       sendSparkToContact,
     } = useSeekContext();
+
+    const navigation = useNavigation();
+
+    const [sparkedIds, setSparkedIds] = useState([]);
   
     // Bouncing animation value for the searching state
     const bounceY = useSharedValue(0);
@@ -121,6 +125,10 @@ export const SeekScreen = () => {
     const credits = useMemo(() => {
       return profile?.intro_credits ?? 0;
     }, [profile,]);
+
+    const onOpenStore = useCallback(() => {
+      navigation.navigate('Store');
+    }, [navigation]);
   
     const handleExtract = useCallback(async () => {
       if (!query.trim()) return;
@@ -138,7 +146,8 @@ export const SeekScreen = () => {
 
     const handleSpark = useCallback((id) => {
       sendSparkToContact(id);
-    }, [sendSparkToContact]);
+      setSparkedIds(prev => [...prev, id]);
+    }, [sendSparkToContact, setSparkedIds,]);
   
     return (
       <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
@@ -149,7 +158,7 @@ export const SeekScreen = () => {
               <Text style={styles.labelText}>I'm looking for...</Text>
             </View>
             <TouchableOpacity 
-              // onPress={() => credits <= 0 && onOpenPremium()} 
+              onPress={onOpenStore} 
               style={[styles.creditsBadge, credits <= 0 && {borderColor: '#fca5a5'}]}
               activeOpacity={0.8}
             >

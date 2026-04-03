@@ -9,8 +9,10 @@ import {
   MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock,
   Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus,
   CheckCircle, PenTool, Heart, Sun, ArrowRight as ArrowRightIcon, X, Link as LinkIcon, 
-  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2, Trash2
+  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2, Trash2, Crown
 } from 'lucide-react-native';
+
+import { useNavigation } from '@react-navigation/native';
 
 import { useJournalsContext } from '@/wrappers/JournalsContext';
 import { useSignalsContext } from '@/wrappers/SignalsContext'; // 👈 引入 Signals 监听器
@@ -117,7 +119,6 @@ const TemporaryDraftModal = ({
     }, [finalDraft, onSeal, answer, setAnswer, step, setStep, setCollectedAnswers, onSubmitAnswers, onClose,]);
   
     if (!isVisible || questions.length === 0) {
-      console.log("Invisible or no question...", questions);
       return null;
     }
   
@@ -188,7 +189,9 @@ export const JournalScreen = () => {
 
   const { waitForSignal } = useSignalsContext(); // 👈 取出监听武器
 
-  const { profile } = useRegInfoContext();
+  const { profile, isPremium } = useRegInfoContext();
+
+  const navigation = useNavigation();
 
   const MAX_ENTRIES = useMemo(() => {
     return profile?.journal_daily_limit ?? 0;
@@ -210,6 +213,12 @@ export const JournalScreen = () => {
     const d = new Date(ts);
     return `${d.getMonth()+1}/${d.getDate()} • ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`;
   };
+
+  const onOpenPremium = useCallback(() => {
+    if (!isPremium) {
+      navigation.navigate('Subscription');
+    }
+  }, [navigation, isPremium]);
 
   const handleSeal = useCallback(async (customText) => {
     try {
@@ -341,7 +350,7 @@ export const JournalScreen = () => {
               {isLocked && (
                 <TouchableOpacity 
                   activeOpacity={0.8}
-                  // onPress={!isPremium ? onOpenPremium : undefined}
+                  onPress={!isPremium ? onOpenPremium : undefined}
                   style={styles.journalLockedOverlayBox}
                 >
                   <BlurView intensity={20} tint="light" style={styles.journalBlurOverlay}>

@@ -23,6 +23,7 @@ export const ContactsContextProvider = (props) => {
     const listContacts = useCallback(async () => {
         if (firebaseUser) {
             const res = await ContactsAPI.listContacts();
+            console.log("listContacts", res.data);
             setContacts(res.data);
         }
     }, [firebaseUser, setContacts,]);

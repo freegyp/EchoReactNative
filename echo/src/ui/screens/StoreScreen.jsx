@@ -14,60 +14,40 @@ import {
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Purchases from 'react-native-purchases'
 
-// import { useRegInfoContext } from '@/wrappers/RegInfoContext';
+import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 
 import { THEME } from '@/constants';
 
 const styles = StyleSheet.create({
-    // --- NEW: Store View Styles ---
-    storePackageContent: { backgroundColor: '#fff', borderRadius: 24, padding: 24, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: THEME.colors.border },
-    storePkgLeft: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-    storePkgIconBox: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-    storePkgAmount: { fontSize: 20, fontWeight: '900', color: THEME.colors.text_primary },
-    storePkgLabel: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', marginTop: 2, letterSpacing: 0.5 },
-    storePkgPrice: { fontSize: 20, fontWeight: 'bold', color: THEME.colors.text_primary },
-    buyCreditsContainer: { marginTop: 32 },
-    buyCreditsButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', height: 56, borderRadius: 28, borderWidth: 2, borderColor: THEME.colors.accent, gap: 8 },
-    buyCreditsText: { color: THEME.colors.accent, fontSize: 16, fontWeight: 'bold' },
+  screenContainer: { flex: 1 },
+  screenContent: { padding: 24, paddingBottom: 100 }, 
 
-    subHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 24 },
-    closeButton: { padding: 8, borderRadius: 20, borderWidth: 1, borderColor: THEME.colors.border, backgroundColor: '#fff' },
-    proBadge: { backgroundColor: '#fff0e6', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
-    proBadgeText: { color: THEME.colors.accent, fontSize: 10, fontWeight: 'bold', letterSpacing: 1 },
-    subScrollContent: { paddingHorizontal: 24, paddingBottom: 120 },
-    subHero: { alignItems: 'center', marginVertical: 16 },
-    crownIconContainer: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginBottom: 16, shadowColor: '#fed7aa', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 16, elevation: 8, borderWidth: 2, borderColor: '#fff0e6' },
-    subHeroTitle: { fontSize: 28, fontWeight: '900', color: THEME.colors.text_primary, textAlign: 'center', marginBottom: 8 },
-    subHeroSubtitle: { fontSize: 16, color: THEME.colors.text_secondary, textAlign: 'center', maxWidth: '80%', lineHeight: 22 },
-    featuresList: { marginVertical: 32 },
-    featureRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16, backgroundColor: '#fff', padding: 16, borderRadius: 20, borderWidth: 1, borderColor: THEME.colors.border },
-    featureIconBox: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#ffeadd', alignItems: 'center', justifyContent: 'center', marginRight: 16 },
-    featureText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary, flex: 1 },
-    packagesContainer: { gap: 16 },
-    packageCard: { padding: 4, borderRadius: 28, borderWidth: 2, borderColor: 'transparent' },
-    packageCardSelected: { borderColor: THEME.colors.accent, backgroundColor: '#fff0e6' },
-    packageContent: { backgroundColor: '#fff', borderRadius: 24, padding: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: THEME.colors.border },
-    bestValueBadge: { position: 'absolute', top: -12, right: 24, backgroundColor: THEME.colors.accent, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, zIndex: 10 },
-    bestValueText: { color: '#fff', fontSize: 10, fontWeight: 'bold', letterSpacing: 1 },
-    packageDuration: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', marginBottom: 4 },
-    packagePrice: { fontSize: 24, fontWeight: '900', color: THEME.colors.text_primary },
-    packageBilling: { fontSize: 12, color: THEME.colors.text_secondary, marginTop: 4 },
-    radioCircle: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#d6d3d1', alignItems: 'center', justifyContent: 'center' },
-    radioCircleSelected: { backgroundColor: THEME.colors.accent, borderColor: THEME.colors.accent },
-    subFooter: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(255,255,255,0.95)', borderTopWidth: 1, borderTopColor: THEME.colors.border, padding: 24 },
-    subCtaButton: { backgroundColor: THEME.colors.bg_contrast, height: 56, borderRadius: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', shadowColor: '#fed7aa', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.4, shadowRadius: 16, elevation: 8, marginBottom: 24 },
-    subCtaButtonDisabled: { backgroundColor: THEME.colors.bg_disabled, shadowOpacity: 0, elevation: 0 },
-    subCtaText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
-    subCtaTextDisabled: { color: THEME.colors.text_disabled, fontSize: 18, fontWeight: 'bold' },
-    dotSeparator: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.5)', marginHorizontal: 8 },
-    subCtaPrice: { color: 'rgba(255,255,255,0.9)', fontSize: 16, fontWeight: '500' },
-    legalLinksRow: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 16 },
-    legalLinkText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase' },
-    
-    // Subscription Button in Profile
-    subscriptionButtonContainer: { marginTop: 32, marginBottom: 16 },
-    subscriptionButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.colors.accent, height: 56, borderRadius: 28, shadowColor: '#fed7aa', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4, gap: 8 },
-    subscriptionButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  subLinksRow: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 16 },
+  subLinkText: { fontSize: 10, color: '#78716c', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1 },
+
+  // --- Store Screen Styles ---
+  storeOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: THEME.colors.bg_paper, zIndex: 200 },
+  storeBgOrb: { position: 'absolute', top: '10%', right: '-10%', width: 300, height: 300, borderRadius: 150, backgroundColor: '#ffedd5', opacity: 0.6 },
+  storeHeader: { height: 64, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, zIndex: 10 },
+  storeCreditsBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,237,213,0.8)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: '#ffedd5' },
+  storeCreditsText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.accent, letterSpacing: 1 },
+  storeHero: { alignItems: 'center', marginTop: 24, marginBottom: 40 },
+  storeHeroIconBox: { width: 80, height: 80, borderRadius: 32, backgroundColor: '#fff', shadowColor: '#fed7aa', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.4, shadowRadius: 24, elevation: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff0e6', transform: [{rotate: '3deg'}], marginBottom: 24 },
+  storeHeroTitle: { fontSize: 32, fontWeight: '900', color: THEME.colors.text_primary, textAlign: 'center', marginBottom: 12 },
+  storeHeroSubtitle: { fontSize: 14, color: THEME.colors.text_secondary, textAlign: 'center', paddingHorizontal: 16, lineHeight: 22 },
+  storePkgBtn: { backgroundColor: '#fff', borderWidth: 2, borderColor: THEME.colors.border, borderRadius: 24, padding: 24, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  storePkgBtnSelected: { borderColor: THEME.colors.accent, backgroundColor: '#fff0e6' },
+  storePkgPopularBadge: { position: 'absolute', top: -12, right: 24, backgroundColor: THEME.colors.accent, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2, zIndex: 10 },
+  storePkgPopularText: { color: '#fff', fontSize: 10, fontWeight: 'bold', letterSpacing: 1 },
+  storePkgIconBox: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  storePkgAmount: { fontSize: 20, fontWeight: '900', color: THEME.colors.text_primary },
+  storePkgLabel: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', marginTop: 2, letterSpacing: 1 },
+  storePkgPrice: { fontSize: 20, fontWeight: 'bold', color: THEME.colors.text_primary },
+  storeFooter: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 24, paddingTop: 32, backgroundColor: 'rgba(255, 255, 255, 0.95)' },
+  storeCtaBtn: { width: '100%', height: 64, borderRadius: 32, backgroundColor: THEME.colors.bg_contrast, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, shadowColor: '#fed7aa', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.4, shadowRadius: 24, elevation: 8 },
+  storeCtaBtnDisabled: { backgroundColor: THEME.colors.bg_disabled, shadowOpacity: 0, elevation: 0 },
+  storeCtaText: { color: '#fff', fontSize: 18, fontWeight: '900' },
+  storeCtaTextDisabled: { color: THEME.colors.text_disabled }
 });
 
 // const CREDIT_PACKAGES = [
@@ -119,7 +99,10 @@ const formatCreditPackages = (rcPackages) => {
 export function StoreScreen() {
     const navigation = useNavigation();
 
-    // const { profile } = useRegInfoContext();
+    const { profile } = useRegInfoContext();
+    const currentCredits = useMemo(() => {
+        return profile?.intro_credits ?? 0;
+    }, [profile,]);
 
     const [creditPackages, setCreditPackages] = useState([]);
     const [selectedPkgId, setSelectedPkgId] = useState(null);
@@ -165,83 +148,79 @@ export function StoreScreen() {
             }
         })();
     }, [setCreditPackages,]);
-  
+
     return (
-      <Modal animationType="slide" transparent={false} visible={true} onRequestClose={onClose}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: THEME.colors.bg_paper }}>
-          <View style={styles.subHeader}>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <X size={24} color={THEME.colors.text_secondary} />
+      <View style={styles.storeOverlay}>
+        <View style={styles.storeBgOrb} />
+        
+        <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+          <View style={styles.storeHeader}>
+            <TouchableOpacity onPress={onClose} style={styles.iconBtn}>
+              <ArrowLeft size={24} color={THEME.colors.text_secondary} />
             </TouchableOpacity>
-            <View style={[styles.proBadge, { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: '#ffedd5' }]}>
+            <View style={styles.storeCreditsBadge}>
               <Coins size={14} color={THEME.colors.accent} />
-              <Text style={styles.proBadgeText}>{`${ 0} CREDITS`}</Text>
+              <Text style={styles.storeCreditsText}>{currentCredits} CREDITS</Text>
             </View>
           </View>
   
-          <ScrollView contentContainerStyle={styles.subScrollContent}>
-            <View style={styles.subHero}>
-              <View style={styles.crownIconContainer}>
-                <Coins size={40} color={THEME.colors.bg_contrast} fill={THEME.colors.bg_contrast} />
+          <ScrollView contentContainerStyle={styles.screenContent}>
+            <View style={styles.storeHero}>
+              <View style={styles.storeHeroIconBox}>
+                <Coins size={36} color={THEME.colors.accent} strokeWidth={1.5} />
               </View>
-              <Text style={styles.subHeroTitle}>Get More{'\n'}Introductions</Text>
-              <Text style={styles.subHeroSubtitle}>Use credits to have the Broker introduce you to high-quality matches.</Text>
+              <Text style={styles.storeHeroTitle}>Boost Your{'\n'}Seek Power</Text>
+              <Text style={styles.storeHeroSubtitle}>Out of Seeks? Grab some Credits to keep discovering and connecting with nearby profiles!</Text>
             </View>
   
-            <View style={styles.packagesContainer}>
+            <View style={{ gap: 16 }}>
               {creditPackages.map(pkg => {
                 const isSelected = selectedPkgId === pkg.id;
                 return (
                   <TouchableOpacity 
-                    key={pkg.id} 
-                    style={[styles.packageCard, isSelected && styles.packageCardSelected]}
+                    key={pkg.id}
                     onPress={() => setSelectedPkgId(pkg.id)}
-                    activeOpacity={0.9}
+                    style={[styles.storePkgBtn, isSelected && styles.storePkgBtnSelected]}
+                    activeOpacity={0.8}
                   >
                     {pkg.recommended && (
-                      <View style={styles.bestValueBadge}>
-                        <Text style={styles.bestValueText}>POPULAR</Text>
+                      <View style={styles.storePkgPopularBadge}>
+                        <Text style={styles.storePkgPopularText}>POPULAR</Text>
                       </View>
                     )}
-                    <View style={styles.storePackageContent}>
-                      <View style={styles.storePkgLeft}>
-                        <View style={[styles.storePkgIconBox, isSelected ? {backgroundColor: '#fff0e6'} : {backgroundColor: '#f5e6e0'}]}>
-                          <Coins size={24} color={isSelected ? THEME.colors.accent : THEME.colors.text_secondary} />
-                        </View>
-                        <View>
-                          <Text style={styles.storePkgAmount}>{pkg.amount} Credits</Text>
-                          <Text style={styles.storePkgLabel}>{pkg.label}</Text>
-                        </View>
+                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 16}}>
+                      <View style={[styles.storePkgIconBox, { backgroundColor: isSelected ? '#fff' : '#ffeadd' }]}>
+                        <Coins size={24} color={isSelected ? THEME.colors.accent : THEME.colors.text_secondary} />
                       </View>
-                      <Text style={[styles.storePkgPrice, isSelected && { color: THEME.colors.accent }]}>
-                        {pkg.price}
-                      </Text>
+                      <View>
+                        <Text style={styles.storePkgAmount}>{pkg.amount} Credits</Text>
+                        <Text style={styles.storePkgLabel}>{pkg.label}</Text>
+                      </View>
                     </View>
+                    <Text style={[styles.storePkgPrice, isSelected && { color: THEME.colors.accent }]}>{pkg.price}</Text>
                   </TouchableOpacity>
-                );
+                )
               })}
             </View>
           </ScrollView>
   
-          <View style={styles.subFooter}>
+          <View style={styles.storeFooter}>
             <TouchableOpacity 
-              style={[styles.subCtaButton, !hasSelection && styles.subCtaButtonDisabled]}
               disabled={!hasSelection}
               onPress={confirmPurchase}
+              style={[styles.storeCtaBtn, !hasSelection && styles.storeCtaBtnDisabled]}
             >
-              {hasSelection ? (
-                <Text style={styles.subCtaText}>Buy for {selectedPackage.price}</Text>
-              ) : (
-                <Text style={styles.subCtaTextDisabled}>Select a Package</Text>
-              )}
+              <Text style={[styles.storeCtaText, !hasSelection && styles.storeCtaTextDisabled]}>
+                {hasSelection ? `Buy for ${selectedPackage.price}` : 'Select a Package'}
+              </Text>
             </TouchableOpacity>
-            <View style={styles.legalLinksRow}>
-              <TouchableOpacity><Text style={styles.legalLinkText}>Terms of Service</Text></TouchableOpacity>
-              <TouchableOpacity><Text style={styles.legalLinkText}>Privacy Policy</Text></TouchableOpacity>
-              <TouchableOpacity><Text style={styles.legalLinkText}>Restore Purchases</Text></TouchableOpacity>
+            <View style={styles.subLinksRow}>
+              <TouchableOpacity><Text style={styles.subLinkText}>Terms</Text></TouchableOpacity>
+              <TouchableOpacity><Text style={styles.subLinkText}>Privacy</Text></TouchableOpacity>
+              <TouchableOpacity><Text style={styles.subLinkText}>Restore</Text></TouchableOpacity>
             </View>
           </View>
         </SafeAreaView>
-      </Modal>
+      </View>
     );
 }

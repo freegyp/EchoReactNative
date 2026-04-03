@@ -73,6 +73,10 @@ const styles = StyleSheet.create({
     managePremiumBtn: { backgroundColor: '#fff', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#fecdd3' },
     managePremiumBtnText: { fontSize: 12, fontWeight: 'bold', color: '#f43f5e' },
     
+    // Get More Credits Btn
+    getMoreBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fbbf24', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
+    getMoreBtnText: { fontSize: 10, fontWeight: 'bold', color: '#fff' },
+
     settingsList: { backgroundColor: THEME.colors.bg_card, borderRadius: 24, borderWidth: 1, borderColor: THEME.colors.border, overflow: 'hidden' },
     settingItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20 },
     settingItemTitleText: { fontSize: 16, fontWeight: 'bold', color: THEME.colors.text_primary },
@@ -117,6 +121,10 @@ export const ProfileSettingsScreen = () => {
           ...item, ...LINK_PLATFORM_THEME[item.platform]
         }));
     }, [socialLinks,]);
+
+    const onOpenStore = useCallback(() => {
+      navigation.navigate('Store');
+    }, [navigation]);
 
     const onBack = useCallback(() => {
         navigation.goBack();
@@ -208,9 +216,15 @@ export const ProfileSettingsScreen = () => {
               <View style={styles.settingsList}>
                 <View style={styles.settingItem}>
                   <Text style={styles.settingItemTitleText}>Credits Balance</Text>
-                  <View style={{flexDirection: 'row', alignItems: 'center', gap: 4}}>
-                    <Star size={14} color="#fbbf24" fill="#fbbf24" />
-                    <Text style={styles.settingItemValueText}>{credits}</Text>
+                  <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 4}}>
+                      <Star size={14} color="#fbbf24" fill="#fbbf24" />
+                      <Text style={styles.settingItemValueText}>{credits}</Text>
+                    </View>
+                    <TouchableOpacity onPress={onOpenStore} style={styles.getMoreBtn}>
+                      <Plus size={12} color="#fff" strokeWidth={3} />
+                      <Text style={styles.getMoreBtnText}>Get More</Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
                 <View style={styles.divider} />
