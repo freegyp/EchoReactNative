@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 
 import { ProfileAPI } from '@/api';
+
+import { BannedScreen } from '@/ui/screens/BannedScreen';
 import { LoadingScreen } from '@/ui/screens/LoadingScreen';
 import { RegistrationScreen } from '@/ui/screens/RegistrationScreen';
 
@@ -99,7 +101,7 @@ export const RegInfoContextProvider = (props) => {
   return (
     <RegInfoContext.Provider value={contextValue}>
       {
-        profile ? props.children : <RegistrationScreen />
+        profile ? profile.account_status === 'BANNED' ? <BannedScreen /> : props.children : <RegistrationScreen />
       }
     </RegInfoContext.Provider>
   );
