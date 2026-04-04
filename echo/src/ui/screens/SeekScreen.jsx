@@ -51,8 +51,10 @@ const styles = StyleSheet.create({
     confirmingCard: { backgroundColor: '#fff', borderRadius: 24, padding: 24, borderWidth: 1, borderColor: THEME.colors.border, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 3 },
     confirmingTitle: { fontSize: 16, fontWeight: 'bold', color: THEME.colors.text_primary },
     extractedTagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 32 },
-    extractedTag: { paddingHorizontal: 16, paddingVertical: 8, backgroundColor: '#fff7ed', borderRadius: 20, borderWidth: 1, borderColor: '#ffedd5' },
+    extractedTag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 16, paddingRight: 8, paddingVertical: 8, backgroundColor: '#fff7ed', borderRadius: 20, borderWidth: 1, borderColor: '#ffedd5' },
     extractedTagText: { fontSize: 14, fontWeight: 'bold', color: '#9a3412' },
+    removeTagBtn: { padding: 2, borderRadius: 12 },
+    emptyTagsText: { fontSize: 14, color: THEME.colors.text_disabled, fontStyle: 'italic', paddingVertical: 8, paddingHorizontal: 4 },
     confirmingActions: { flexDirection: 'row', gap: 12 },
     editInputBtn: { flex: 1, paddingVertical: 14, borderRadius: 16, borderWidth: 2, borderColor: THEME.colors.border, alignItems: 'center', justifyContent: 'center' },
     editInputBtnText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_secondary },
@@ -93,7 +95,7 @@ export const SeekScreen = () => {
       parsedIntents:extractedTags, step, setStep, 
       initiateSearchIntentProcessing, resetSeek,
       initiateSearchIntentConfirmation, searchedCandidates,
-      sendSparkToContact,
+      sendSparkToContact, removeParsedIntent: handleRemoveTag,
     } = useSeekContext();
 
     const navigation = useNavigation();
@@ -212,10 +214,16 @@ export const SeekScreen = () => {
               </View>
               <View style={styles.extractedTagsContainer}>
                 {extractedTags.map((tag, i) => (
-                  <View key={i} style={styles.extractedTag}>
+                  <Animated.View key={i} style={styles.extractedTag} entering={FadeIn} exiting={FadeOut}>
                     <Text style={styles.extractedTagText}>{tag.display_label}</Text>
-                  </View>
+                    <TouchableOpacity onPress={() => handleRemoveTag(tag)} style={styles.removeTagBtn} activeOpacity={0.6}>
+                      <X size={14} color="#9a3412" style={{opacity: 0.5}} />
+                    </TouchableOpacity>
+                  </Animated.View>
                 ))}
+                {extractedTags.length === 0 && (
+                  <Text style={styles.emptyTagsText}>No signals left. Please edit input.</Text>
+                )}
               </View>
               <View style={styles.confirmingActions}>
                 <TouchableOpacity onPress={() => setStep('idle')} style={styles.editInputBtn} activeOpacity={0.7}>

@@ -170,17 +170,51 @@ export const SeekContextProvider = (props) => {
         setStackedSoftIntents, isParsing,
     ]);
 
+    // 👑 新增：删除指定意图的函数
+    const removeParsedIntent = useCallback((intentToRemove) => {
+        // 1. 从 UI 展示数组中移除
+        setParsedIntents(prev => prev.filter(intent => intent.display_label !== intentToRemove.display_label));
+
+        // 2. 从后端 payload 状态中移除
+        if (intentToRemove.isHardFilter) {
+            // 处理硬性过滤条件 (Object)
+            setStackedHardFilters(prev => {
+                if (!prev) return prev;
+                const newFilters = { ...prev };
+                
+                // 根据构建时赋予的 filterKey 删除对应的键值对
+                if (intentToRemove.filterKey === 'gender') {
+                    delete newFilters.gender;
+                } else if (intentToRemove.filterKey === 'age') {
+                    delete newFilters.min_age;
+                    delete newFilters.max_age;
+                } else if (intentToRemove.filterKey === 'zodiac_sign') {
+                    delete newFilters.zodiac_sign;
+                }
+                
+                return newFilters;
+            });
+        } else {
+            // 处理柔性特征条件 (Array)
+            setStackedSoftIntents(prev => 
+                prev.filter(intent => intent.display_label !== intentToRemove.display_label)
+            );
+        }
+    }, [setParsedIntents, setStackedHardFilters, setStackedSoftIntents]);
+
     const resetSeek = useCallback(() => {
         setStep('idle');
         setParsedIntents([]);
-    }, [setStep, setParsedIntents,]);
+        setStackedHardFilters(null);
+        setStackedSoftIntents([]);
+    }, [setStep, setParsedIntents, setStackedHardFilters, setStackedSoftIntents,]);
 
     const contextValue = useMemo(() => ({
         isParsing, parsedIntents, initiateSearchIntentProcessing, step, setStep, resetSeek,
-        initiateSearchIntentConfirmation, searchedCandidates, sendSparkToContact
+        initiateSearchIntentConfirmation, searchedCandidates, sendSparkToContact, removeParsedIntent
     }), [
         isParsing, parsedIntents, initiateSearchIntentProcessing, step, setStep, resetSeek,
-        initiateSearchIntentConfirmation, searchedCandidates, sendSparkToContact
+        initiateSearchIntentConfirmation, searchedCandidates, sendSparkToContact, removeParsedIntent
     ]);
 
     return (
