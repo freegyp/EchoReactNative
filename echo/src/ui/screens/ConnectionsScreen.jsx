@@ -172,7 +172,9 @@ export const ConnectionsScreen = () => {
               {!c.isConfirmed && (
                 <View style={styles.pendingBadgeRow}>
                   <View style={styles.pendingDot} />
-                  <Text style={styles.pendingBadgeText}>Pending Resonance</Text>
+                  <Text style={styles.pendingBadgeText}>
+                    {c.isSender ? 'Awaiting Reply' : 'Pending Resonance'}
+                  </Text>
                 </View>
               )}
             </TouchableOpacity>
@@ -239,12 +241,21 @@ export const ConnectionsScreen = () => {
                 ) : (
                   <View style={styles.pendingModalBox}>
                     <Lock size={32} color="#fdba74" style={{ marginBottom: 16 }} />
-                    <Text style={styles.pendingModalTitle}>Pending Resonance</Text>
-                    <Text style={styles.pendingModalDesc}>Contact details will be securely revealed once you confirm resonance with {selectedUser.name}.</Text>
-                    <TouchableOpacity onPress={() => acceptContact(selectedUser.id)} style={styles.confirmResonanceBtn}>
-                      <Zap size={18} color="#fff" />
-                      <Text style={styles.confirmResonanceBtnText}>Confirm Resonance</Text>
-                    </TouchableOpacity>
+                    <Text style={styles.pendingModalTitle}>
+                      {selectedUser.isSender ? 'Awaiting Reply' : 'Pending Resonance'}
+                    </Text>
+                    <Text style={styles.pendingModalDesc}>
+                      {selectedUser.isSender
+                        ? `You have sparked with ${selectedUser.name}. Contact details will be securely revealed once they confirm resonance.`
+                        : `Contact details will be securely revealed once you confirm resonance with ${selectedUser.name}.`
+                      }
+                    </Text>
+                    {!selectedUser.isSender && (
+                      <TouchableOpacity onPress={() => handleConfirm(selectedUser.id)} style={styles.confirmResonanceBtn} activeOpacity={0.8}>
+                        <Zap size={18} color="#fff" />
+                        <Text style={styles.confirmResonanceBtnText}>Confirm Resonance</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 )}
               </View>

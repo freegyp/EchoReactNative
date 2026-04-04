@@ -34,9 +34,9 @@ export const ContactsContextProvider = (props) => {
         }
     }, [firebaseUser,]);
 
-    const sparkContact = useCallback(async (target_uid) => {
+    const sparkContact = useCallback(async (target_uid, ui_payload) => {
         if (firebaseUser) {
-            await ContactsAPI.sparkContact(target_uid);
+            await ContactsAPI.sparkContact(target_uid, ui_payload);
         }
     }, [firebaseUser,]);
 

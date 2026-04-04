@@ -31,13 +31,13 @@ export const SeekContextProvider = (props) => {
     const [stackedHardFilters, setStackedHardFilters] = useState(null);
     const [stackedSoftIntents, setStackedSoftIntents] = useState([]);
 
-    const sendSparkToContact = useCallback(async (target_uid) => {
+    const sendSparkToContact = useCallback(async (target_uid, ui_payload) => {
         if (firebaseUser) {
             try {
                 if (isSparking) return;
                 setIsSparking(true);
 
-                await sparkContact(target_uid);
+                await sparkContact(target_uid, ui_payload);
 
                 setSearchedCandidates(prev => prev.filter(candidate => candidate.id !== target_uid));
             } catch (error) {

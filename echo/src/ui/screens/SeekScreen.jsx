@@ -146,8 +146,8 @@ export const SeekScreen = () => {
       setQuery('');
     }, [resetSeek, setQuery,]);
 
-    const handleSpark = useCallback((id) => {
-      sendSparkToContact(id);
+    const handleSpark = useCallback((id, ui_payload) => {
+      sendSparkToContact(id, ui_payload);
       setSparkedIds(prev => [...prev, id]);
     }, [sendSparkToContact, setSparkedIds,]);
   
@@ -276,7 +276,7 @@ export const SeekScreen = () => {
                       </View>
                     </View>
                     <TouchableOpacity 
-                      onPress={() => handleSpark(c.id)}
+                      onPress={() => handleSpark(c.id, {name: c.name, role: c.role, textColor: c.textColor, bgColor: c.bgColor})}
                       disabled={isSparked}
                       style={[styles.sparkBtn, isSparked ? styles.sparkBtnDisabled : styles.sparkBtnActive]}
                       activeOpacity={0.8}
