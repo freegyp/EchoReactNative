@@ -7,7 +7,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
   MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock,
-  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus, Star, Check,
+  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus, Star, Check, Shield,
   CheckCircle, PenTool, Heart, Sun, ArrowRight as ArrowRightIcon, X, Link as LinkIcon, 
   Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2
 } from 'lucide-react-native';
@@ -80,6 +80,14 @@ const styles = StyleSheet.create({
     matchReasonText: { fontSize: 14, color: THEME.colors.text_primary, fontStyle: 'italic', lineHeight: 22 },
     creditsBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: THEME.colors.border, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 2, elevation: 1 },
     creditsText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_primary },
+
+    // --- Error UI Specifics ---
+    errorContainer: { alignItems: 'center', paddingVertical: 16 },
+    errorIconWrapper: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fee2e2', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+    errorTitle: { fontSize: 18, fontWeight: '900', color: THEME.colors.text_primary, marginBottom: 8 },
+    errorMessage: { fontSize: 14, color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
+    primaryButton: { flexDirection: 'row', backgroundColor: THEME.colors.bg_contrast, paddingVertical: 16, borderRadius: 16, alignItems: 'center', justifyContent: 'center', width: '100%', shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 3 },
+    primaryButtonText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
 });
 
 // --- Mock Data ---
@@ -96,6 +104,7 @@ export const SeekScreen = () => {
       initiateSearchIntentProcessing, resetSeek,
       initiateSearchIntentConfirmation, searchedCandidates,
       sendSparkToContact, removeParsedIntent: handleRemoveTag,
+      extractError,
     } = useSeekContext();
 
     const navigation = useNavigation();
@@ -208,32 +217,52 @@ export const SeekScreen = () => {
         {step === 'confirming' && (
           <Animated.View entering={FadeInDown} exiting={FadeOutDown} style={styles.confirmingContainer}>
             <View style={styles.confirmingCard}>
-              <View style={styles.labelRow}>
-                <CheckCircle size={18} color={THEME.colors.accent} />
-                <Text style={styles.confirmingTitle}>Echo extracted these signals:</Text>
-              </View>
-              <View style={styles.extractedTagsContainer}>
-                {extractedTags.map((tag, i) => (
-                  <Animated.View key={i} style={styles.extractedTag} entering={FadeIn} exiting={FadeOut}>
-                    <Text style={styles.extractedTagText}>{tag.display_label}</Text>
-                    <TouchableOpacity onPress={() => handleRemoveTag(tag)} style={styles.removeTagBtn} activeOpacity={0.6}>
-                      <X size={14} color="#9a3412" style={{opacity: 0.5}} />
+              {/* 3. 根据有无错误进行条件渲染 */}
+              {extractError ? (
+                <View style={styles.errorContainer}>
+                  <View style={styles.errorIconWrapper}>
+                    <Shield size={28} color="#f87171" />
+                  </View>
+                  <Text style={styles.errorTitle}>Signal Extraction Failed</Text>
+                  <Text style={styles.errorMessage}>{extractError}</Text>
+                  <TouchableOpacity 
+                    onPress={resetSeek} 
+                    style={styles.primaryButton}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.primaryButtonText}>Edit Input</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View>
+                  <View style={styles.labelRow}>
+                    <CheckCircle size={18} color={THEME.colors.accent} />
+                    <Text style={styles.confirmingTitle}>Echo extracted these signals:</Text>
+                  </View>
+                  <View style={styles.extractedTagsContainer}>
+                    {extractedTags.map((tag, i) => (
+                      <Animated.View key={i} style={styles.extractedTag} entering={FadeIn} exiting={FadeOut}>
+                        <Text style={styles.extractedTagText}>{tag.display_label}</Text>
+                        <TouchableOpacity onPress={() => handleRemoveTag(tag)} style={styles.removeTagBtn} activeOpacity={0.6}>
+                          <X size={14} color="#9a3412" style={{opacity: 0.5}} />
+                        </TouchableOpacity>
+                      </Animated.View>
+                    ))}
+                    {extractedTags.length === 0 && (
+                      <Text style={styles.emptyTagsText}>No signals left. Please edit input.</Text>
+                    )}
+                  </View>
+                  <View style={styles.confirmingActions}>
+                    <TouchableOpacity onPress={() => setStep('idle')} style={styles.editInputBtn} activeOpacity={0.7}>
+                      <Text style={styles.editInputBtnText}>Edit Input</Text>
                     </TouchableOpacity>
-                  </Animated.View>
-                ))}
-                {extractedTags.length === 0 && (
-                  <Text style={styles.emptyTagsText}>No signals left. Please edit input.</Text>
-                )}
-              </View>
-              <View style={styles.confirmingActions}>
-                <TouchableOpacity onPress={() => setStep('idle')} style={styles.editInputBtn} activeOpacity={0.7}>
-                  <Text style={styles.editInputBtnText}>Edit Input</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={handleConfirmSearch} style={styles.confirmSearchBtn} activeOpacity={0.8}>
-                  <Search size={18} color="#fff" />
-                  <Text style={styles.confirmSearchBtnText}>Confirm & Seek</Text>
-                </TouchableOpacity>
-              </View>
+                    <TouchableOpacity onPress={handleConfirmSearch} style={styles.confirmSearchBtn} activeOpacity={0.8}>
+                      <Search size={18} color="#fff" />
+                      <Text style={styles.confirmSearchBtnText}>Confirm & Seek</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
             </View>
           </Animated.View>
         )}

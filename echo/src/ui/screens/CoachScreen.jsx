@@ -54,8 +54,8 @@ const styles = StyleSheet.create({
     focusCardCloseBtn: { width: '100%', height: 48, borderRadius: 16, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center' },
     focusCardCloseText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary },
     pillBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 16, padding: 16, marginBottom: 12 },
-    pillIconWrapper: { width: 32, height: 32, borderRadius: 16, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-    pillText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary },
+    pillIconWrapper: { flexShrink: 1, width: 32, height: 32, borderRadius: 16, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+    pillText: { flexShrink: 1, fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_primary },
     coachInputSafeArea: { backgroundColor: 'rgba(255,255,255,0.9)', borderTopWidth: 1, borderTopColor: THEME.colors.border, padding: 16 },
     
     // Free Mode Coach Input

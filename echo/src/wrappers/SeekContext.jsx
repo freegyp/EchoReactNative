@@ -30,6 +30,7 @@ export const SeekContextProvider = (props) => {
     const [searchedCandidates, setSearchedCandidates] = useState([]);
     const [stackedHardFilters, setStackedHardFilters] = useState(null);
     const [stackedSoftIntents, setStackedSoftIntents] = useState([]);
+    const [extractError, setExtractError] = useState("");
 
     const sendSparkToContact = useCallback(async (target_uid, ui_payload) => {
         if (firebaseUser) {
@@ -155,10 +156,14 @@ export const SeekContextProvider = (props) => {
 
                         // 5. 存入统一的 State 供 UI 渲染
                         setParsedIntents(combinedIntents);
+                        setExtractError("");
                         setStep('confirming');
                         
                     } else if (eventType === "search_rejected") {
-                        Alert.alert("提示", payload.message || "无法解析你的搜索意图");
+                        console.log("search_rejected", payload);
+                        // Alert.alert("提示", payload.message || "无法解析你的搜索意图");
+                        setExtractError(payload.message || "Failed to extract signals");
+                        setStep('confirming');
                     }
                 });
             } catch (error) {
@@ -167,7 +172,7 @@ export const SeekContextProvider = (props) => {
             }
         }
     }, [firebaseUser, waitForSignal, setIsParsing, setParsedIntents, setStep, setStackedHardFilters,
-        setStackedSoftIntents, isParsing,
+        setStackedSoftIntents, isParsing, setExtractError,
     ]);
 
     // 👑 新增：删除指定意图的函数
@@ -207,14 +212,17 @@ export const SeekContextProvider = (props) => {
         setParsedIntents([]);
         setStackedHardFilters(null);
         setStackedSoftIntents([]);
-    }, [setStep, setParsedIntents, setStackedHardFilters, setStackedSoftIntents,]);
+        setExtractError("");
+    }, [setStep, setParsedIntents, setStackedHardFilters, setStackedSoftIntents, setExtractError,]);
 
     const contextValue = useMemo(() => ({
         isParsing, parsedIntents, initiateSearchIntentProcessing, step, setStep, resetSeek,
-        initiateSearchIntentConfirmation, searchedCandidates, sendSparkToContact, removeParsedIntent
+        initiateSearchIntentConfirmation, searchedCandidates, sendSparkToContact, removeParsedIntent,
+        extractError,
     }), [
         isParsing, parsedIntents, initiateSearchIntentProcessing, step, setStep, resetSeek,
-        initiateSearchIntentConfirmation, searchedCandidates, sendSparkToContact, removeParsedIntent
+        initiateSearchIntentConfirmation, searchedCandidates, sendSparkToContact, removeParsedIntent,
+        extractError,
     ]);
 
     return (
