@@ -19,15 +19,39 @@ import { LoadingScreen } from '@/ui/screens/LoadingScreen';
 import { RegistrationScreen } from '@/ui/screens/RegistrationScreen';
 
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
+import { useSignalsContext } from "@/wrappers/SignalsContext";
 
 export const RegInfoContext = createContext(null);
 
 export const RegInfoContextProvider = (props) => {
   const { firebaseUser } = useFirebaseAuthContext();
+  const { waitForSignal } = useSignalsContext();
+
   const [profile, setProfile] = useState(null);
   const [graphTags, setGraphTags] = useState([]);
   const [socialLinks, setSocialLinks] = useState([]);
   const [subscriptionMarked, setSubscriptionMarked] = useState(false);
+
+  const [isPhotoAnalyzing, setIsPhotoAnalyzing] = useState(false);
+  const [photoAnalysisError, setPhotoAnalysisError] = useState(null);
+
+  const uploadPhotoForAnalysis = useCallback(async (localUri, onSuccess) => {
+    if (firebaseUser) {
+      setIsPhotoAnalyzing(true);
+      setPhotoAnalysisError(null);
+      const res = await ProfileAPI.uploadImageForAnalysis(localUri);
+      const reqId = res.request_id;
+
+      waitForSignal(reqId, (payload, eventType) => {
+        setIsPhotoAnalyzing(false);
+        if (eventType === "echo_lens_success") {
+          onSuccess();
+        }else if (eventType === "echo_lens_error" || eventType === "echo_lens_rejected") {
+          setPhotoAnalysisError(payload.message);
+        }
+      });
+    }
+  }, [firebaseUser, waitForSignal, setIsPhotoAnalyzing, setPhotoAnalysisError,]);
 
   const isPremium = useMemo(() => {
     if (profile?.subscription_tier === "premium") {
@@ -93,9 +117,11 @@ export const RegInfoContextProvider = (props) => {
 
   const contextValue = useMemo(() => ({
     profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, subscriptionMarked,
-    createOrUpdateUserLink, markFreemiumSubscription, isPremium
+    createOrUpdateUserLink, markFreemiumSubscription, isPremium, isPhotoAnalyzing, photoAnalysisError,
+    setPhotoAnalysisError, uploadPhotoForAnalysis,
   }), [profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, subscriptionMarked,
-    createOrUpdateUserLink,  markFreemiumSubscription, isPremium
+    createOrUpdateUserLink,  markFreemiumSubscription, isPremium, isPhotoAnalyzing, photoAnalysisError,
+    setPhotoAnalysisError, uploadPhotoForAnalysis,
   ]);
 
   return (

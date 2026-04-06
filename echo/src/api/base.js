@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // 👇 1. 替换 Firebase 引入方式
 // 移除: import firestore from '@react-native-firebase/firestore';
@@ -21,20 +22,51 @@ function handleRegistrationError(errorMessage) {
   throw new Error(errorMessage);
 }
 
-// 👇 2. 改造 Token 获取逻辑 (引入 Promise 等待状态恢复机制，保证后台安全)
+// 👇 2. 改造 Token 获取逻辑 (引入 Promise 逃生舱机制，保证后台网络可用)
 const getAuthToken = async () => {
-  const auth = getAuth(); // 获取当前 App 的 Auth 实例
+  const auth = getAuth();
 
-  return new Promise((resolve, reject) => {
-    // onAuthStateChanged 可以确保即使用户状态存在本地异步存储中（AsyncStorage），也能正确拿到
+  return new Promise(async (resolve, reject) => {
+    
+    // 1. 极速通道：如果当前内存里已经有 user，直接拿了就走（前台运行时的常规路径）
+    if (auth.currentUser) {
+      try {
+        const token = await getIdToken(auth.currentUser);
+        return resolve(token);
+      } catch (e) {
+        console.warn('获取 currentUser token 失败，尝试降级...', e);
+      }
+    }
+
+    // 2. 逃生舱定时器：针对后台唤醒，最多等 Firebase 2秒
+    const fallbackTimer = setTimeout(async () => {
+      console.warn('⚠️ Firebase 获取 Token 超时！启用 AsyncStorage 备用 Token...');
+      try {
+        const fallbackToken = await AsyncStorage.getItem('echo_fallback_token');
+        if (fallbackToken) {
+          resolve(fallbackToken);
+        } else {
+          reject(new Error('Firebase timeout and no fallback token found.'));
+        }
+      } catch (e) {
+        reject(e);
+      }
+    }, 2000); 
+
+    // 3. 正常通道：监听 Firebase 初始化状态
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      unsubscribe(); // 拿到状态后立即取消监听
+      clearTimeout(fallbackTimer); // 如果 Firebase 在2秒内醒了，赶紧取消备用定时器
+      unsubscribe(); 
+      
       if (user) {
         try {
           const token = await getIdToken(user);
           resolve(token);
         } catch (error) {
-          reject(new Error('Failed to get token: ' + error.message));
+          // 如果 Firebase 报错，最后挣扎一下读本地
+          const fallbackToken = await AsyncStorage.getItem('echo_fallback_token');
+          if (fallbackToken) resolve(fallbackToken);
+          else reject(new Error('Failed to get token: ' + error.message));
         }
       } else {
         reject(new Error('User not logged in, cannot make API request'));
@@ -158,6 +190,40 @@ export const apiDelete = async (endpoint) => {
     return await response.json();
   } catch (error) {
     console.error(`[DELETE ${endpoint}] 请求失败:`, error);
+    throw error;
+  }
+};
+
+/**
+ * 🚀 将本地照片直传到 GCS Signed URL
+ * @param {string} localUri - Expo 相机拍完后返回的本地 URI (file://...)
+ * @param {string} signedUrl - 后端给你的那个又长又乱的 upload_url
+ */
+export const uploadImageToGCS = async (localUri, signedUrl) => {
+  try {
+    // 1. 把本地的文件路径转换成二进制 Blob 对象
+    const response = await fetch(localUri);
+    const blob = await response.blob();
+
+    // 2. 向 Google Storage 发起 PUT 请求，把二进制塞进 body
+    const uploadResponse = await fetch(signedUrl, {
+      method: 'PUT',
+      headers: {
+        // ⚠️ 注意：这里必须和后端生成 Signed URL 时的 Content-Type 保持一致！
+        'Content-Type': 'image/jpeg', 
+      },
+      body: blob,
+    });
+
+    if (!uploadResponse.ok) {
+      throw new Error(`Google Storage 上传失败: HTTP ${uploadResponse.status}`);
+    }
+
+    console.log('✅ 照片成功直传至 GCS 暗桶！');
+    return true;
+
+  } catch (error) {
+    console.error('❌ 上传 GCS 失败:', error);
     throw error;
   }
 };

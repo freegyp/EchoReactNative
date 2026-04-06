@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
   TouchableOpacity, KeyboardAvoidingView, 
@@ -9,7 +9,7 @@ import {
     MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock,
     Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus, Crown, ArrowRight as ArrowRightIcon,
     CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, Star,
-    Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2
+    Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2, Shield, RefreshCcw
 } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -20,6 +20,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 // --- Reanimated & BlurView Imports ---
 import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
+
+import { CameraView, useCameraPermissions } from 'expo-camera';
 
 import { THEME, LINK_PLATFORM_THEME } from '@/constants';
 
@@ -96,6 +98,18 @@ const styles = StyleSheet.create({
     accountHandleText: { fontSize: 12, color: THEME.colors.text_secondary },
     addAccountBtn: { width: '100%', padding: 16, borderRadius: 16, borderWidth: 2, borderStyle: 'dashed', borderColor: THEME.colors.border, alignItems: 'center', marginTop: 4, flexDirection: 'row', justifyContent: 'center', gap: 8 },
     addAccountBtnText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_secondary },
+
+    // --- NEW: Live Scan Button ---
+    liveScanBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: THEME.colors.accent_bg, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4, elevation: 3 },
+    liveScanBtnText: { fontSize: 10, fontWeight: 'bold', color: '#fff' },
+
+    // --- NEW: Camera Modal Styles ---
+    cameraModalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.95)', alignItems: 'center', justifyContent: 'center' },
+    cameraCloseBtn: { position: 'absolute', top: Platform.OS === 'ios' ? 60 : 40, right: 24, width: 44, height: 44, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 22, alignItems: 'center', justifyContent: 'center', zIndex: 10 },
+    cameraFrameContainer: { width: 260, height: 340, borderRadius: 40, overflow: 'hidden', backgroundColor: '#1c1917', shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.2, shadowRadius: 40, elevation: 10 },
+    cameraFrameBorder: { ...StyleSheet.absoluteFillObject, borderWidth: 4, borderColor: 'rgba(255, 126, 103, 0.3)', borderRadius: 40, pointerEvents: 'none' },
+    captureBtnOuter: { width: 80, height: 80, borderRadius: 40, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
+    captureBtnInner: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#fff' },
 });
 
 const MOCK_USER_GRAPH = [
@@ -104,10 +118,146 @@ const MOCK_USER_GRAPH = [
     "You require a partner who enjoys outdoor activities like cycling."
 ];
 
+const CameraModal = ({ isOpen, onClose, }) => {
+  const [permission, requestPermission] = useCameraPermissions();
+  const [facing, setFacing] = useState('front');
+
+  const { 
+    uploadPhotoForAnalysis, 
+    isPhotoAnalyzing: isAnalyzing, 
+    photoAnalysisError: analyzeError,
+    setPhotoAnalysisError: setAnalyzeError,
+  } = useRegInfoContext();
+
+  const cameraRef = useRef(null);
+
+  const handleCapture = useCallback(async () => {
+    const photo = await cameraRef.current.takePictureAsync({
+      quality: 0.7,    // 强制压缩，减轻网络负担
+      base64: false,   // 走 GCS 直传，不需要转 Base64 占内存
+      exif: false,     // 保护隐私，剥离地理位置等元数据
+    });
+
+    await uploadPhotoForAnalysis(photo.uri, () => {
+      onClose();
+    });
+  }, [cameraRef, uploadPhotoForAnalysis, onClose,]);
+
+  const toggleCamera = useCallback(() => {
+    setFacing(facing === 'front' ? 'back' : 'front');
+  }, [setFacing, facing,]);
+
+  if (!isOpen) return null;
+
+  // 请求摄像头权限
+  if (!permission) {
+    return <View />;
+  }
+
+  if (!permission.granted) {
+    return (
+      <Modal visible={isOpen} transparent animationType="fade">
+        <View style={styles.cameraModalOverlay}>
+          <View style={{ backgroundColor: '#1c1917', padding: 24, borderRadius: 24, alignItems: 'center', width: '80%' }}>
+             <Camera size={32} color={THEME.colors.accent} style={{marginBottom: 16}} />
+             <Text style={{ color: '#fff', marginBottom: 24, textAlign: 'center', fontWeight: 'bold' }}>
+               We need your permission to access the camera for Live Visual Scan.
+             </Text>
+             <TouchableOpacity 
+               onPress={requestPermission} 
+               style={{ backgroundColor: THEME.colors.accent, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 24, width: '100%', alignItems: 'center' }}
+             >
+                <Text style={{ color: '#fff', fontWeight: 'bold' }}>Grant Permission</Text>
+             </TouchableOpacity>
+             <TouchableOpacity onPress={onClose} style={{ marginTop: 16, padding: 8 }}>
+                <Text style={{ color: '#a8a29e', fontWeight: 'bold' }}>Cancel</Text>
+             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+
+  // 权限允许，渲染真正的 CameraView
+  return (
+    <Modal visible={isOpen} transparent animationType="fade">
+      <View style={styles.cameraModalOverlay}>
+         <TouchableOpacity onPress={onClose} style={styles.cameraCloseBtn}>
+           <X size={24} color="#fff" />
+         </TouchableOpacity>
+
+         <View style={{alignItems: 'center', marginBottom: 32}}>
+            <View style={{flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12}}>
+              <Camera size={24} color={THEME.colors.accent} />
+              <Text style={{fontSize: 24, fontWeight: '900', color: '#fff'}}>Live Visual Scan</Text>
+            </View>
+            <Text style={{color: '#a8a29e', textAlign: 'center', paddingHorizontal: 40, lineHeight: 20}}>
+               To ensure authenticity, <Text style={{color: '#fff', fontWeight: 'bold'}}>only live photos are allowed</Text>. Photos are used to extract underlying emotional traits and are destroyed immediately. Zero retention.
+            </Text>
+         </View>
+
+         <View style={styles.cameraFrameContainer}>
+           <CameraView ref={cameraRef} style={StyleSheet.absoluteFillObject} facing={facing} animateShutter={false} />
+           <View style={styles.cameraFrameBorder} />
+
+           {!isAnalyzing && (
+             <TouchableOpacity 
+               onPress={toggleCamera}
+               style={{
+                 position: 'absolute', top: 16, right: 16,
+                 padding: 8, backgroundColor: 'rgba(0,0,0,0.4)',
+                 borderRadius: 20, zIndex: 20
+               }}
+             >
+               <RefreshCcw size={18} color="#fff" />
+             </TouchableOpacity>
+           )}
+
+           {/* 模拟分析时的状态覆盖层 */}
+           {isAnalyzing && (
+             <BlurView intensity={30} tint="dark" style={[StyleSheet.absoluteFillObject, {justifyContent: 'center', alignItems: 'center'}]}>
+                <ActivityIndicator size="large" color={THEME.colors.accent} style={{marginBottom: 16}} />
+                <Text style={{color: THEME.colors.accent, fontWeight: 'bold', letterSpacing: 2, fontSize: 12}}>
+                  ANALYZING CORE TRAITS...
+                </Text>
+             </BlurView>
+           )}
+
+            {/* 分析错误时显示的覆盖层 */}
+            {analyzeError && !isAnalyzing && (
+             <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(69, 10, 10, 0.85)', justifyContent: 'center', alignItems: 'center', padding: 16 }]}>
+                <Shield size={32} color="#f87171" style={{marginBottom: 12}} />
+                <Text style={{color: '#fff', fontSize: 12, fontWeight: 'bold', textAlign: 'center', marginBottom: 16, lineHeight: 18}}>
+                  {analyzeError}
+                </Text>
+                <TouchableOpacity 
+                  onPress={() => setAnalyzeError(null)}
+                  style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: '#fff', borderRadius: 20 }}
+                >
+                  <Text style={{color: '#7f1d1d', fontSize: 12, fontWeight: 'bold'}}>Try Again</Text>
+                </TouchableOpacity>
+             </View>
+            )}
+         </View>
+
+         <View style={{height: 80, marginTop: 48, justifyContent: 'center', alignItems: 'center'}}>
+           {!isAnalyzing && (
+             <TouchableOpacity onPress={handleCapture} style={styles.captureBtnOuter} activeOpacity={0.7}>
+               <View style={styles.captureBtnInner} />
+             </TouchableOpacity>
+           )}
+         </View>
+      </View>
+    </Modal>
+  );
+}
+
 export const ProfileSettingsScreen = () => {
     const { signOutFirebase } = useFirebaseAuthContext();
     const { profile: userProfile, graphTags, socialLinks, isPremium } = useRegInfoContext();
     const navigation = useNavigation();
+
+    const [isCameraOpen, setIsCameraOpen] = useState(false);
 
     const credits = useMemo(() => {
       return userProfile?.intro_credits ?? 0;
@@ -270,10 +420,21 @@ export const ProfileSettingsScreen = () => {
             </View>
       
             <View style={styles.section}>
-              <View style={[styles.labelRow, { marginBottom: 16 }]}>
-                <BrainCircuit size={18} color={THEME.colors.accent} />
-                <Text style={styles.labelText}>How Echo Sees You</Text>
+              <View style={[styles.flexBetween, { marginBottom: 16 }]}>
+                <View style={styles.labelRow}>
+                  <BrainCircuit size={18} color={THEME.colors.accent} />
+                  <Text style={styles.labelText}>How Echo Sees You</Text>
+                </View>
+                <TouchableOpacity 
+                  onPress={() => setIsCameraOpen(true)} 
+                  style={styles.liveScanBtn}
+                  activeOpacity={0.8}
+                >
+                  <Camera size={12} color="#fff" strokeWidth={2.5} />
+                  <Text style={styles.liveScanBtnText}>Live Visual Scan</Text>
+                </TouchableOpacity>
               </View>
+
               {[ ...(graphTags || [])].map((tag, idx) => (
                 <View key={idx} style={styles.graphItemCard}>
                   <Text style={styles.graphItemText}>{tag.description}</Text>
@@ -289,6 +450,14 @@ export const ProfileSettingsScreen = () => {
               <Text style={styles.versionText}>v2.0.0 • Graph Architecture</Text>
             </View>
           </ScrollView>
+
+          <CameraModal 
+            isOpen={isCameraOpen} 
+            onClose={() => setIsCameraOpen(false)}
+            onCapture={() => {
+              console.log('capture');
+            }}
+          />
         </View>
     )
 };

@@ -11,6 +11,7 @@ import {
   CheckCircle, PenTool, Heart, Sun, ArrowRight as ArrowRightIcon, X, Link as LinkIcon, 
   Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2, Trash2, Crown
 } from 'lucide-react-native';
+import * as Location from 'expo-location';
 
 import { useNavigation } from '@react-navigation/native';
 
@@ -272,8 +273,31 @@ export const JournalScreen = () => {
   const handleOpenDraft = useCallback(async () => {
     setIsPreparingDraft(true);
     try {
-      // TODO: 未来接入真实的定位服务，目前先传 0,0 即可
-      const reqId = await generateCheckInQuiz(0, 0); 
+      let lat = 0;
+      let lng = 0;
+
+      // 1. 请求或检查前台定位权限
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      
+      if (status === 'granted') {
+        try {
+          // 2. 获取当前位置
+          // 💡 架构师细节：打卡不需要极高精度，使用 Balanced 可以极速返回并省电
+          const location = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced, 
+          });
+          lat = location.coords.latitude;
+          lng = location.coords.longitude;
+          console.log(`📍 成功获取当前打卡坐标: ${lat}, ${lng}`);
+        } catch (locError) {
+          console.warn('获取位置失败或超时，降级使用默认坐标:', locError);
+        }
+      } else {
+        console.warn('用户拒绝了定位权限，降级使用默认坐标。');
+      }
+
+      // 3. 将真实坐标 (或降级坐标) 传给生成引擎
+      const reqId = await generateCheckInQuiz(lat, lng);
       
       waitForSignal(reqId, (payload, eventType) => {
         setIsPreparingDraft(false);

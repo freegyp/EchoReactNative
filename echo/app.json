@@ -51,10 +51,19 @@
     "owner": "pepster",
     "plugins": [
       [
-        "expo-image-picker",
+        "expo-location",
         {
-          "photosPermission": "Echo accesses your photos to let you share them with Scout AI Agent to evaluate your assets.",
-          "cameraPermission": "Echo accesses your camera to let you share them with Scout AI Agent to evaluate your assets."
+          "locationAlwaysAndWhenInUsePermission": "Allow Echo to track your aura footprint even when the app is closed.",
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Echo accesses your camera to let you share them with Scout AI Agent to evaluate your assets.",
+          "microphonePermission": "Echo accesses your microphone to let you share them with Scout AI Agent to evaluate your assets.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
         }
       ],
       "expo-notifications",

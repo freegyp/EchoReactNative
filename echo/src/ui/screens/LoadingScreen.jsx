@@ -13,7 +13,6 @@ import {
     Mail, Phone, CheckCircle, MessageSquare, Link, Copy, Globe, Search, Bookmark, Sparkles, LogOut, Loader2
   } from 'lucide-react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as ImagePicker from 'expo-image-picker';
 
 import { THEME } from '@/constants';
 
