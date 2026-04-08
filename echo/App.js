@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
@@ -88,29 +89,31 @@ export default function App() {
   }, []);
 
   return (
-    <SafeAreaProvider>
-      <UpdateCheckHelper>
-        <OnboardingHelper>
-          <FirebaseAuthContextProvider>
-            <SignalsContextProvider>
-              <RegInfoContextProvider>
-                <ContactsContextProvider>
-                  <CoachContextProvider>
-                    <SeekContextProvider>
-                      <JournalsContextProvider>
-                        <NavigationContainer>
-                          <MainStack />
-                        </NavigationContainer>
-                      </JournalsContextProvider>
-                    </SeekContextProvider>
-                  </CoachContextProvider>
-                </ContactsContextProvider>
-              </RegInfoContextProvider>
-            </SignalsContextProvider>
-          </FirebaseAuthContextProvider>
-        </OnboardingHelper>
-      </UpdateCheckHelper>
-    </SafeAreaProvider>
+    <KeyboardProvider>
+      <SafeAreaProvider>
+        <UpdateCheckHelper>
+          <OnboardingHelper>
+            <FirebaseAuthContextProvider>
+              <SignalsContextProvider>
+                <RegInfoContextProvider>
+                  <ContactsContextProvider>
+                    <CoachContextProvider>
+                      <SeekContextProvider>
+                        <JournalsContextProvider>
+                          <NavigationContainer>
+                            <MainStack />
+                          </NavigationContainer>
+                        </JournalsContextProvider>
+                      </SeekContextProvider>
+                    </CoachContextProvider>
+                  </ContactsContextProvider>
+                </RegInfoContextProvider>
+              </SignalsContextProvider>
+            </FirebaseAuthContextProvider>
+          </OnboardingHelper>
+        </UpdateCheckHelper>
+      </SafeAreaProvider>
+    </KeyboardProvider>
   );
 }
 

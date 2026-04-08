@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
-  TouchableOpacity, KeyboardAvoidingView, 
-  Platform, ActivityIndicator, Alert
+  TouchableOpacity, 
+  Platform, ActivityIndicator, Alert,
+  Keyboard, TouchableWithoutFeedback
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
   ArrowRight, Cpu, Compass, BrainCircuit, Sparkles, MapPin, BatteryCharging, ShieldAlert
@@ -46,7 +48,7 @@ const styles = StyleSheet.create({
   loginFooterText: { marginTop: 48, fontSize: 12, color: '#a8a29e', textAlign: 'center', lineHeight: 20, paddingHorizontal: 16 },
 
   // --- Onboarding Screen Styles ---
-  onboardingContainer: { flex: 1, padding: 24, paddingTop: Platform.OS === 'ios' ? 40 : 24 },
+  onboardingContainer: { flexGrow: 1, padding: 24, paddingTop: Platform.OS === 'ios' ? 40 : 24 },
   processingContainerFull: { flex: 1, backgroundColor: THEME.colors.bg_paper, alignItems: 'center', justifyContent: 'center' },
   onboardingProgressHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 48 },
   onboardingDot: { height: 6, borderRadius: 3 },
@@ -261,111 +263,113 @@ export const RegistrationScreen = () => {
     return (
       <SafeAreaView style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
         <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-          <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.onboardingContainer}>
-            
-            {/* Progress Indicator */}
-            <View style={styles.onboardingProgressHeader}>
-              <View style={{flexDirection: 'row', gap: 8}}>
-                {Array.from({length: TOTAL_STEPS}).map((_, i) => {
-                  const displayIndex = i + 1;
-                  return (
-                    <View key={displayIndex} style={[styles.onboardingDot, displayIndex === step ? styles.onboardingDotActive : (displayIndex < step ? styles.onboardingDotPast : styles.onboardingDotFuture)]} />
-                  );
-                })}
-              </View>
-              <Text style={styles.onboardingProgressText}>
-                {step === 1 ? 'Identity' : step === 4 ? 'Vibe' : 'Soul Seed'}
-              </Text>
-            </View>
-  
-            <View style={styles.onboardingContent}>
-              {step === 1 && (
-                <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainer}>
-                  <Text style={styles.stepTitle}>Who are you?</Text>
-                  <Text style={styles.stepSubtitle}>Let's establish your baseline.</Text>
-                  
-                  <View style={{marginTop: 32, gap: 24}}>
-                    <View>
-                      <Text style={styles.labelText}>Name</Text>
-                      <TextInput value={formData.name} onChangeText={t => setFormData({...formData, name: t})} placeholder="What should we call you?" placeholderTextColor={THEME.colors.text_disabled} style={styles.obInput} />
-                    </View>
-  
-                    <View>
-                      <Text style={styles.labelText}>Gender</Text>
-                      <View style={{flexDirection: 'row', gap: 12, marginTop: 8}}>
-                        {['Male', 'Female', 'Other'].map(g => (
-                          <TouchableOpacity key={g} onPress={() => setFormData({...formData, gender: g})} style={[styles.obGenderBtn, formData.gender === g ? styles.obGenderBtnActive : {}]}>
-                            <Text style={[styles.obGenderBtnText, formData.gender === g ? styles.obGenderBtnTextActive : {}]}>{g}</Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    </View>
-  
-                    <View>
-                      <Text style={styles.labelText}>Date of Birth</Text>
-                      <TextInput value={formData.dob} onChangeText={handleDobChange} placeholder="YYYY-MM-DD" placeholderTextColor={THEME.colors.text_disabled} keyboardType="numeric" maxLength={10} style={styles.obInput} />
-                    </View>
-                  </View>
-                </Animated.View>
-              )}
-  
-              {step > 1 && currentQuestion && (
-                <View style={styles.stepContainerCenter}>
-                  <View style={styles.labelRow}>
-                    <CurrentIcon size={16} color={THEME.colors.accent} />
-                    <Text style={[styles.labelText, {color: THEME.colors.accent}]}>{currentQuestion.label}</Text>
-                  </View>
-                  
-                  <View style={styles.chatBubble}>
-                    <Text style={styles.chatBubbleText}>{currentQuestion.question}</Text>
-                  </View>
-  
-                  {currentQuestion.type === 'text' ? (
-                    <TextInput 
-                      value={surveyData[currentQuestion.id]} 
-                      onChangeText={t => setSurveyData({...surveyData, [currentQuestion.id]: t})} 
-                      placeholder={currentQuestion.placeholder} 
-                      placeholderTextColor="rgba(156, 137, 128, 0.4)" 
-                      multiline 
-                      autoFocus 
-                      style={styles.obTextArea} 
-                    />
-                  ) : (
-                    <>
-                      <Text style={[styles.labelText, {marginBottom: 16, marginTop: -8}]}>Select up to 3 tags</Text>
-                      <View style={styles.tagsContainer}>
-                        {AVAILABLE_TAGS.map(tag => {
-                          const isSelected = surveyData.stateTags.includes(tag);
-                          return (
-                            <TouchableOpacity key={tag} onPress={() => handleTagToggle(tag)} style={[styles.obTagBtn, isSelected ? styles.obTagBtnActive : {}]}>
-                              <Text style={[styles.obTagBtnText, isSelected ? styles.obTagBtnTextActive : {}]}>{tag}</Text>
-                            </TouchableOpacity>
-                          )
-                        })}
-                      </View>
-                    </>
-                  )}
-                </View>
-              )}
-            </View>
-  
-            {/* Footer Actions */}
-            <View style={styles.onboardingFooter}>
-              {step > 1 ? (
-                <TouchableOpacity onPress={() => setStep(step - 1)} style={styles.obBackBtn}>
-                  <Text style={styles.obBackBtnText}>Back</Text>
-                </TouchableOpacity>
-              ) : <View />}
+          <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+            <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.onboardingContainer}>
               
-              <TouchableOpacity onPress={nextStep} disabled={!isStepValid} style={[styles.obNextBtn, !isStepValid && styles.disabledBtn]}>
-                <Text style={[styles.obNextBtnText, !isStepValid && styles.disabledBtnText]}>
-                  {step === TOTAL_STEPS ? 'Complete' : 'Continue'}
+              {/* Progress Indicator */}
+              <View style={styles.onboardingProgressHeader}>
+                <View style={{flexDirection: 'row', gap: 8}}>
+                  {Array.from({length: TOTAL_STEPS}).map((_, i) => {
+                    const displayIndex = i + 1;
+                    return (
+                      <View key={displayIndex} style={[styles.onboardingDot, displayIndex === step ? styles.onboardingDotActive : (displayIndex < step ? styles.onboardingDotPast : styles.onboardingDotFuture)]} />
+                    );
+                  })}
+                </View>
+                <Text style={styles.onboardingProgressText}>
+                  {step === 1 ? 'Identity' : step === 4 ? 'Vibe' : 'Soul Seed'}
                 </Text>
-                {step < TOTAL_STEPS && <ArrowRight size={18} color={isStepValid ? '#fff' : THEME.colors.text_disabled} />}
-              </TouchableOpacity>
-            </View>
-  
-          </Animated.View>
+              </View>
+    
+              <View style={styles.onboardingContent}>
+                {step === 1 && (
+                  <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainer}>
+                    <Text style={styles.stepTitle}>Who are you?</Text>
+                    <Text style={styles.stepSubtitle}>Let's establish your baseline.</Text>
+                    
+                    <View style={{marginTop: 32, gap: 24}}>
+                      <View>
+                        <Text style={styles.labelText}>Name</Text>
+                        <TextInput value={formData.name} onChangeText={t => setFormData({...formData, name: t})} placeholder="What should we call you?" placeholderTextColor={THEME.colors.text_disabled} style={styles.obInput} />
+                      </View>
+    
+                      <View>
+                        <Text style={styles.labelText}>Gender</Text>
+                        <View style={{flexDirection: 'row', gap: 12, marginTop: 8}}>
+                          {['Male', 'Female', 'Other'].map(g => (
+                            <TouchableOpacity key={g} onPress={() => setFormData({...formData, gender: g})} style={[styles.obGenderBtn, formData.gender === g ? styles.obGenderBtnActive : {}]}>
+                              <Text style={[styles.obGenderBtnText, formData.gender === g ? styles.obGenderBtnTextActive : {}]}>{g}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      </View>
+    
+                      <View>
+                        <Text style={styles.labelText}>Date of Birth</Text>
+                        <TextInput value={formData.dob} onChangeText={handleDobChange} placeholder="YYYY-MM-DD" placeholderTextColor={THEME.colors.text_disabled} keyboardType="numeric" maxLength={10} style={styles.obInput} />
+                      </View>
+                    </View>
+                  </Animated.View>
+                )}
+    
+                {step > 1 && currentQuestion && (
+                  <View style={styles.stepContainerCenter}>
+                    <View style={styles.labelRow}>
+                      <CurrentIcon size={16} color={THEME.colors.accent} />
+                      <Text style={[styles.labelText, {color: THEME.colors.accent}]}>{currentQuestion.label}</Text>
+                    </View>
+                    
+                    <View style={styles.chatBubble}>
+                      <Text style={styles.chatBubbleText}>{currentQuestion.question}</Text>
+                    </View>
+    
+                    {currentQuestion.type === 'text' ? (
+                      <TextInput 
+                        value={surveyData[currentQuestion.id]} 
+                        onChangeText={t => setSurveyData({...surveyData, [currentQuestion.id]: t})} 
+                        placeholder={currentQuestion.placeholder} 
+                        placeholderTextColor="rgba(156, 137, 128, 0.4)" 
+                        multiline 
+                        autoFocus 
+                        style={styles.obTextArea} 
+                      />
+                    ) : (
+                      <>
+                        <Text style={[styles.labelText, {marginBottom: 16, marginTop: -8}]}>Select up to 3 tags</Text>
+                        <View style={styles.tagsContainer}>
+                          {AVAILABLE_TAGS.map(tag => {
+                            const isSelected = surveyData.stateTags.includes(tag);
+                            return (
+                              <TouchableOpacity key={tag} onPress={() => handleTagToggle(tag)} style={[styles.obTagBtn, isSelected ? styles.obTagBtnActive : {}]}>
+                                <Text style={[styles.obTagBtnText, isSelected ? styles.obTagBtnTextActive : {}]}>{tag}</Text>
+                              </TouchableOpacity>
+                            )
+                          })}
+                        </View>
+                      </>
+                    )}
+                  </View>
+                )}
+              </View>
+    
+              {/* Footer Actions */}
+              <View style={styles.onboardingFooter}>
+                {step > 1 ? (
+                  <TouchableOpacity onPress={() => setStep(step - 1)} style={styles.obBackBtn}>
+                    <Text style={styles.obBackBtnText}>Back</Text>
+                  </TouchableOpacity>
+                ) : <View />}
+                
+                <TouchableOpacity onPress={nextStep} disabled={!isStepValid} style={[styles.obNextBtn, !isStepValid && styles.disabledBtn]}>
+                  <Text style={[styles.obNextBtnText, !isStepValid && styles.disabledBtnText]}>
+                    {step === TOTAL_STEPS ? 'Complete' : 'Continue'}
+                  </Text>
+                  {step < TOTAL_STEPS && <ArrowRight size={18} color={isStepValid ? '#fff' : THEME.colors.text_disabled} />}
+                </TouchableOpacity>
+              </View>
+    
+            </Animated.View>
+          </TouchableWithoutFeedback>
         </KeyboardAvoidingView>
       </SafeAreaView>
     );

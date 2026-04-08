@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
-  TouchableOpacity, KeyboardAvoidingView, 
-  Platform, ActivityIndicator, Alert, Modal
+  TouchableOpacity, 
+  Platform, ActivityIndicator, Alert, Modal,
+  Keyboard, TouchableWithoutFeedback
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
   MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock,
@@ -344,166 +346,167 @@ export const JournalScreen = () => {
 
   return (
     <View style={{ flex: 1 }}>
-      <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-        <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
-        <View style={styles.section}>
-            <View style={[styles.flexBetween, { marginBottom: 12 }]}>
-              <View style={styles.labelRow}>
-                <PenTool size={14} color={THEME.colors.accent} />
-                <Text style={styles.labelText}>{editingId ? "Modifying Thought" : "Private Thoughts"}</Text>
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <KeyboardAvoidingView style={{flexGrow: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+          <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
+          <View style={styles.section}>
+              <View style={[styles.flexBetween, { marginBottom: 12 }]}>
+                <View style={styles.labelRow}>
+                  <PenTool size={14} color={THEME.colors.accent} />
+                  <Text style={styles.labelText}>{editingId ? "Modifying Thought" : "Private Thoughts"}</Text>
+                </View>
+                <Text style={styles.dateText}>{new Date().toLocaleDateString()}</Text>
               </View>
-              <Text style={styles.dateText}>{new Date().toLocaleDateString()}</Text>
-            </View>
-            
-            <View style={{ position: 'relative' }}>
-              <TextInput 
-                value={entry} 
-                onChangeText={setEntry} 
-                maxLength={MAX_WORDS}
-                placeholder="Clear your mind. No one else will read this..." 
-                placeholderTextColor={THEME.colors.text_disabled} 
-                multiline
-                editable={!isSealing && !isDeleting && !isLocked}
-                style={[
-                  styles.journalInput, 
-                  editingId && styles.journalInputEditing,
-                  (isSealing || isDeleting || isLocked) && { opacity: 0.6, backgroundColor: THEME.colors.bg_disabled }
-                ]}
-              />
+              
+              <View style={{ position: 'relative' }}>
+                <TextInput 
+                  value={entry} 
+                  onChangeText={setEntry} 
+                  maxLength={MAX_WORDS}
+                  placeholder="Clear your mind. No one else will read this..." 
+                  placeholderTextColor={THEME.colors.text_disabled} 
+                  multiline
+                  editable={!isSealing && !isDeleting && !isLocked}
+                  style={[
+                    styles.journalInput, 
+                    editingId && styles.journalInputEditing,
+                    (isSealing || isDeleting || isLocked) && { opacity: 0.6, backgroundColor: THEME.colors.bg_disabled }
+                  ]}
+                />
 
-              {isLocked && (
-                <TouchableOpacity 
-                  activeOpacity={0.8}
-                  onPress={!isPremium ? onOpenPremium : undefined}
-                  style={styles.journalLockedOverlayBox}
-                >
-                  <BlurView intensity={20} tint="light" style={styles.journalBlurOverlay}>
-                    <Lock size={32} color={THEME.colors.text_disabled} style={{marginBottom: 12}} />
-                    <Text style={styles.journalLockedTitle}>Daily limit reached</Text>
-                    {!isPremium && (
-                      <View style={styles.journalUpgradeBadge}>
-                        <Crown size={12} color={THEME.colors.accent} />
-                        <Text style={styles.journalUpgradeBadgeText}>Upgrade to Echo Plus</Text>
-                      </View>
-                    )}
-                  </BlurView>
-                </TouchableOpacity>
-              )}
-            </View>
-
-            <View style={styles.journalStatsRow}>
-              <Text style={[styles.journalStatsText, entriesToday >= MAX_ENTRIES && {color: THEME.colors.accent}]}>
-                Entries today: {entriesToday} / {MAX_ENTRIES}
-              </Text>
-              <Text style={[styles.journalStatsText, entry.length >= MAX_WORDS && {color: '#ef4444'}]}>
-                Words: {entry.length} / {MAX_WORDS}
-              </Text>
-            </View>
-            
-            <View style={{ flexDirection: 'column', gap: 12, marginTop: 8  }}>
-              <View style={{ flexDirection: 'row', gap: 12 }}>
-              <TouchableOpacity 
-                  onPress={handleOpenDraft} 
-                  disabled={isSealing || isDeleting || isPreparingDraft}
-                  style={[styles.magicDraftBtn, (isSealing || isDeleting || isPreparingDraft) && { opacity: 0.6 }]}
-                >
-                  {isPreparingDraft ? (
-                    <ActivityIndicator size="small" color={THEME.colors.accent} />
-                  ) : (
-                    <Wand2 size={20} color={THEME.colors.accent} />
-                  )}
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  onPress={() => handleSeal()} 
-                  disabled={!entry.trim() || isSealing || isDeleting} 
-                  style={[styles.primaryBtn, { flex: 1 }, (!entry.trim() || isSealing || isDeleting) && styles.disabledBtn]}
-                >
-                  {isSealing ? (
-                    <ActivityIndicator size="small" color="#fff" />
-                  ) : editingId ? (
-                    <PenTool size={18} color={entry.trim() ? "#fff" : THEME.colors.text_disabled} />
-                  ) : (
-                    <Lock size={18} color={entry.trim() ? "#fff" : THEME.colors.text_disabled} />
-                  )}
-                  <Text style={[styles.primaryBtnText, (!entry.trim() || isSealing || isDeleting) && styles.disabledBtnText]}>
-                    {isSealing ? (editingId ? "Updating..." : "Sealing...") : (editingId ? "Update Entry" : "Seal Entry")}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              {editingId && (
-                <View style={styles.editActionsRow}>
+                {isLocked && (
                   <TouchableOpacity 
-                    onPress={cancelEdit} 
-                    disabled={isSealing || isDeleting}
-                    style={[styles.cancelBtn, (isSealing || isDeleting) && { opacity: 0.5 }]}
+                    activeOpacity={0.8}
+                    onPress={!isPremium ? onOpenPremium : undefined}
+                    style={styles.journalLockedOverlayBox}
                   >
-                    <Text style={styles.cancelBtnText}>Cancel Edit</Text>
+                    <BlurView intensity={20} tint="light" style={styles.journalBlurOverlay}>
+                      <Lock size={32} color={THEME.colors.text_disabled} style={{marginBottom: 12}} />
+                      <Text style={styles.journalLockedTitle}>Daily limit reached</Text>
+                      {!isPremium && (
+                        <View style={styles.journalUpgradeBadge}>
+                          <Crown size={12} color={THEME.colors.accent} />
+                          <Text style={styles.journalUpgradeBadgeText}>Upgrade to Echo Plus</Text>
+                        </View>
+                      )}
+                    </BlurView>
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              <View style={styles.journalStatsRow}>
+                <Text style={[styles.journalStatsText, entriesToday >= MAX_ENTRIES && {color: THEME.colors.accent}]}>
+                  Entries today: {entriesToday} / {MAX_ENTRIES}
+                </Text>
+                <Text style={[styles.journalStatsText, entry.length >= MAX_WORDS && {color: '#ef4444'}]}>
+                  Words: {entry.length} / {MAX_WORDS}
+                </Text>
+              </View>
+              
+              <View style={{ flexDirection: 'column', gap: 12, marginTop: 8  }}>
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                <TouchableOpacity 
+                    onPress={handleOpenDraft} 
+                    disabled={isSealing || isDeleting || isPreparingDraft}
+                    style={[styles.magicDraftBtn, (isSealing || isDeleting || isPreparingDraft) && { opacity: 0.6 }]}
+                  >
+                    {isPreparingDraft ? (
+                      <ActivityIndicator size="small" color={THEME.colors.accent} />
+                    ) : (
+                      <Wand2 size={20} color={THEME.colors.accent} />
+                    )}
                   </TouchableOpacity>
                   <TouchableOpacity 
-                    onPress={() => handleDelete(editingId)} 
-                    disabled={isSealing || isDeleting}
-                    style={[styles.deleteBtn, (isSealing || isDeleting) && { opacity: 0.5 }]}
+                    onPress={() => handleSeal()} 
+                    disabled={!entry.trim() || isSealing || isDeleting} 
+                    style={[styles.primaryBtn, { flex: 1 }, (!entry.trim() || isSealing || isDeleting) && styles.disabledBtn]}
                   >
-                    {isDeleting ? (
-                      <ActivityIndicator size="small" color="#f87171" />
+                    {isSealing ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : editingId ? (
+                      <PenTool size={18} color={entry.trim() ? "#fff" : THEME.colors.text_disabled} />
                     ) : (
-                      <Trash2 size={12} color="#f87171" />
+                      <Lock size={18} color={entry.trim() ? "#fff" : THEME.colors.text_disabled} />
                     )}
-                    <Text style={styles.deleteBtnText}>
-                      {isDeleting ? 'Deleting...' : 'Delete Entry'}
+                    <Text style={[styles.primaryBtnText, (!entry.trim() || isSealing || isDeleting) && styles.disabledBtnText]}>
+                      {isSealing ? (editingId ? "Updating..." : "Sealing...") : (editingId ? "Update Entry" : "Seal Entry")}
                     </Text>
                   </TouchableOpacity>
                 </View>
-              )}
-            </View>
-          </View>
-
-          <View style={styles.section}>
-            <View style={[styles.labelRow, { marginBottom: 16 }]}>
-              <Clock size={14} color={THEME.colors.text_secondary} />
-              <Text style={styles.labelText}>Past Entries</Text>
-            </View>
-            
-            {entries.map((item) => {
-              const isEditable = !item.locked; 
-              const isCurrentlyEditing = editingId === item.id;
-              
-              return (
-                <View key={item.id} style={[styles.entryCard, isCurrentlyEditing && styles.entryCardEditing]}>
-                  <View style={[styles.entryIndicator, { backgroundColor: isCurrentlyEditing ? THEME.colors.accent : '#e7e5e4' }]} />
-                  <View style={styles.entryHeader}>
-                    <Text style={styles.entryTime}>{formatTime(new Date(item.created_at))}</Text>
-                    
-                    <View style={styles.entryActions}>
-                      {isEditable && !isCurrentlyEditing && (
-                        <TouchableOpacity onPress={() => handleEdit(item)} style={styles.editBtn}>
-                          <PenTool size={10} color={THEME.colors.accent} />
-                          <Text style={styles.editBtnText}>Edit</Text>
-                        </TouchableOpacity>
+                {editingId && (
+                  <View style={styles.editActionsRow}>
+                    <TouchableOpacity 
+                      onPress={cancelEdit} 
+                      disabled={isSealing || isDeleting}
+                      style={[styles.cancelBtn, (isSealing || isDeleting) && { opacity: 0.5 }]}
+                    >
+                      <Text style={styles.cancelBtnText}>Cancel Edit</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      onPress={() => handleDelete(editingId)} 
+                      disabled={isSealing || isDeleting}
+                      style={[styles.deleteBtn, (isSealing || isDeleting) && { opacity: 0.5 }]}
+                    >
+                      {isDeleting ? (
+                        <ActivityIndicator size="small" color="#f87171" />
+                      ) : (
+                        <Trash2 size={12} color="#f87171" />
                       )}
-                      {isEditable ? <Unlock size={14} color={THEME.colors.accent} /> : <Lock size={14} color={THEME.colors.text_disabled} />}
-                    </View>
+                      <Text style={styles.deleteBtnText}>
+                        {isDeleting ? 'Deleting...' : 'Delete Entry'}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
-                  <Text style={[styles.entryText, isCurrentlyEditing && { opacity: 0.4 }]}>
-                    {item.content}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+                )}
+              </View>
+            </View>
 
-      <TemporaryDraftModal 
-        isVisible={isDraftModalVisible} 
-        onClose={() => setIsDraftModalVisible(false)} 
-        onSeal={handleSeal}
-        // 👑 新传入的真实联动数据
-        questions={quizQuestions}
-        onSubmitAnswers={handleSubmitAnswers}
-        isGenerating={isGeneratingDraft}
-        finalDraft={generatedDraft}
-      />
+            <View style={styles.section}>
+              <View style={[styles.labelRow, { marginBottom: 16 }]}>
+                <Clock size={14} color={THEME.colors.text_secondary} />
+                <Text style={styles.labelText}>Past Entries</Text>
+              </View>
+              
+              {entries.map((item) => {
+                const isEditable = !item.locked; 
+                const isCurrentlyEditing = editingId === item.id;
+                
+                return (
+                  <View key={item.id} style={[styles.entryCard, isCurrentlyEditing && styles.entryCardEditing]}>
+                    <View style={[styles.entryIndicator, { backgroundColor: isCurrentlyEditing ? THEME.colors.accent : '#e7e5e4' }]} />
+                    <View style={styles.entryHeader}>
+                      <Text style={styles.entryTime}>{formatTime(new Date(item.created_at))}</Text>
+                      
+                      <View style={styles.entryActions}>
+                        {isEditable && !isCurrentlyEditing && (
+                          <TouchableOpacity onPress={() => handleEdit(item)} style={styles.editBtn}>
+                            <PenTool size={10} color={THEME.colors.accent} />
+                            <Text style={styles.editBtnText}>Edit</Text>
+                          </TouchableOpacity>
+                        )}
+                        {isEditable ? <Unlock size={14} color={THEME.colors.accent} /> : <Lock size={14} color={THEME.colors.text_disabled} />}
+                      </View>
+                    </View>
+                    <Text style={[styles.entryText, isCurrentlyEditing && { opacity: 0.4 }]}>
+                      {item.content}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </ScrollView>
+          <TemporaryDraftModal 
+            isVisible={isDraftModalVisible} 
+            onClose={() => setIsDraftModalVisible(false)} 
+            onSeal={handleSeal}
+            // 👑 新传入的真实联动数据
+            questions={quizQuestions}
+            onSubmitAnswers={handleSubmitAnswers}
+            isGenerating={isGeneratingDraft}
+            finalDraft={generatedDraft}
+          />
+        </KeyboardAvoidingView>
+      </TouchableWithoutFeedback>
     </View>
   );
 };

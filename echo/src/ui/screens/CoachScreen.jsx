@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
-  TouchableOpacity, KeyboardAvoidingView, 
-  Platform, ActivityIndicator, Alert, Modal
+  TouchableOpacity, 
+  Platform, ActivityIndicator, Alert, Modal,
+  Keyboard, TouchableWithoutFeedback
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
   MessageSquare, Users, UserCircle, Send, Lock, Unlock,
@@ -121,82 +123,84 @@ export const CoachScreen = () => {
     }, [stackedQuestion, tipReply, setActiveFocusCard]);
   
     return (
-      <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-        <View style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
-          <ScrollView style={{flex: 1}} contentContainerStyle={styles.screenContent}>
-            <View style={styles.whisperCard}>
-              <View style={styles.labelRow}>
-                <Sun size={18} color="rgba(255,255,255,0.7)" />
-                <Text style={styles.whisperTag}>Daily Whisper</Text>
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <KeyboardAvoidingView style={{flexGrow: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+          <View style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
+            <ScrollView style={{flex: 1}} contentContainerStyle={styles.screenContent}>
+              <View style={styles.whisperCard}>
+                <View style={styles.labelRow}>
+                  <Sun size={18} color="rgba(255,255,255,0.7)" />
+                  <Text style={styles.whisperTag}>Daily Whisper</Text>
+                </View>
+                <Text style={styles.whisperTitle}>"Your boundary is a filter, not a wall."</Text>
               </View>
-              <Text style={styles.whisperTitle}>"Your boundary is a filter, not a wall."</Text>
-            </View>
-  
-            <View style={styles.coachMiddleSection}>
-              {isTyping ? (
-                <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.typingContainer}>
-                  <ActivityIndicator size="large" color={THEME.colors.accent} />
-                  <Text style={[styles.labelText, { marginTop: 12 }]}>Coach is reflecting...</Text>
-                </Animated.View>
-              ) : activeFocusCard ? (
-                <Animated.View entering={FadeInDown} style={styles.focusCard}>
-                  <View style={styles.focusCardTag}>
-                    <Text style={styles.focusCardTagText}>You asked: "{activeFocusCard.query}"</Text>
-                  </View>
-                  <Text style={styles.focusCardAnswer}>{activeFocusCard.answer}</Text>
-                  <TouchableOpacity onPress={() => setActiveFocusCard(null)} style={styles.focusCardCloseBtn}>
-                    <Text style={styles.focusCardCloseText}>Close / Got it</Text>
+    
+              <View style={styles.coachMiddleSection}>
+                {isTyping ? (
+                  <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.typingContainer}>
+                    <ActivityIndicator size="large" color={THEME.colors.accent} />
+                    <Text style={[styles.labelText, { marginTop: 12 }]}>Coach is reflecting...</Text>
+                  </Animated.View>
+                ) : activeFocusCard ? (
+                  <Animated.View entering={FadeInDown} style={styles.focusCard}>
+                    <View style={styles.focusCardTag}>
+                      <Text style={styles.focusCardTagText}>You asked: "{activeFocusCard.query}"</Text>
+                    </View>
+                    <Text style={styles.focusCardAnswer}>{activeFocusCard.answer}</Text>
+                    <TouchableOpacity onPress={() => setActiveFocusCard(null)} style={styles.focusCardCloseBtn}>
+                      <Text style={styles.focusCardCloseText}>Close / Got it</Text>
+                    </TouchableOpacity>
+                  </Animated.View>
+                ) : (
+                  <Animated.View entering={FadeIn} style={{width: '100%', maxWidth: 320, alignSelf: 'center'}}>
+                    <Text style={[styles.labelText, { textAlign: 'center', marginBottom: 24 }]}>Quick Actions</Text>
+                    {TIP_PILLS.map((pill, i) => {
+                      const Icon = pill.icon;
+                      return (
+                        <TouchableOpacity key={i} onPress={() => handleAsk(pill.text)} style={styles.pillBtn}>
+                          <View style={styles.pillIconWrapper}>
+                            <Icon size={16} color={THEME.colors.text_primary} />
+                          </View>
+                          <Text style={styles.pillText}>{pill.text}</Text>
+                        </TouchableOpacity>
+                      )
+                    })}
+                  </Animated.View>
+                )}
+              </View>
+            </ScrollView>
+    
+            <SafeAreaView style={styles.coachInputSafeArea} edges={['bottom']}>
+              {isPremium ? (
+                <View style={styles.coachInputRow}>
+                  <TextInput 
+                    value={sosQuery} 
+                    onChangeText={setSosQuery} 
+                    onSubmitEditing={() => handleAsk(sosQuery)}
+                    placeholder="Type a custom scenario..." 
+                    placeholderTextColor={THEME.colors.text_disabled}
+                    style={styles.coachActiveInput} 
+                    returnKeyType="send"
+                  />
+                  <TouchableOpacity onPress={() => handleAsk(sosQuery)} style={[styles.coachSendBtn, sosQuery ? styles.searchBtnActive : styles.searchBtnInactive]}>
+                    <Send size={18} color={sosQuery ? "#fff" : THEME.colors.text_disabled} />
                   </TouchableOpacity>
-                </Animated.View>
+                </View>
               ) : (
-                <Animated.View entering={FadeIn} style={{width: '100%', maxWidth: 320, alignSelf: 'center'}}>
-                  <Text style={[styles.labelText, { textAlign: 'center', marginBottom: 24 }]}>Quick Actions</Text>
-                  {TIP_PILLS.map((pill, i) => {
-                    const Icon = pill.icon;
-                    return (
-                      <TouchableOpacity key={i} onPress={() => handleAsk(pill.text)} style={styles.pillBtn}>
-                        <View style={styles.pillIconWrapper}>
-                          <Icon size={16} color={THEME.colors.text_primary} />
-                        </View>
-                        <Text style={styles.pillText}>{pill.text}</Text>
-                      </TouchableOpacity>
-                    )
-                  })}
-                </Animated.View>
-              )}
-            </View>
-          </ScrollView>
-  
-          <SafeAreaView style={styles.coachInputSafeArea} edges={['bottom']}>
-            {isPremium ? (
-              <View style={styles.coachInputRow}>
-                <TextInput 
-                  value={sosQuery} 
-                  onChangeText={setSosQuery} 
-                  onSubmitEditing={() => handleAsk(sosQuery)}
-                  placeholder="Type a custom scenario..." 
-                  placeholderTextColor={THEME.colors.text_disabled}
-                  style={styles.coachActiveInput} 
-                  returnKeyType="send"
-                />
-                <TouchableOpacity onPress={() => handleAsk(sosQuery)} style={[styles.coachSendBtn, sosQuery ? styles.searchBtnActive : styles.searchBtnInactive]}>
-                  <Send size={18} color={sosQuery ? "#fff" : THEME.colors.text_disabled} />
+                <TouchableOpacity onPress={onOpenPremium} style={styles.lockedCoachInput} activeOpacity={0.8}>
+                  <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+                    <View style={styles.lockedCoachIcon}><Lock size={16} color="#a8a29e" /></View>
+                    <Text style={styles.lockedCoachText}>Type a custom scenario...</Text>
+                  </View>
+                  <View style={styles.coachPlusBadge}>
+                    <Crown size={12} color="#fff" strokeWidth={3} />
+                    <Text style={styles.coachPlusText}>PLUS</Text>
+                  </View>
                 </TouchableOpacity>
-              </View>
-            ) : (
-              <TouchableOpacity onPress={onOpenPremium} style={styles.lockedCoachInput} activeOpacity={0.8}>
-                <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
-                  <View style={styles.lockedCoachIcon}><Lock size={16} color="#a8a29e" /></View>
-                  <Text style={styles.lockedCoachText}>Type a custom scenario...</Text>
-                </View>
-                <View style={styles.coachPlusBadge}>
-                  <Crown size={12} color="#fff" strokeWidth={3} />
-                  <Text style={styles.coachPlusText}>PLUS</Text>
-                </View>
-              </TouchableOpacity>
-            )}
-          </SafeAreaView>
-        </View>
-      </KeyboardAvoidingView>
+              )}
+            </SafeAreaView>
+          </View>
+        </KeyboardAvoidingView>
+      </TouchableWithoutFeedback>
     );
   };
