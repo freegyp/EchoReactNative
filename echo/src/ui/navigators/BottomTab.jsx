@@ -1,23 +1,19 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback, useMemo } from 'react';
 import {
-  Alert,
   Platform,
   StyleSheet,
   View,
   Text,
-  Image,
   TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { 
-  MessageSquare, Users, UserCircle, Send, Lock, Unlock,
-  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, 
-  CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, 
-  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2
+  Users, UserCircle, Search, Compass, BookOpen, Sparkles
 } from 'lucide-react-native';
-import { SafeAreaProvider, useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { FadeIn, useSharedValue, useAnimatedStyle, withRepeat, withTiming } from 'react-native-reanimated';
 
 import { SeekScreen } from '@/ui/screens/SeekScreen';
 import { JournalScreen } from '@/ui/screens/JournalScreen';
@@ -26,6 +22,8 @@ import { CoachScreen } from '@/ui/screens/CoachScreen';
 
 import { THEME } from '@/constants';
 
+// 👑 引入独立出来的 Oracle Context
+import { OracleContextProvider, useOracleContext } from '@/wrappers/OracleContext';
 
 const Tab = createBottomTabNavigator();
 
@@ -33,28 +31,106 @@ const styles = StyleSheet.create({
   // Header
   headerSafeArea: { backgroundColor: 'rgba(255,255,255,0.9)', borderBottomWidth: 1, borderBottomColor: THEME.colors.border },
   headerContainer: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24 },
+  headerLeftGroup: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: THEME.colors.text_primary },
   headerProfileBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: THEME.colors.bg_card, borderWidth: 1, borderColor: THEME.colors.border, alignItems: 'center', justifyContent: 'center' },
-  iconBtn: { padding: 8, borderRadius: 20 },
-
+  
   // TabBar
   tabBar: { height: 80, backgroundColor: 'rgba(255,255,255,0.95)', borderTopWidth: 1, borderTopColor: THEME.colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingBottom: Platform.OS === 'ios' ? 20 : 0 },
   tabItem: { alignItems: 'center', justifyContent: 'center', width: 64 },
   tabIconWrapper: { padding: 8, borderRadius: 16, marginBottom: 4 },
   tabLabel: { fontSize: 10, fontWeight: 'bold' },
+
+  // Aura Icon
+  auraBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: THEME.colors.bg_card, borderWidth: 1, borderColor: THEME.colors.border, alignItems: 'center', justifyContent: 'center' },
+  auraBtnActive: { borderColor: THEME.colors.accent, transform: [{ scale: 1.1 }] },
+  auraCircle: { ...StyleSheet.absoluteFillObject, borderRadius: 20, backgroundColor: THEME.colors.accent },
 });
 
-const GlobalHeader = ({ title, onOpenProfile }) => (
-  <View style={styles.headerSafeArea}>
-    <SafeAreaView edges={['top']} />
-    <View style={styles.headerContainer}>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <TouchableOpacity onPress={onOpenProfile} style={styles.headerProfileBtn}>
-        <UserCircle size={22} color={THEME.colors.text_secondary} />
-      </TouchableOpacity>
+// --- 全局呼吸灯组件 ---
+const BreathingAuraIcon = ({ hasPlayed, isActive, isLoading, onPress }) => {
+  const scale = useSharedValue(0.8);
+  const opacity = useSharedValue(0.8);
+
+  useEffect(() => {
+    if (!hasPlayed) {
+      scale.value = withRepeat(withTiming(1.8, { duration: 2000 }), -1, false);
+      opacity.value = withRepeat(withTiming(0, { duration: 2000 }), -1, false);
+    } else {
+      scale.value = 0.8;
+      opacity.value = 0;
+    }
+  }, [hasPlayed]);
+
+  const auraStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    opacity: opacity.value,
+  }));
+
+  return (
+    <TouchableOpacity 
+      onPress={onPress} 
+      disabled={isLoading}
+      activeOpacity={0.8} 
+      style={[
+        styles.auraBtn, 
+        isActive && !isLoading && styles.auraBtnActive,
+        isLoading && { opacity: 0.8 }
+      ]}
+    >
+      {!hasPlayed && !isLoading && <Animated.View style={[styles.auraCircle, auraStyle]} />}
+      {isLoading ? (
+        <ActivityIndicator size="small" color={THEME.colors.accent} style={{ zIndex: 10 }} />
+      ) : (
+        <Sparkles size={20} color={hasPlayed ? THEME.colors.text_secondary : THEME.colors.accent} style={{ zIndex: 10 }} />
+      )}
+    </TouchableOpacity>
+  );
+};
+
+// --- 全局通用 Header ---
+const GlobalHeader = ({ title, routeName, onOpenProfile }) => {
+  const { hasPlayedOracle, isDismissed, setIsDismissed, isOracleLoading } = useOracleContext();
+  const navigation = useNavigation();
+
+  // 仅在当前处于 Journal 页面，且游戏尚未结束也未被跳过时，标记为活跃（隐藏文字聚焦卡牌）
+  const isOracleVisibleOnScreen = useMemo(() => {
+    return routeName === 'Journal' && !hasPlayedOracle && !isDismissed;
+  }, [routeName, hasPlayedOracle, isDismissed,]);
+
+  const handleOpenOracle = useCallback(() => {
+    // if (!hasPlayedOracle) {
+    //   setIsDismissed(false); 
+    // }
+    setIsDismissed(false);
+    // 无论目前在哪个 tab，点击该图标都跳转到 Journal
+    navigation.navigate('Journal');
+  }, [hasPlayedOracle, setIsDismissed, navigation]);
+
+  return (
+    <View style={styles.headerSafeArea}>
+      <SafeAreaView edges={['top']} />
+      <View style={styles.headerContainer}>
+        <View style={styles.headerLeftGroup}>
+          <BreathingAuraIcon 
+            hasPlayed={hasPlayedOracle} 
+            isActive={isOracleVisibleOnScreen} 
+            isLoading={isOracleLoading}
+            onPress={handleOpenOracle} 
+          />
+          {!isOracleVisibleOnScreen && (
+            <Animated.Text entering={FadeIn.duration(300)} style={styles.headerTitle}>
+              {title}
+            </Animated.Text>
+          )}
+        </View>
+        <TouchableOpacity onPress={onOpenProfile} style={styles.headerProfileBtn}>
+          <UserCircle size={22} color={THEME.colors.text_secondary} />
+        </TouchableOpacity>
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 const CustomTabBar = ({ state, descriptors, navigation }) => {
   return (
@@ -70,7 +146,6 @@ const CustomTabBar = ({ state, descriptors, navigation }) => {
           if (!isFocused && !event.defaultPrevented) navigation.navigate(route.name);
         };
 
-        // ⚠️ 修复 3：用函数调用的方式渲染 Icon，避免组件重绘闪烁
         const iconElement = Icon ? Icon({
           color: isFocused ? THEME.colors.accent : THEME.colors.text_secondary,
           size: 24,
@@ -99,55 +174,41 @@ export default function BottomTabs() {
   }, [navigation]);
 
   return (
-    <Tab.Navigator
-      tabBar={(props) => <CustomTabBar {...props} />} 
-      
-      screenOptions={({ route }) => ({
-        header: ({ options }) => (
-          <GlobalHeader 
-            title={options.headerTitle !== undefined ? options.headerTitle : route.name} 
-            onOpenProfile={navToProfile} 
+    <OracleContextProvider>
+      <Tab.Navigator
+        tabBar={(props) => <CustomTabBar {...props} />} 
+        screenOptions={({ route }) => ({
+          header: ({ options }) => (
+            <GlobalHeader 
+              title={options.headerTitle !== undefined ? options.headerTitle : route.name} 
+              routeName={route.name}
+              onOpenProfile={navToProfile} 
+            />
+          ),
+          sceneStyle: { backgroundColor: THEME.colors.bg_paper } 
+        })}
+      >
+          <Tab.Screen 
+            name="Seek" 
+            component={SeekScreen} 
+            options={{ headerTitle: 'The Echo Universe', tabBarLabel: 'Seek', tabBarIcon: (props) => <Search {...props} /> }} 
           />
-        ),
-        sceneStyle: { backgroundColor: THEME.colors.bg_paper } 
-      })}
-    >
-        <Tab.Screen 
-          name="Seek" 
-          component={SeekScreen} 
-          options={{ 
-            headerTitle: 'The Echo Universe', 
-            tabBarLabel: 'Seek', 
-            tabBarIcon: (props) => <Search {...props} /> 
-          }} 
-        />
-        <Tab.Screen 
-          name="Journal" 
-          component={JournalScreen} 
-          options={{ 
-            headerTitle: 'Sanctuary', 
-            tabBarLabel: 'Journal', 
-            tabBarIcon: (props) => <BookOpen {...props} /> 
-          }} 
-        />
-        <Tab.Screen 
-          name="Connections"
-          component={ConnectionsScreen} // 记得确保这个组件有 import
-          options={{ 
-            headerTitle: 'Contacts', 
-            tabBarLabel: 'Contacts', 
-            tabBarIcon: (props) => <Users {...props} /> 
-          }}
-        />
-        <Tab.Screen 
-          name="Coach" 
-          component={CoachScreen} // 记得确保这个组件有 import
-          options={{ 
-            headerTitle: 'Zen Coach', 
-            tabBarLabel: 'Coach', 
-            tabBarIcon: (props) => <Compass {...props} /> 
-          }} 
-        />
-    </Tab.Navigator>
+          <Tab.Screen 
+            name="Journal" 
+            component={JournalScreen} 
+            options={{ headerTitle: 'Sanctuary', tabBarLabel: 'Journal', tabBarIcon: (props) => <BookOpen {...props} /> }} 
+          />
+          <Tab.Screen 
+            name="Connections"
+            component={ConnectionsScreen} 
+            options={{ headerTitle: 'Contacts', tabBarLabel: 'Contacts', tabBarIcon: (props) => <Users {...props} /> }}
+          />
+          <Tab.Screen 
+            name="Coach" 
+            component={CoachScreen} 
+            options={{ headerTitle: 'Zen Coach', tabBarLabel: 'Coach', tabBarIcon: (props) => <Compass {...props} /> }} 
+          />
+      </Tab.Navigator>
+    </OracleContextProvider>
   );
 }

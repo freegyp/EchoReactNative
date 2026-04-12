@@ -8,24 +8,29 @@ import {
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
-  MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock,
-  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus,
-  CheckCircle, PenTool, Heart, Sun, ArrowRight as ArrowRightIcon, X, Link as LinkIcon, 
-  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2, Trash2, Crown
+  Lock, Unlock, Trash2, Crown, Moon, ChevronDown, Sparkles, Check, PenTool, Wand2, Clock
 } from 'lucide-react-native';
 import * as Location from 'expo-location';
 
 import { useNavigation } from '@react-navigation/native';
 
 import { useJournalsContext } from '@/wrappers/JournalsContext';
-import { useSignalsContext } from '@/wrappers/SignalsContext'; // 👈 引入 Signals 监听器
+import { useSignalsContext } from '@/wrappers/SignalsContext'; 
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 
-import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
+// 👑 引入您的 Oracle Context
+import { useOracleContext } from '@/wrappers/OracleContext';
+
+import Animated, { 
+  FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout,
+  useSharedValue, useAnimatedStyle, withSpring, withTiming, withRepeat, withSequence
+} from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 import { THEME } from '@/constants';
 
-// ... (保持原有的 styles 常量完全不变，此处省略以节省空间，你代码里保留即可) ...
+// ==========================================
+// 1. ALL STYLES (Combined)
+// ==========================================
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: THEME.colors.bg_paper },
     fullScreenOverlay: { flex: 1, backgroundColor: THEME.colors.bg_paper, position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 100 },
@@ -37,6 +42,8 @@ const styles = StyleSheet.create({
     labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
     dateText: { fontSize: 10, color: THEME.colors.text_secondary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
     monoText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: THEME.colors.text_secondary },
+    
+    // Journal Specific
     journalInput: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.border, borderRadius: 24, padding: 24, fontSize: 18, color: THEME.colors.text_primary, minHeight: 200, textAlignVertical: 'top', marginBottom: 16 },
     journalInputEditing: { borderColor: THEME.colors.accent },
     journalStatsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12 },
@@ -63,6 +70,8 @@ const styles = StyleSheet.create({
     editBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff7ed', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, gap: 4 },
     editBtnText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.accent },
     entryText: { fontSize: 14, color: THEME.colors.text_primary, paddingLeft: 8, fontStyle: 'italic', lineHeight: 20 },
+    
+    // Draft Modal
     temporaryCardWrapper: { borderRadius: 32, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.6)' },
     temporaryBlurContent: { padding: 24, backgroundColor: 'rgba(255, 255, 255, 0.25)' },
     temporaryHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 20 },
@@ -80,10 +89,315 @@ const styles = StyleSheet.create({
     temporaryNextBtnActive: { backgroundColor: 'rgba(255, 255, 255, 0.6)', borderColor: 'rgba(255, 255, 255, 0.8)' },
     temporaryNextBtnText: { color: THEME.colors.text_disabled, fontWeight: '900', fontSize: 14 },
     temporaryNextBtnTextActive: { color: THEME.colors.accent },
+
+    // Oracle Game
+    oracleContainer: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', minHeight: 600, paddingHorizontal: 24, paddingTop: 40 },
+    oracleTitleBox: { alignItems: 'center', marginBottom: 24, height: 80, justifyContent: 'flex-end' },
+    oracleTitleText: { fontSize: 16, fontWeight: 'bold', color: THEME.colors.text_primary, textAlign: 'center', lineHeight: 24 },
+    oracleCardsArea: { height: 260, width: '100%', alignItems: 'center', justifyContent: 'center', zIndex: 10 },
+    cardWrapper: { position: 'absolute', width: 110, height: 160 },
+    cardFace: { ...StyleSheet.absoluteFillObject, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+    cardBack: { backgroundColor: THEME.colors.bg_card, borderWidth: 3, borderColor: THEME.colors.accent, gap: 12, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.2, shadowRadius: 16, elevation: 8 },
+    cardBackDivider: { width: 32, height: 2, backgroundColor: THEME.colors.accent, opacity: 0.3 },
+    cardFront: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.border, padding: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, shadowRadius: 24, elevation: 12 },
+    cardFrontText: { fontSize: 16, fontWeight: 'bold', color: THEME.colors.text_primary, textAlign: 'center', lineHeight: 22 },
+    tuningBadge: { backgroundColor: THEME.colors.bg_warm, paddingHorizontal: 16, paddingVertical: 6, borderRadius: 20 },
+    tuningBadgeText: { color: THEME.colors.accent, fontWeight: '900', fontSize: 10, textTransform: 'uppercase', letterSpacing: 2 },
+    oraclePanelsArea: { width: '100%', maxWidth: 340, marginTop: 16, minHeight: 300, zIndex: 20 },
+    oraclePanelContainer: { backgroundColor: THEME.colors.bg_card, borderRadius: 32, padding: 24, borderWidth: 1, borderColor: THEME.colors.border, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, shadowRadius: 24, elevation: 10, gap: 12 },
+    oracleBtn: { height: 52, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+    oracleBtnPrimary: { backgroundColor: THEME.colors.bg_contrast, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
+    oracleBtnPrimaryText: { color: THEME.colors.text_inverse, fontSize: 14, fontWeight: 'bold' },
+    oracleBtnOutline: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.accent },
+    oracleBtnOutlineText: { color: THEME.colors.accent, fontSize: 14, fontWeight: 'bold' },
+    oracleBtnReject: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.border },
+    oracleBtnRejectText: { color: THEME.colors.text_secondary, fontSize: 14, fontWeight: 'bold' },
+    oracleBtnGhost: { height: 40, alignItems: 'center', justifyContent: 'center' },
+    oracleBtnGhostText: { color: THEME.colors.text_secondary, fontSize: 13, fontWeight: 'bold' },
+    oracleDivider: { height: 1, backgroundColor: THEME.colors.border, marginVertical: 4 },
+    oracleBtnComplex: { flexDirection: 'row', backgroundColor: '#eef2ff', borderWidth: 1, borderColor: '#e0e7ff', gap: 8 },
+    oracleBtnComplexText: { color: '#6366f1', fontSize: 14, fontWeight: 'bold' },
+    oracleComplexTitle: { fontSize: 20, fontWeight: '900', color: THEME.colors.text_primary, textAlign: 'center', marginBottom: 16 },
+    oracleTextArea: { height: 100, backgroundColor: THEME.colors.bg_paper, borderWidth: 2, borderColor: THEME.colors.border, borderRadius: 20, padding: 16, paddingTop: 16, fontSize: 14, color: THEME.colors.text_primary, textAlignVertical: 'top', marginBottom: 16 },
+    oracleComplexActionRow: { flexDirection: 'row', gap: 12 },
+    sealedContainer: { alignItems: 'center', justifyContent: 'center', paddingTop: 40 },
+    sealedIconBox: { width: 80, height: 80, borderRadius: 40, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center', marginBottom: 20, borderWidth: 1, borderColor: THEME.colors.border },
+    sealedTitle: { fontSize: 24, fontWeight: '900', color: THEME.colors.text_primary },
+    sealedSubtitle: { fontSize: 14, fontWeight: '500', color: THEME.colors.text_secondary, marginTop: 8 },
+    dismissHintBox: { alignItems: 'center', marginTop: 32 },
+    dismissHintText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 2, marginBottom: 8 },
+    
+    // --- Badge Style ---
+    badgeContainer: { position: 'absolute', top: -10, width: '100%', alignItems: 'center', zIndex: 20 },
+    badgeContent: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.8)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: THEME.colors.border },
+    badgeText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1.5 }
 });
 
+// ==========================================
+// 2. ORACLE FLIP COMPONENTS
+// ==========================================
 
-// 👑 接收外部传入的真实 questions, isGenerating 和 finalDraft
+const AnimatedCard = ({ card, index, phase, selectedId, isFlipped, onPress }) => {
+  const isSelected = selectedId === card.id;
+  const isAlreadyPlayed = phase === 'sealed' && !selectedId;
+  const shouldShow = phase === 'draw' || isSelected || isAlreadyPlayed;
+
+  const tX = useSharedValue(0);
+  const tY = useSharedValue(0);
+  const tRot = useSharedValue(0);
+  const tScale = useSharedValue(1);
+  const tOpacity = useSharedValue(1);
+  const tFlip = useSharedValue(0);
+
+  useEffect(() => {
+    const xs = [-90, 0, 90];
+    const ys = [20, 0, 20];
+    const angles = [-15, 0, 15];
+    const isSpread = phase === 'draw' || isAlreadyPlayed;
+
+    const targetX = isSpread ? xs[index] : 0;
+    const targetY = isSpread ? ys[index] : 0;
+    const targetRot = isSpread ? angles[index] : 0;
+    const targetScale = isSpread ? 1 : 1.7;
+
+    tX.value = withSpring(targetX, { damping: 20, stiffness: 150 });
+    tY.value = withSpring(targetY, { damping: 20, stiffness: 150 });
+    tRot.value = withSpring(targetRot, { damping: 20, stiffness: 150 });
+    tScale.value = withSpring(isSelected ? targetScale : 1, { damping: 20, stiffness: 150 });
+    tOpacity.value = withTiming(shouldShow ? (isAlreadyPlayed ? 0.6 : 1) : 0, { duration: 300 });
+  }, [phase, isSelected, index, isAlreadyPlayed]);
+
+  useEffect(() => {
+    if (isSelected && isFlipped) {
+      tFlip.value = withSpring(180, { damping: 20, stiffness: 120 });
+    } else {
+      tFlip.value = withTiming(0, { duration: 300 });
+    }
+  }, [isFlipped, isSelected]);
+
+  const containerStyle = useAnimatedStyle(() => ({
+    opacity: tOpacity.value,
+    transform: [{ translateX: tX.value }, { translateY: tY.value }, { rotateZ: `${tRot.value}deg` }, { scale: tScale.value }],
+    zIndex: isSelected ? 20 : 10 - Math.abs(index - 1),
+  }));
+
+  const backStyle = useAnimatedStyle(() => ({
+    transform: [{ perspective: 1000 }, { rotateY: `${tFlip.value}deg` }],
+    backfaceVisibility: 'hidden',
+  }));
+
+  const frontStyle = useAnimatedStyle(() => ({
+    transform: [{ perspective: 1000 }, { rotateY: `${tFlip.value + 180}deg` }],
+    backfaceVisibility: 'hidden',
+  }));
+
+  return (
+    <Animated.View style={[styles.cardWrapper, containerStyle]}>
+      <TouchableOpacity activeOpacity={0.9} onPress={() => onPress(card.id)} disabled={phase !== 'draw'} style={{ flex: 1 }}>
+        <Animated.View style={[styles.cardFace, styles.cardBack, backStyle]}>
+          <Moon color={THEME.colors.accent} size={28} strokeWidth={2.5} />
+          <View style={styles.cardBackDivider} />
+        </Animated.View>
+        <Animated.View style={[styles.cardFace, styles.cardFront, frontStyle]}>
+          <Text style={styles.cardFrontText} numberOfLines={3} adjustsFontSizeToFit>{card.word}</Text>
+        </Animated.View>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+};
+
+const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
+  // 👑 使用您封装在 Context 中的变量和方法
+  const { 
+    cards: ORACLE_CARDS = [],
+    oracleDepth,
+    isAnalyzing, 
+    sealOracleResonance,
+    selectedId, 
+    setSelectedId
+  } = useOracleContext();
+
+  const [phase, setPhase] = useState(hasPlayedToday ? 'sealed' : 'draw');
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [complexText, setComplexText] = useState('');
+
+  // 取出当前选中的 concept，以便在封印时提交
+  const selectedConcept = useMemo(() => {
+    for (const card of ORACLE_CARDS) {
+      if (card.id === selectedId) return card;
+    }
+    return { word: "" };
+  }, [ORACLE_CARDS, selectedId]);
+
+  useEffect(() => {
+    if (hasPlayedToday) {
+      setPhase('sealed');
+      setSelectedId(null); // 确保没有选中某张卡片，呈现散开“休息”状态
+    }
+  }, [hasPlayedToday, setSelectedId]);
+
+  const handleCardClick = (id) => {
+    if (phase !== 'draw') return;
+    setSelectedId(id);
+    setPhase('reveal');
+    setTimeout(() => setIsFlipped(true), 500);
+    setTimeout(() => setPhase('tuning'), 1200);
+  };
+
+  const finishAndReset = useCallback(() => {
+    setTimeout(() => {
+      onComplete(); // 触发上层收起
+    }, 2000);
+  }, [onComplete]);
+
+  // 👑 调用您的 sealOracleResonance
+  const handleSimpleAction = useCallback(async (attitude) => {
+    if (sealOracleResonance) {
+      await sealOracleResonance({
+        concept: selectedConcept.word,
+        attitude: attitude,
+      });
+    }
+    setPhase('sealed');
+    finishAndReset();
+  }, [sealOracleResonance, selectedConcept, finishAndReset]);
+
+  // 👑 调用您的 sealOracleResonance (Complicated)
+  const handleComplexAction = useCallback(async () => {
+    if (!complexText.trim()) return;
+    if (sealOracleResonance) {
+      await sealOracleResonance({
+        concept: selectedConcept.word,
+        attitude: "It's complicated",
+        explanation: complexText.trim()
+      });
+    }
+    setPhase('sealed');
+    finishAndReset();
+  }, [complexText, sealOracleResonance, selectedConcept, finishAndReset]);
+
+  return (
+    <ScrollView contentContainerStyle={styles.oracleContainer} style={{flex: 1}}>
+      {isLoading ? (
+        <Animated.View entering={FadeIn} exiting={FadeOut} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 400 }}>
+          <ActivityIndicator size="large" color={THEME.colors.accent} style={{ marginBottom: 24 }} />
+          <Text style={{ fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 2 }}>
+            Synchronizing Nodes...
+          </Text>
+        </Animated.View>
+      ) : (
+        <Animated.View entering={FadeIn} exiting={FadeOut} style={{ width: '100%', alignItems: 'center' }}>
+          
+          {/* 无论有没有打卡都会显示的打卡天数角标 */}
+          <View style={styles.badgeContainer}>
+            <View style={styles.badgeContent}>
+              <Sparkles size={12} color={THEME.colors.accent} />
+              <Text style={styles.badgeText}>
+                { `${oracleDepth} Echoes Gathered` }
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.oracleTitleBox}>
+            {(phase === 'draw' || (phase === 'sealed' && !selectedId)) && (
+              <Animated.View entering={FadeInDown} exiting={FadeOutDown}>
+                {phase === 'sealed' ? (
+                  <Text style={styles.oracleTitleText}>
+                    The Oracle is resting.{'\n'}
+                    <Text style={{ color: THEME.colors.accent }}>Come back tomorrow.</Text>
+                  </Text>
+                ) : (
+                  <Text style={styles.oracleTitleText}>
+                    Three frequencies detected in the deep.{'\n'}
+                    <Text style={{ color: THEME.colors.accent }}>Draw one.</Text>
+                  </Text>
+                )}
+              </Animated.View>
+            )}
+            {(phase === 'tuning' || phase === 'complex') && (
+              <Animated.View entering={FadeInDown} exiting={FadeOutDown} style={styles.tuningBadge}>
+                <Text style={styles.tuningBadgeText}>Resonance Tuner</Text>
+              </Animated.View>
+            )}
+          </View>
+
+          <View style={styles.oracleCardsArea}>
+            {ORACLE_CARDS?.map((card, index) => (
+              <AnimatedCard 
+                key={card.id} card={card} index={index} phase={phase}
+                selectedId={selectedId} isFlipped={isFlipped} onPress={handleCardClick}
+              />
+            ))}
+          </View>
+
+          <View style={styles.oraclePanelsArea}>
+            {phase === 'tuning' && (
+              <Animated.View entering={FadeInDown.springify()} exiting={FadeOutDown} style={styles.oraclePanelContainer}>
+                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnPrimary]} onPress={() => handleSimpleAction("supply")} activeOpacity={0.8}>
+                  <Text style={styles.oracleBtnPrimaryText}>This is me / I do this</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnOutline]} onPress={() => handleSimpleAction("demand")} activeOpacity={0.8}>
+                  <Text style={styles.oracleBtnOutlineText}>I seek this in others</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnReject]} onPress={() => handleSimpleAction("reject")} activeOpacity={0.8}>
+                  <Text style={styles.oracleBtnRejectText}>I reject it</Text>
+                </TouchableOpacity>
+                
+                {/* I don't know 选项 */}
+                <TouchableOpacity style={styles.oracleBtnGhost} onPress={() => handleSimpleAction("I don't know")} activeOpacity={0.6}>
+                  <Text style={styles.oracleBtnGhostText}>I don't know</Text>
+                </TouchableOpacity>
+                
+                <View style={styles.oracleDivider} />
+                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnComplex]} onPress={() => setPhase('complex')} activeOpacity={0.8}>
+                  <Sparkles size={16} color={THEME.colors.indigo_500} />
+                  <Text style={styles.oracleBtnComplexText}>It's complicated...</Text>
+                </TouchableOpacity>
+              </Animated.View>
+            )}
+
+            {phase === 'complex' && (
+              <Animated.View entering={FadeInRight.springify()} exiting={FadeOutDown} style={styles.oraclePanelContainer}>
+                <Text style={styles.oracleComplexTitle}>"{selectedConcept?.word}"</Text>
+                <TextInput
+                  style={styles.oracleTextArea}
+                  multiline autoFocus
+                  placeholder="Tell Echo how you really feel..."
+                  placeholderTextColor={THEME.colors.text_disabled}
+                  value={complexText} onChangeText={setComplexText}
+                />
+                <View style={styles.oracleComplexActionRow}>
+                  <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnReject, { flex: 1, height: 50 }]} onPress={() => setPhase('tuning')} disabled={isAnalyzing}>
+                    <Text style={styles.oracleBtnRejectText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnPrimary, { flex: 2, height: 50, flexDirection: 'row', gap: 8 }, (!complexText.trim() || isAnalyzing) && { opacity: 0.6 }]} onPress={handleComplexAction} disabled={!complexText.trim() || isAnalyzing}>
+                    {isAnalyzing ? <ActivityIndicator color="#fff" size="small" /> : <Sparkles size={16} color="#fff" />}
+                    <Text style={styles.oracleBtnPrimaryText}>{isAnalyzing ? 'Translating...' : 'Let AI Analyze'}</Text>
+                  </TouchableOpacity>
+                </View>
+              </Animated.View>
+            )}
+
+            {phase === 'sealed' && selectedId && (
+              <Animated.View entering={FadeIn.duration(400)} exiting={FadeOut} style={styles.sealedContainer}>
+                <Animated.View entering={FadeInDown.springify().delay(100)} style={styles.sealedIconBox}>
+                  <Check size={40} color={THEME.colors.accent} strokeWidth={3} />
+                </Animated.View>
+                <Text style={styles.sealedTitle}>Resonance Sealed</Text>
+                <Text style={styles.sealedSubtitle}>Sealed for today.</Text>
+              </Animated.View>
+            )}
+          </View>
+        </Animated.View>
+      )}
+    </ScrollView>
+  );
+};
+
+
+// ==========================================
+// 3. ORIGINAL JOURNAL CONTENT
+// ==========================================
 const TemporaryDraftModal = ({ 
     isVisible, onClose, onSeal, 
     questions = [], onSubmitAnswers, 
@@ -91,7 +405,7 @@ const TemporaryDraftModal = ({
 }) => {
     const [step, setStep] = useState(0);
     const [answer, setAnswer] = useState('');
-    const [collectedAnswers, setCollectedAnswers] = useState([]); // 收集所有答案
+    const [collectedAnswers, setCollectedAnswers] = useState([]); 
   
     useEffect(() => {
       if (isVisible) {
@@ -116,7 +430,6 @@ const TemporaryDraftModal = ({
         setStep(step + 1);
         setAnswer('');
       } else {
-        // 答完最后一题，把所有组合好的答案通过回调抛给外层组件
         onSubmitAnswers(newAnswers);
       }
     }, [finalDraft, onSeal, answer, setAnswer, step, setStep, setCollectedAnswers, onSubmitAnswers, onClose,]);
@@ -167,11 +480,10 @@ const TemporaryDraftModal = ({
     );
 };
 
-export const JournalScreen = () => {
+const JournalContent = () => {
   const [entry, setEntry] = useState('');
   const [editingId, setEditingId] = useState(null);
   
-  // Modal 和 草稿流相关的状态
   const [isDraftModalVisible, setIsDraftModalVisible] = useState(false);
   const [isPreparingDraft, setIsPreparingDraft] = useState(false);
   const [quizQuestions, setQuizQuestions] = useState([]);
@@ -190,27 +502,15 @@ export const JournalScreen = () => {
     submitCheckInQuizAnswer
   } = useJournalsContext();
 
-  const { waitForSignal } = useSignalsContext(); // 👈 取出监听武器
+  const { waitForSignal } = useSignalsContext(); 
 
   const { profile, isPremium } = useRegInfoContext();
-
   const navigation = useNavigation();
 
-  const MAX_ENTRIES = useMemo(() => {
-    return profile?.journal_daily_limit ?? 0;
-  }, [profile,]);
-
-  const MAX_WORDS = useMemo(() => {
-    return profile?.journal_char_limit ?? 0;
-  }, [profile,]);
-
-  const entriesToday = useMemo(() => {
-    return profile?.journal_posts_today ?? 0;
-  }, [profile,]);
-
-  const isLocked = useMemo(() => {
-    return !editingId && entriesToday >= MAX_ENTRIES;
-  }, [editingId, entriesToday, MAX_ENTRIES,]);
+  const MAX_ENTRIES = useMemo(() => profile?.journal_daily_limit ?? 0, [profile]);
+  const MAX_WORDS = useMemo(() => profile?.journal_char_limit ?? 0, [profile]);
+  const entriesToday = useMemo(() => profile?.journal_posts_today ?? 0, [profile]);
+  const isLocked = useMemo(() => !editingId && entriesToday >= MAX_ENTRIES, [editingId, entriesToday, MAX_ENTRIES]);
 
   const formatTime = (ts) => {
     const d = new Date(ts);
@@ -218,9 +518,7 @@ export const JournalScreen = () => {
   };
 
   const onOpenPremium = useCallback(() => {
-    if (!isPremium) {
-      navigation.navigate('Subscription');
-    }
+    if (!isPremium) navigation.navigate('Subscription');
   }, [navigation, isPremium]);
 
   const handleSeal = useCallback(async (customText) => {
@@ -271,43 +569,29 @@ export const JournalScreen = () => {
   }, [editingId, setEditingId, setEntry, deleteJournal, isDeleting, setIsDeleting]);
 
 
-  // 👑 第一步：请求问卷问题
   const handleOpenDraft = useCallback(async () => {
     setIsPreparingDraft(true);
     try {
-      let lat = 0;
-      let lng = 0;
-
-      // 1. 请求或检查前台定位权限
+      let lat = 0; let lng = 0;
       const { status } = await Location.requestForegroundPermissionsAsync();
       
       if (status === 'granted') {
         try {
-          // 2. 获取当前位置
-          // 💡 架构师细节：打卡不需要极高精度，使用 Balanced 可以极速返回并省电
-          const location = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced, 
-          });
+          const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
           lat = location.coords.latitude;
           lng = location.coords.longitude;
-          console.log(`📍 成功获取当前打卡坐标: ${lat}, ${lng}`);
         } catch (locError) {
-          console.warn('获取位置失败或超时，降级使用默认坐标:', locError);
+          console.warn('获取位置失败', locError);
         }
-      } else {
-        console.warn('用户拒绝了定位权限，降级使用默认坐标。');
       }
 
-      // 3. 将真实坐标 (或降级坐标) 传给生成引擎
       const reqId = await generateCheckInQuiz(lat, lng);
       
       waitForSignal(reqId, (payload, eventType) => {
         setIsPreparingDraft(false);
         if (eventType === 'checkin_ready') {
-          console.log("Payload:", payload);
           const questionsArray = payload.questions || [];
           setQuizQuestions(questionsArray);
-          
           setGeneratedDraft(''); 
           setIsDraftModalVisible(true);
         } else {
@@ -318,20 +602,15 @@ export const JournalScreen = () => {
       setIsPreparingDraft(false);
       Alert.alert('Error', "Could not connect to the whisper engine.");
     }
-  }, [generateCheckInQuiz, waitForSignal, setQuizQuestions, setGeneratedDraft,
-    setIsDraftModalVisible, setIsPreparingDraft,
-  ]);
+  }, [generateCheckInQuiz, waitForSignal, setQuizQuestions, setGeneratedDraft, setIsDraftModalVisible, setIsPreparingDraft]);
 
-  // 👑 第二步：提交答案并等待草稿生成
   const handleSubmitAnswers = useCallback(async (answers) => {
     setIsGeneratingDraft(true);
     try {
       const reqId = await submitCheckInQuizAnswer(answers);
-      
       waitForSignal(reqId, (payload, eventType) => {
         setIsGeneratingDraft(false);
         if (eventType === 'journal_draft_ready') {
-          // 后端返回了完整的草稿内容
           setGeneratedDraft(payload.draft_content);
         } else {
           Alert.alert("Error", payload.message || "Failed to generate draft.");
@@ -341,7 +620,7 @@ export const JournalScreen = () => {
       setIsGeneratingDraft(false);
       Alert.alert('Error', "Could not generate draft.");
     }
-  }, [submitCheckInQuizAnswer, waitForSignal, setIsGeneratingDraft, setGeneratedDraft,]);
+  }, [submitCheckInQuizAnswer, waitForSignal, setIsGeneratingDraft, setGeneratedDraft]);
 
 
   return (
@@ -419,7 +698,7 @@ export const JournalScreen = () => {
                   <TouchableOpacity 
                     onPress={() => handleSeal()} 
                     disabled={!entry.trim() || isSealing || isDeleting} 
-                    style={[styles.primaryBtn, { flex: 1 }, (!entry.trim() || isSealing || isDeleting) && styles.disabledBtn]}
+                    style={[styles.primaryBtn, { flex: 1 }, (!entry.trim() || isSealing || isDeleting) && { opacity: 0.5 }]}
                   >
                     {isSealing ? (
                       <ActivityIndicator size="small" color="#fff" />
@@ -428,7 +707,7 @@ export const JournalScreen = () => {
                     ) : (
                       <Lock size={18} color={entry.trim() ? "#fff" : THEME.colors.text_disabled} />
                     )}
-                    <Text style={[styles.primaryBtnText, (!entry.trim() || isSealing || isDeleting) && styles.disabledBtnText]}>
+                    <Text style={[styles.primaryBtnText, (!entry.trim() || isSealing || isDeleting) && { color: THEME.colors.text_disabled }]}>
                       {isSealing ? (editingId ? "Updating..." : "Sealing...") : (editingId ? "Update Entry" : "Seal Entry")}
                     </Text>
                   </TouchableOpacity>
@@ -499,7 +778,6 @@ export const JournalScreen = () => {
             isVisible={isDraftModalVisible} 
             onClose={() => setIsDraftModalVisible(false)} 
             onSeal={handleSeal}
-            // 👑 新传入的真实联动数据
             questions={quizQuestions}
             onSubmitAnswers={handleSubmitAnswers}
             isGenerating={isGeneratingDraft}
@@ -507,6 +785,74 @@ export const JournalScreen = () => {
           />
         </KeyboardAvoidingView>
       </TouchableWithoutFeedback>
+    </View>
+  );
+};
+
+// ==========================================
+// 4. MAIN DASHBOARD EXPORT
+// ==========================================
+export const JournalScreen = () => {
+  // 👑 消费您的全局 Oracle 状态
+  const { hasPlayedOracle, setHasPlayedOracle, isDismissed, setIsDismissed, isOracleLoading } = useOracleContext();
+  
+  // 👑 判断是否在屏幕上渲染 Oracle Flip MVP 
+  // 只有当开启状态且面板没有被收起时，才展现顶部 Oracle 卡片层
+  const isOracleVisible = !isDismissed; 
+
+  const bounceY = useSharedValue(0);
+  useEffect(() => {
+    bounceY.value = withRepeat(
+      withSequence(
+        withTiming(5, { duration: 1000 }),
+        withTiming(0, { duration: 1000 })
+      ),
+      -1,
+      true
+    );
+  }, []);
+  
+  const bounceStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: bounceY.value }]
+  }));
+
+  const handleDismissOracle = () => {
+    setIsDismissed(true);
+  };
+
+  const handleOracleComplete = () => {
+      // setHasPlayedOracle(true);
+      setIsDismissed(true); // 玩完之后自动退回 Journal 日记
+  };
+
+  return (
+    <View style={styles.container}>
+      <View style={{ flex: 1, position: 'relative' }}>
+        {isOracleVisible ? (
+          <Animated.View entering={FadeIn.duration(300)} exiting={FadeOutDown.duration(300)} style={{ flex: 1, zIndex: 10 }}>
+            {/* 将 Context 下的状态传给内部 */}
+            <OracleFlipMVP 
+               onComplete={handleOracleComplete} 
+               isLoading={isOracleLoading} 
+               hasPlayedToday={hasPlayedOracle}
+            />
+            <TouchableOpacity 
+              onPress={handleDismissOracle}
+              style={styles.dismissHintBox}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.dismissHintText}>Swipe down to dive deeper</Text>
+              <Animated.View style={bounceStyle}>
+                <ChevronDown size={20} color={THEME.colors.border} />
+              </Animated.View>
+            </TouchableOpacity>
+          </Animated.View>
+        ) : (
+          <Animated.View entering={FadeInDown.duration(400)} style={{ flex: 1 }}>
+             <JournalContent />
+          </Animated.View>
+        )}
+      </View>
     </View>
   );
 };

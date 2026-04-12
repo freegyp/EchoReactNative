@@ -27,4 +27,10 @@ export const JournalsAPI = {
     submitCheckInQuizAnswer: async (answers) => {
         return await apiPost("/journals/checkin/submit-answers", {answers: answers});
     },
+    requestOracleCards: async () => {
+        return await apiPost("/journals/oracle/draw", {});
+    },
+    sealOracleResonance: async (payload) => {
+        return await apiPost("/journals/oracle/seal", payload);
+    },
 };
