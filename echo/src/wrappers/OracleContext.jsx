@@ -66,6 +66,7 @@ export const OracleContextProvider = (props) => {
 
     const requestOracleCards = useCallback(async () => {
         if (firebaseUser) {
+            setCards([]);
             setIsOracleLoading(true);
             const res = await JournalsAPI.requestOracleCards();
             const reqId = res.request_id;
@@ -119,10 +120,12 @@ export const OracleContextProvider = (props) => {
     }, [firebaseUser, waitForSignal, setIsAnalyzing]);
 
     useEffect(() => {
-        if (firebaseUser) {
+        if (firebaseUser && !hasPlayedOracle) {
             requestOracleCards();
+        }else if (firebaseUser) {
+            setCards([{id: 1, word: ""}, {id: 2, word: ""}, {id: 3, word: ""}, ])
         }
-    }, [firebaseUser,]);
+    }, [firebaseUser, hasPlayedOracle, setCards,]);
 
     const contextValue = useMemo(() => ({
         hasPlayedOracle, oracleDepth, isDismissed, setIsDismissed, isOracleLoading, 

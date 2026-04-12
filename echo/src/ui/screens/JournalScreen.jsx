@@ -794,7 +794,7 @@ const JournalContent = () => {
 // ==========================================
 export const JournalScreen = () => {
   // 👑 消费您的全局 Oracle 状态
-  const { hasPlayedOracle, setHasPlayedOracle, isDismissed, setIsDismissed, isOracleLoading } = useOracleContext();
+  const { hasPlayedOracle, isDismissed, setIsDismissed, isOracleLoading } = useOracleContext();
   
   // 👑 判断是否在屏幕上渲染 Oracle Flip MVP 
   // 只有当开启状态且面板没有被收起时，才展现顶部 Oracle 卡片层
