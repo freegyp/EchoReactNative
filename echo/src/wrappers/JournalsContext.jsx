@@ -29,7 +29,12 @@ export const JournalsContextProvider = (props) => {
 
     const createJournal = useCallback(async (payload) => {
         if (firebaseUser) {
-            await JournalsAPI.createJournal(payload);
+            const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+            await JournalsAPI.createJournal({
+                ...payload,
+                timezone: userTimeZone || "UTC"
+            });
         }
     }, [firebaseUser,]);
 

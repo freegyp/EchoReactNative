@@ -57,6 +57,7 @@ export const OracleContextProvider = (props) => {
         return 0;
     }, [profile,])
 
+    const [cardsRequested, setCardsRequested] = useState(false);
     const [cards, setCards] = useState([]);
     const [selectedId, setSelectedId] = useState(null);
 
@@ -73,6 +74,7 @@ export const OracleContextProvider = (props) => {
 
             waitForSignal(reqId, (payload, eventType) => {
                 if (eventType === "oracle_cards_ready") {
+                    // console.log(payload.cards);
                     setCards(payload.cards);
                 }else if (eventType === "oracle_cards_error") {
                     console.log("Oracle cards error: " + payload.message);
@@ -121,11 +123,14 @@ export const OracleContextProvider = (props) => {
 
     useEffect(() => {
         if (firebaseUser && !hasPlayedOracle) {
-            requestOracleCards();
+            if (!cardsRequested) {
+                requestOracleCards();
+                setCardsRequested(true);
+            }
         }else if (firebaseUser) {
             setCards([{id: 1, word: ""}, {id: 2, word: ""}, {id: 3, word: ""}, ])
         }
-    }, [firebaseUser, hasPlayedOracle, setCards,]);
+    }, [firebaseUser, hasPlayedOracle, setCards, cardsRequested, setCardsRequested,]);
 
     const contextValue = useMemo(() => ({
         hasPlayedOracle, oracleDepth, isDismissed, setIsDismissed, isOracleLoading, 

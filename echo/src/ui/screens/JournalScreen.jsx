@@ -255,6 +255,7 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
     if (sealOracleResonance) {
       await sealOracleResonance({
         concept: selectedConcept.word,
+        dynamic_anchor: selectedConcept.dynamic_anchor,
         attitude: attitude,
       });
     }
@@ -268,6 +269,7 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
     if (sealOracleResonance) {
       await sealOracleResonance({
         concept: selectedConcept.word,
+        dynamic_anchor: selectedConcept.dynamic_anchor,
         attitude: "It's complicated",
         explanation: complexText.trim()
       });
