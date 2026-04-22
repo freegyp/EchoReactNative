@@ -132,7 +132,7 @@ const AVAILABLE_TAGS = [
 ];
 
 export const RegistrationScreen = () => {
-  const { updateProfile, submitOnboardingSurvey } = useRegInfoContext();
+  const { updateProfile, submitOnboardingSurvey, waitlistResults } = useRegInfoContext();
     
   const [step, setStep] = useState(1);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -209,7 +209,7 @@ export const RegistrationScreen = () => {
     setFormData(prev => ({ ...prev, dob: formatted }));
   }, [setFormData]);
 
-  const handleComplete = useCallback(async () => {
+  const handleComplete = useCallback(async (use_waitlist = false) => {
       // 注意：这里未来你需要把 intentInfo, ickInfo 等字段也一并传给后端
       await updateProfile({
           nickname: formData.name,
@@ -218,18 +218,34 @@ export const RegistrationScreen = () => {
           // onboardingData: formData // 建议把完整的 formData 传过去让 worker.py 处理
       });
 
-      await submitOnboardingSurvey(surveyPayload);
-  }, [formData, updateProfile, submitOnboardingSurvey, surveyPayload]);
+      if (use_waitlist) {
+        await submitOnboardingSurvey(surveyPayload);
+      } else {
+        await submitOnboardingSurvey({
+          locationInfo: waitlistResults.locationInfo,
+          sundayInfo: waitlistResults.sundayInfo,
+          ickInfo: waitlistResults.ickInfo,
+          intentInfo: waitlistResults.intentInfo,
+          stateTags: waitlistResults.stateTags
+        });
+      }
+  }, [formData, updateProfile, submitOnboardingSurvey, surveyPayload, waitlistResults]);
 
   const nextStep = useCallback(async () => {
-      if (step < TOTAL_STEPS) {
+      if (step < TOTAL_STEPS && !waitlistResults) {
           setStep(step + 1);
       } else {
           setIsProcessing(true);
-          await handleComplete();
+          await handleComplete(step < TOTAL_STEPS);
           setIsProcessing(false);
       }
-  }, [step, TOTAL_STEPS, handleComplete]);
+  }, [step, TOTAL_STEPS, handleComplete, waitlistResults]);
+
+  useEffect(() => {
+    if (step > 1 && waitlistResults) {
+      handleComplete(true);
+    }
+  }, [waitlistResults, step, handleComplete, ])
 
   // 👑 动态校验逻辑
   const isStepValid = useMemo(() => {

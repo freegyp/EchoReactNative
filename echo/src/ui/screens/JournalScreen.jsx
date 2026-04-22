@@ -221,6 +221,12 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [complexText, setComplexText] = useState('');
 
+  const { popUpRoastModal } = useJournalsContext();
+
+  useEffect(() => {
+    console.log("Cards: ", ORACLE_CARDS);
+  }, [ORACLE_CARDS,]);
+
   // 取出当前选中的 concept，以便在封印时提交
   const selectedConcept = useMemo(() => {
     for (const card of ORACLE_CARDS) {
@@ -250,6 +256,16 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
     }, 2000);
   }, [onComplete]);
 
+  const rollDiceShowShare = useCallback((attitude, probability = 0.05) => {
+    const roll = Math.random(); 
+  
+    const isHit = roll < probability;
+
+    if (isHit) {
+      popUpRoastModal(selectedConcept.word, attitude);
+    }
+  }, [selectedConcept, popUpRoastModal,]);
+
   // 👑 调用您的 sealOracleResonance
   const handleSimpleAction = useCallback(async (attitude) => {
     if (sealOracleResonance) {
@@ -261,7 +277,8 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
     }
     setPhase('sealed');
     finishAndReset();
-  }, [sealOracleResonance, selectedConcept, finishAndReset]);
+    rollDiceShowShare(attitude, 1.0);
+  }, [sealOracleResonance, selectedConcept, finishAndReset, rollDiceShowShare]);
 
   // 👑 调用您的 sealOracleResonance (Complicated)
   const handleComplexAction = useCallback(async () => {
@@ -276,7 +293,8 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
     }
     setPhase('sealed');
     finishAndReset();
-  }, [complexText, sealOracleResonance, selectedConcept, finishAndReset]);
+    rollDiceShowShare('complicated', 1.0);
+  }, [complexText, sealOracleResonance, selectedConcept, finishAndReset, rollDiceShowShare]);
 
   return (
     <ScrollView contentContainerStyle={styles.oracleContainer} style={{flex: 1}}>

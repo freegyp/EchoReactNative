@@ -5,12 +5,17 @@ import {
     apiGet,
     apiPost,
     apiDelete,
+    apiPatch,
 } from './base';
 
 export const JournalsAPI = {
     subscribeToJournals: (userId, onUpdated) => subscribeToFirestoreCollection(`PrivatePosts/${userId}/Posts`, {onUpdated: onUpdated}),
     createJournal: async (payload) => {
         return await apiPost("/journals", payload);
+    },
+    subscribeToDailySnapshot: (userId, onData) => subscribeToFirestoreDoc(`DailySnapshots/${userId}`, {onData: onData}),
+    markDailySnapshot: async (payload) => {
+        return await apiPatch("/journals/snapshots/status", payload);
     },
     getJournals: async () => {
         return await apiGet("/journals");

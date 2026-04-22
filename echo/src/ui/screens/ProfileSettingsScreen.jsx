@@ -1,32 +1,60 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
-  TouchableOpacity, KeyboardAvoidingView, 
+  TouchableOpacity, KeyboardAvoidingView, Dimensions,
   Platform, ActivityIndicator, Alert, Modal
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
     MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock,
     Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus, Crown, ArrowRight as ArrowRightIcon,
-    CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, Star,
+    CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, Star, Feather,
     Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2, Shield, RefreshCcw
 } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, Rect, Line, Circle } from 'react-native-svg';
 
 // --- React Navigation Imports ---
 import { useNavigation } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 // --- Reanimated & BlurView Imports ---
-import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
+import Animated, { 
+  FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, ZoomIn,
+  useSharedValue, useAnimatedStyle, withRepeat, withSequence, withTiming 
+} from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 
 import { CameraView, useCameraPermissions } from 'expo-camera';
+
+import QRCode from 'react-native-qrcode-svg';
+
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
 
 import { THEME, LINK_PLATFORM_THEME } from '@/constants';
 
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
+
+const { width, height } = Dimensions.get('window');
+
+// ==========================================
+// CUSTOM SVGS FOR BROADCAST MODAL
+// ==========================================
+const InstagramSvg = ({ size = 20, color = "#fff" }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <Rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+    <Path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+    <Line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+  </Svg>
+);
+
+const RadioIcon = ({ size = 18, color = "#fff" }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <Circle cx="12" cy="12" r="2" />
+    <Path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48 0a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14" />
+  </Svg>
+);
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: THEME.colors.bg_paper },
@@ -57,6 +85,77 @@ const styles = StyleSheet.create({
     profileSince: { fontSize: 14, fontWeight: '500', color: THEME.colors.text_secondary, marginTop: 4 },
     plusBadgeSmall: { flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: THEME.colors.accent, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
     plusBadgeSmallText: { fontSize: 8, fontWeight: 'bold', color: '#fff', letterSpacing: 1 },
+
+    // --- NEW: Broadcast Trigger Button ---
+    broadcastBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: THEME.colors.accent, paddingVertical: 16, borderRadius: 24, marginTop: -16, marginBottom: 32, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 16, elevation: 6 },
+    broadcastBtnText: { color: '#fff', fontSize: 14, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1 },
+    
+    // 基础背景：深咖/暗褐色
+    bcOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20, 16, 14, 0.85)' },
+    bcDarkDimmer: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(24, 20, 18, 0.5)' },
+    bcHeader: { position: 'absolute', top: 0, right: 0, zIndex: 100 },
+    bcCloseBtn: { padding: 24, marginTop: Platform.OS === 'ios' ? 40 : 20 },
+
+    // 海报级外壳：柔和的暖色阴影
+    posterContainer: {
+      width: width * 0.85, maxWidth: 360, borderRadius: 36,
+      shadowColor: '#000', shadowOffset: { width: 0, height: 15 }, shadowOpacity: 0.6, shadowRadius: 30, elevation: 15,
+      overflow: 'hidden',
+    },
+    
+    // 海报底板：深褐色纸张感
+    posterInner: {
+      width: '100%', backgroundColor: '#1A1512', alignItems: 'center', position: 'relative', padding: 20,
+      borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.1)',
+    },
+
+    // 光晕 (Apricot Cream)
+    bcOrb1: { position: 'absolute', top: -30, right: -40, width: 220, height: 220, borderRadius: 110, backgroundColor: '#FFCC99', opacity: 0.15 },
+    bcOrb2: { position: 'absolute', bottom: -50, left: -30, width: 200, height: 200, borderRadius: 100, backgroundColor: '#E6A8A8', opacity: 0.12 },
+
+    // 卡片主体
+    bcCardSolid: {
+      width: '100%', padding: 24, alignItems: 'center', backgroundColor: 'rgba(255, 255, 255, 0.02)',
+      borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.04)', borderRadius: 28, zIndex: 10,
+    },
+
+    // 顶部情境
+    contextHeader: {
+      backgroundColor: 'rgba(255, 204, 153, 0.08)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, marginBottom: 20,
+      borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.2)',
+    },
+    contextHeaderText: { color: 'rgba(255, 204, 153, 0.9)', fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1.5 },
+
+    bcIndicatorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 24 },
+    bcIndicatorDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#FFCC99' },
+    // 优雅的说明文字
+    bcIndicatorText: { color: '#FFCC99', fontSize: 10, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 2 },
+
+    // 核心判词：大号、衬线、斜体
+    bcTitle: { 
+      fontSize: 22, color: 'rgba(255, 255, 255, 0.9)', textAlign: 'center', marginBottom: 28, lineHeight: 32,
+      fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', fontStyle: 'italic', fontWeight: '600'
+    },
+
+    bcTagsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, width: '100%' },
+    // 标签改为更圆润的胶囊形，颜色温和
+    bcTagPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: 'rgba(255, 204, 153, 0.08)', borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.2)' },
+    bcTagText: { fontSize: 10, fontWeight: 'bold', color: 'rgba(255, 204, 153, 0.8)', letterSpacing: 1 },
+
+    // 👑 带有二维码的复古印章区
+    watermarkContainer: {
+      marginTop: 32, width: '100%', borderTopWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)', paddingTop: 20,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 10
+    },
+    watermarkTextWrapper: { flex: 1, paddingRight: 12 },
+    watermarkSubtitle: { fontSize: 10, color: 'rgba(255,255,255,0.4)', fontStyle: 'italic', marginBottom: 4 },
+    watermarkTitle: { fontSize: 12, color: 'rgba(255, 204, 153, 0.8)', fontWeight: 'bold', letterSpacing: 1.5 },
+    qrWrapper: { padding: 4, backgroundColor: '#fff', borderRadius: 6, transform: [{ rotate: '3deg' }], shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 4 },
+
+    bcActionArea: { width: '100%', maxWidth: 360, marginTop: 32, alignItems: 'center' },
+    // 按钮改为暖杏色，字体深色对比
+    bcIgBtn: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#FFCC99', paddingVertical: 18, borderRadius: 28, shadowColor: '#FFCC99', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 20, elevation: 8 },
+    bcIgBtnText: { color: '#2A1D16', fontSize: 13, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1 },
 
     // Premium Upgrade Banner
     premiumBanner: { backgroundColor: '#1c1917', borderRadius: 32, padding: 24, overflow: 'hidden', marginBottom: 32, shadowColor: '#1c1917', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.2, shadowRadius: 16, elevation: 6 },
@@ -117,6 +216,170 @@ const MOCK_USER_GRAPH = [
     "You often struggle with imposter syndrome in social settings.",
     "You require a partner who enjoys outdoor activities like cycling."
 ];
+
+// 👑 1. 重写语料库：从黑客特工 -> 带有哲学感、学院派的青春期共鸣
+const PERSONA_ARCHETYPES = [
+  {
+    title: "A Quiet Observer in the Corner",
+    tags: ["Social Battery: Low", "Vibe: Nostalgic", "Mode: Listening"]
+  },
+  {
+    title: "Chasing Frequencies in the Rain",
+    tags: ["State: Wandering", "Filter: Honest", "Core: Romantic"]
+  },
+  {
+    title: "An Old Soul in a Rushed Era",
+    tags: ["Era: Misplaced", "Pace: Deliberate", "Resonance: Rare"]
+  },
+  {
+    title: "Navigating Midnight Epiphanies",
+    tags: ["Mind: Restless", "Hours: Nocturnal", "Thoughts: Echoing"]
+  },
+  {
+    title: "A Walking Paradox of Chaos and Calm",
+    tags: ["Nature: Contradictory", "Empathy: High", "Walls: Guarded"]
+  }
+];
+
+// 👑 2. 字符串哈希函数 (保持不变)
+const getHashFromString = (str) => {
+  let hash = 0;
+  if (!str || str.length === 0) return hash;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash; // Convert to 32bit integer
+  }
+  return Math.abs(hash);
+};
+
+export const BroadcastModal = ({ isOpen, onClose, uid }) => {
+  const pulseOpacity = useSharedValue(0.4);
+  
+  // 👑 绑定截图区域的 Ref
+  const posterRef = useRef(null); 
+
+  const persona = useMemo(() => {
+    if (!uid) return PERSONA_ARCHETYPES[0];
+    const index = getHashFromString(uid) % PERSONA_ARCHETYPES.length;
+    return PERSONA_ARCHETYPES[index];
+  }, [uid]);
+  
+  useEffect(() => {
+    if (isOpen) {
+      // 更慢、更优雅的呼吸感
+      pulseOpacity.value = withRepeat(
+        withSequence(withTiming(1, {duration: 1500}), withTiming(0.4, {duration: 1500})),
+        -1, true
+      );
+    }
+  }, [isOpen]);
+  
+  const pulseStyle = useAnimatedStyle(() => ({ opacity: pulseOpacity.value }));
+
+  const handleShare = async () => {
+    try {
+      const imageUri = await captureRef(posterRef, { 
+        format: 'png', 
+        quality: 1 
+      });
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (!isAvailable) {
+        alert("Sharing is not available on this device");
+        return;
+      }
+      await Sharing.shareAsync(imageUri, {
+        mimeType: 'image/png',
+        dialogTitle: 'My Identity Signature', // 更有古典质感的标题
+      });
+      onClose(); 
+    } catch (error) {
+      console.error("Screenshot failed: ", error);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <Modal visible={isOpen} transparent animationType="fade" statusBarTranslucent>
+      <View style={styles.bcOverlay}>
+        
+        {/* 全屏毛玻璃背景：模拟深夜窗外的感觉 */}
+        <BlurView intensity={70} tint="dark" style={StyleSheet.absoluteFillObject} />
+        <View style={styles.bcDarkDimmer} />
+
+        <SafeAreaView style={styles.bcHeader}>
+          <TouchableOpacity onPress={onClose} style={styles.bcCloseBtn} activeOpacity={0.7}>
+            <X size={28} color="rgba(255, 204, 153, 0.5)" />
+          </TouchableOpacity>
+        </SafeAreaView>
+
+        {/* 👇 核心改动：海报容器。赋予它深咖色底板和发光效果。 */}
+        <Animated.View 
+          entering={ZoomIn.springify().damping(25).stiffness(200).delay(100)} 
+          style={styles.posterContainer}
+        >
+          <View ref={posterRef} collapsable={false} style={styles.posterInner}>
+            
+            {/* 暖色的杏色和玫瑰金光晕 */}
+            <View style={styles.bcOrb1} />
+            <View style={styles.bcOrb2} />
+
+            <View style={styles.bcCardSolid}>
+              
+              <View style={styles.contextHeader}>
+                <Text style={styles.contextHeaderText}>Identity Signature</Text>
+              </View>
+
+              <View style={styles.bcIndicatorRow}>
+                <Animated.View style={[styles.bcIndicatorDot, pulseStyle]} />
+                <Text style={styles.bcIndicatorText}>Broadcast My Frequency</Text>
+              </View>
+
+              {/* 核心判词：使用大号衬线字体 */}
+              <Text style={styles.bcTitle}>"{persona.title}"</Text>
+
+              <View style={styles.bcTagsRow}>
+                {persona.tags.map((tag, index) => (
+                  <View key={`tag-${index}`} style={styles.bcTagPill}>
+                    <Text style={styles.bcTagText}>{tag}</Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* 👑 带有二维码的复古印章区 */}
+              <View style={styles.watermarkContainer}>
+                 <View style={styles.watermarkTextWrapper}>
+                    <Text style={styles.watermarkSubtitle}>Dare to match this vibration?</Text>
+                    <Text style={styles.watermarkTitle}>FOLLOWECHO.COM</Text>
+                 </View>
+                 
+                 <View style={styles.qrWrapper}>
+                    <QRCode
+                      value="https://followecho.com"
+                      size={44}
+                      backgroundColor="#fff"
+                      color="#2d2d2d"
+                    />
+                 </View>
+              </View>
+              
+            </View>
+          </View>
+        </Animated.View>
+
+        {/* 按钮区域：放在海报外面 */}
+        <Animated.View entering={FadeInDown.delay(300)} style={styles.bcActionArea}>
+          <TouchableOpacity style={styles.bcIgBtn} activeOpacity={0.8} onPress={handleShare}>
+            <Feather size={18} color="#2A1D16" />
+            {/* 去掉 Leak，用更优雅的邀请语 */}
+            <Text style={styles.bcIgBtnText}>Share My Signature (IG Story)</Text>
+          </TouchableOpacity>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+};
 
 const CameraModal = ({ isOpen, onClose, }) => {
   const [permission, requestPermission] = useCameraPermissions();
@@ -253,11 +516,13 @@ const CameraModal = ({ isOpen, onClose, }) => {
 }
 
 export const ProfileSettingsScreen = () => {
-    const { signOutFirebase } = useFirebaseAuthContext();
+    const { firebaseUser, signOutFirebase } = useFirebaseAuthContext();
     const { profile: userProfile, graphTags, socialLinks, isPremium } = useRegInfoContext();
     const navigation = useNavigation();
 
     const [isCameraOpen, setIsCameraOpen] = useState(false);
+
+    const [isBroadcastOpen, setIsBroadcastOpen] = useState(false);
 
     const credits = useMemo(() => {
       return userProfile?.intro_credits ?? 0;
@@ -323,6 +588,15 @@ export const ProfileSettingsScreen = () => {
                 <Text style={styles.profileSince}>Echo Member since 2024</Text>
               </View>
             </View>
+
+            <TouchableOpacity 
+              style={styles.broadcastBtn}
+              activeOpacity={0.8}
+              onPress={() => setIsBroadcastOpen(true)}
+            >
+              <RadioIcon size={18} color="#fff" />
+              <Text style={styles.broadcastBtnText}>Generate Broadcast Persona</Text>
+            </TouchableOpacity>
 
             {!isPremium ? (
               <TouchableOpacity onPress={onOpenPremium} style={styles.premiumBanner} activeOpacity={0.9}>
@@ -457,6 +731,12 @@ export const ProfileSettingsScreen = () => {
             onCapture={() => {
               console.log('capture');
             }}
+          />
+
+          <BroadcastModal 
+            isOpen={isBroadcastOpen}
+            onClose={() => setIsBroadcastOpen(false)}
+            uid={firebaseUser.uid}
           />
         </View>
     )

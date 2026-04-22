@@ -107,6 +107,8 @@ export const FirebaseAuthContextProvider = (props) => {
             setSignedIn(true);
             setFirebaseUser(user);
 
+            console.log("Firebase user: ", user);
+
             // 👇 新增：静默获取最新 Token 并存入 AsyncStorage 兜底
             try {
                 const token = await getIdToken(user);

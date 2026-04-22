@@ -71,7 +71,13 @@ export const SeekContextProvider = (props) => {
 
                         setSearchedCandidates(payload.candidates ?? []);
 
-                        setStep('results');
+                        if ((payload.candidates ?? []).length > 0) {
+                            setStep('results');
+                        }else {
+                            setStep('no_results');
+                        }
+                    }else {
+                        console.log(payload);
                     }
                 });
             } catch (error) {

@@ -166,6 +166,37 @@ export const apiPut = async (endpoint, payload) => {
 };
 
 /**
+ * 🚀 封装好的 PATCH 请求 (用于局部更新资源，例如修改点赞数、已读状态等)
+ * @param {string} endpoint - 比如 '/journals/snapshots/status'
+ * @param {object} payload - 比如 { is_viewed: true, shared_to_ig: true }
+ */
+export const apiPatch = async (endpoint, payload) => {
+  try {
+    const token = await getAuthToken();
+    
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      method: 'PATCH', // 👈 HTTP 标准：局部更新资源
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`, 
+      },
+      // 自动把 JS 对象转成 JSON 字符串发给后端的 Pydantic 模具
+      body: JSON.stringify(payload), 
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.detail || `HTTP Error ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error(`[PATCH ${endpoint}] 请求失败:`, error);
+    throw error;
+  }
+};
+
+/**
  * 🚀 封装好的 DELETE 请求 (用于删除资源)
  * @param {string} endpoint - 比如 '/journals/12345abcde'
  */
@@ -293,11 +324,21 @@ export async function fetchFirestoreDoc(docPath) {
   const db = getFirestore();
   const docRef = doc(db, docPath);
   
-  // 原生 SDK 里的 { source: 'server' } 在 JS SDK 里稍有不同。
-  // 默认情况下 JS SDK 会自己决定是否读缓存。
-  // 如果你确实强依赖强制从服务端拉取，在 JS SDK 中不需要特别声明，getDoc 默认会尝试网络。
-  const docSnap = await getDoc(docRef);
-  return docSnap.data();
+  try {
+    const docSnap = await getDoc(docRef);
+    
+    // 明确判断文档是否存在
+    if (docSnap.exists()) {
+      // 也可以顺手把 id 塞进去，方便前端使用
+      return { id: docSnap.id, ...docSnap.data() }; 
+    } else {
+      console.warn(`[Firestore] Document not found at path: ${docPath}`);
+      return null; // 明确返回 null，而不是不可控的 undefined
+    }
+  } catch (error) {
+    console.error(`[Firestore] Error fetching doc at ${docPath}:`, error);
+    throw error; // 让调用方去 catch 网络错误或权限错误
+  }
 }
 
 export async function RegisterForPushNotificationsAsync() {

@@ -1,17 +1,17 @@
-import React, { useState, useEffect, useCallback, useMemo, } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
   TouchableOpacity, KeyboardAvoidingView, 
-  Platform, ActivityIndicator, Alert, Modal
+  Platform, ActivityIndicator, Alert, Modal, Dimensions
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
-  MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock,
-  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus, Star, Check, Shield,
+  MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock, Map,
+  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus, Star, Check, Share2, Scan,
   CheckCircle, PenTool, Heart, Sun, ArrowRight as ArrowRightIcon, X, Link as LinkIcon, 
-  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2
+  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2, Shield
 } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, Rect, Line, Circle } from 'react-native-svg';
 
 // --- React Navigation Imports ---
 import { useNavigation } from '@react-navigation/native';
@@ -21,8 +21,15 @@ import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 import { useSeekContext } from '@/wrappers/SeekContext';
 
 // --- Reanimated & BlurView Imports ---
-import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout, useSharedValue, useAnimatedStyle, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { 
+  FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout, useSharedValue, 
+  useAnimatedStyle, withRepeat, withSequence, withTiming, ZoomIn, Easing 
+} from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
+
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
+import QRCode from 'react-native-qrcode-svg';
 
 import { THEME } from '@/constants';
 
@@ -38,6 +45,7 @@ const styles = StyleSheet.create({
     labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
     dateText: { fontSize: 10, color: THEME.colors.text_secondary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
     monoText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: THEME.colors.text_secondary },
+    
     // --- Seek Screen Specifics ---
     searchBoxContainer: { position: 'relative' },
     searchInput: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: 'transparent', borderRadius: 24, padding: 20, fontSize: 18, color: THEME.colors.text_primary, minHeight: 120, textAlignVertical: 'top' },
@@ -88,7 +96,242 @@ const styles = StyleSheet.create({
     errorMessage: { fontSize: 14, color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
     primaryButton: { flexDirection: 'row', backgroundColor: THEME.colors.bg_contrast, paddingVertical: 16, borderRadius: 16, alignItems: 'center', justifyContent: 'center', width: '100%', shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 3 },
     primaryButtonText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+
+    // --- Empty Results (Lost in Void) ---
+    lostCard: { backgroundColor: '#fff', borderRadius: 32, padding: 32, borderWidth: 1, borderColor: THEME.colors.border, alignItems: 'center', marginTop: 16 },
+    lostIconBox: { width: 80, height: 80, borderRadius: 24, backgroundColor: '#fff7ed', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#ffedd5', transform: [{rotate: '3deg'}], marginBottom: 24 },
+    lostTitle: { fontSize: 24, fontWeight: '900', color: THEME.colors.text_primary, marginBottom: 12 },
+    lostSubtitle: { fontSize: 15, fontWeight: '500', color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 22, marginBottom: 32 },
+    btnGroup: { width: '100%', gap: 12 },
+    shareBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: THEME.colors.bg_contrast, paddingVertical: 16, borderRadius: 20 },
+    shareBtnText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+    modifyBtn: { paddingVertical: 16, borderRadius: 20, borderWidth: 2, borderColor: THEME.colors.border, alignItems: 'center' },
+    modifyBtnText: { color: THEME.colors.text_secondary, fontSize: 14, fontWeight: 'bold' },
+
+    // 基础背景：深咖啡/深褐色调
+    bcOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20, 16, 14, 0.85)' },
+    bcDarkDimmer: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(24, 20, 18, 0.5)' },
+    
+    bcCardContainer: { width: '100%', alignItems: 'center', paddingHorizontal: 24, zIndex: 20 },
+    
+    // 海报背景
+    posterInner: {
+      width: width * 0.85, maxWidth: 360, borderRadius: 36,
+      backgroundColor: '#1C1714', alignItems: 'center', padding: 20,
+      borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.15)',
+      shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.6, shadowRadius: 40, elevation: 15,
+    },
+
+    // 顶部情境
+    contextHeader: {
+      backgroundColor: 'rgba(255, 204, 153, 0.08)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, marginBottom: 16,
+      borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.2)', zIndex: 10,
+    },
+    contextHeaderText: { color: 'rgba(255, 204, 153, 0.9)', fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1.5 },
+
+    indicatorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 24, zIndex: 10 },
+    indicatorText: { color: '#FFCC99', fontSize: 10, fontWeight: 'bold', letterSpacing: 1.5, textTransform: 'uppercase' },
+
+    // 卡片主体
+    bcCardSolid: {
+      width: '100%', padding: 24, alignItems: 'center', backgroundColor: 'rgba(255, 255, 255, 0.03)',
+      borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.05)', borderRadius: 28, zIndex: 10, overflow: 'hidden'
+    },
+
+    bcOrb1: { position: 'absolute', top: -30, right: -40, width: 220, height: 220, borderRadius: 110, backgroundColor: '#FFCC99', opacity: 0.15, zIndex: 0 },
+
+    iconWrapper: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255, 204, 153, 0.1)', borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.3)', alignItems: 'center', justifyContent: 'center', marginBottom: 24, zIndex: 10 },
+    
+    // 标题：衬线体，更有诗意
+    bcTitle: { 
+      fontSize: 22, color: 'rgba(255, 255, 255, 0.9)', textAlign: 'center', marginBottom: 16, 
+      fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', fontStyle: 'italic', fontWeight: '600'
+    },
+    
+    descriptionText: { color: 'rgba(255, 255, 255, 0.6)', fontSize: 11, textAlign: 'center', lineHeight: 18, marginBottom: 24, zIndex: 10, fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif' },
+    highlightText: { color: '#FFCC99', fontWeight: 'bold', fontStyle: 'italic' },
+
+    // 涂抹区设计：更柔和、神秘
+    tagsArea: { alignItems: 'center', width: '100%', gap: 12, zIndex: 10 },
+    rareBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: 'rgba(255, 204, 153, 0.1)', borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.3)' },
+    rareBadgeText: { color: '#FFCC99', fontSize: 9, fontWeight: 'bold', letterSpacing: 1 },
+    redactedRow: { flexDirection: 'column', gap: 8, width: '100%', alignItems: 'center' },
+    redactedBox: { backgroundColor: 'rgba(0, 0, 0, 0.4)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, width: '80%', alignItems: 'center' },
+    redactedText: { color: 'rgba(255, 255, 255, 0.3)', fontSize: 10, fontStyle: 'italic', letterSpacing: 1 },
+
+    // 👑 带有二维码的复古印章区
+    watermarkContainer: {
+      marginTop: 32, width: '100%', borderTopWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)', paddingTop: 20,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 10
+    },
+    watermarkTextWrapper: { flex: 1, paddingRight: 12 },
+    watermarkSubtitle: { fontSize: 10, color: 'rgba(255,255,255,0.4)', fontStyle: 'italic', marginBottom: 4 },
+    watermarkTitle: { fontSize: 12, color: 'rgba(255, 204, 153, 0.8)', fontWeight: 'bold', letterSpacing: 1.5 },
+    qrWrapper: { padding: 4, backgroundColor: '#fff', borderRadius: 6, transform: [{ rotate: '3deg' }], shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 4 },
+
+    bcActionArea: { width: '100%', maxWidth: 360, marginTop: 32, alignItems: 'center', zIndex: 30 },
+    // 按钮改为暖杏色
+    bcIgBtn: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#FFCC99', paddingVertical: 18, borderRadius: 28, shadowColor: '#FFCC99', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 20, elevation: 8 },
+    bcIgBtnText: { color: '#2A1D16', fontSize: 13, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1 },
+    dismissBtn: { alignItems: 'center', paddingVertical: 16 },
+    dismissBtnText: { color: 'rgba(255, 255, 255, 0.3)', fontSize: 10, fontWeight: 'bold', letterSpacing: 1, textTransform: 'uppercase' },
 });
+
+const { width } = Dimensions.get('window');
+
+// ==========================================
+// CUSTOM SVGS FOR BROADCAST MODAL
+// ==========================================
+const InstagramSvg = ({ size = 20, color = "#fff" }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <Rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+    <Path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+    <Line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+  </Svg>
+);
+
+export const SignalLostModal = ({ isOpen, onClose }) => {
+  const pulseOpacity = useSharedValue(0.4);
+  const orbScale = useSharedValue(1);
+  const posterRef = useRef(null); 
+  
+  useEffect(() => {
+    if (isOpen) {
+      pulseOpacity.value = withRepeat(
+        withSequence(withTiming(1, {duration: 1500}), withTiming(0.4, {duration: 1500})),
+        -1, true
+      );
+      orbScale.value = withRepeat(
+        withSequence(
+          withTiming(1.05, {duration: 4000, easing: Easing.inOut(Easing.ease)}), 
+          withTiming(0.95, {duration: 4000, easing: Easing.inOut(Easing.ease)})
+        ),
+        -1, true
+      );
+    }
+  }, [isOpen]);
+  
+  const pulseStyle = useAnimatedStyle(() => ({ opacity: pulseOpacity.value }));
+  const orbStyle = useAnimatedStyle(() => ({ transform: [{ scale: orbScale.value }] }));
+
+  const handleShare = async () => {
+    try {
+      const imageUri = await captureRef(posterRef, { format: 'png', quality: 1 });
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (!isAvailable) {
+        alert("Sharing is not available on this device");
+        return;
+      }
+      await Sharing.shareAsync(imageUri, {
+        mimeType: 'image/png',
+        dialogTitle: 'Seeking my anomaly on Echo',
+      });
+      onClose(); 
+    } catch (error) {
+      console.error("Screenshot failed: ", error);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <Modal visible={isOpen} transparent animationType="fade" statusBarTranslucent>
+      <View style={styles.bcOverlay}>
+        
+        {/* 深夜灯光的模糊背景 */}
+        <BlurView intensity={70} tint="dark" style={StyleSheet.absoluteFillObject} />
+        <View style={styles.bcDarkDimmer} />
+
+        <SafeAreaView style={{ position: 'absolute', top: 0, right: 0, zIndex: 100 }}>
+          <TouchableOpacity onPress={onClose} style={{ padding: 24, marginTop: Platform.OS === 'ios' ? 20 : 0 }} activeOpacity={0.7}>
+            <X size={28} color="rgba(255, 204, 153, 0.4)" />
+          </TouchableOpacity>
+        </SafeAreaView>
+
+        <Animated.View entering={FadeInDown.springify().damping(25).stiffness(200)} style={styles.bcCardContainer}>
+          
+          {/* 海报本体 */}
+          <View ref={posterRef} collapsable={false} style={styles.posterInner}>
+            
+            <View style={styles.contextHeader}>
+              <Text style={styles.contextHeaderText}>Seeking My Anomaly</Text>
+            </View>
+
+            <View style={styles.indicatorRow}>
+              <Animated.View style={[pulseStyle]}>
+                <Search size={14} color="#FFCC99" />
+              </Animated.View>
+              {/* 文案：用一种赞赏的口吻，而不是系统报错 */}
+              <Text style={styles.indicatorText}>
+                Matching Probability: 0.003%
+              </Text>
+            </View>
+
+            {/* 卡片主体 */}
+            <View style={styles.bcCardSolid}>
+              <Animated.View style={[styles.bcOrb1, orbStyle]} />
+              
+              <View style={styles.iconWrapper}>
+                <Animated.View style={[pulseStyle]}>
+                  <Map size={24} color="#FFCC99" />
+                </Animated.View>
+              </View>
+
+              <Text style={styles.bcTitle}>A Missed Connection</Text>
+              
+              <Text style={styles.descriptionText}>
+                Echo searched the campus grid. The frequency you requested is currently undetected. You are looking for a <Text style={styles.highlightText}>rare resonance</Text>.
+              </Text>
+
+              {/* 👑 充满神秘感和高级感的“涂黑”效果：不再是生硬的 ACCESS DENIED */}
+              <View style={styles.tagsArea}>
+                <View style={styles.rareBadge}>
+                  <Text style={styles.rareBadgeText}>[ UNDISCOVERED VIBE ]</Text>
+                </View>
+                <View style={styles.redactedRow}>
+                   {/* 模拟墨水涂抹的留白框 */}
+                  <View style={styles.redactedBox}><Text style={styles.redactedText}>A hidden preference...</Text></View>
+                  <View style={styles.redactedBox}><Text style={styles.redactedText}>A specific memory...</Text></View>
+                </View>
+              </View>
+
+              {/* 👑 带有二维码的复古印章区 */}
+              <View style={styles.watermarkContainer}>
+                 <View style={styles.watermarkTextWrapper}>
+                    <Text style={styles.watermarkSubtitle}>Scan to decode this rarity:</Text>
+                    <Text style={styles.watermarkTitle}>FOLLOWECHO.COM</Text>
+                 </View>
+                 
+                 <View style={styles.qrWrapper}>
+                    <QRCode
+                      value="https://followecho.com"
+                      size={44}
+                      backgroundColor="#fff"
+                      color="#2d2d2d"
+                    />
+                 </View>
+              </View>
+
+            </View>
+          </View>
+
+          {/* 按钮区 */}
+          <View style={styles.bcActionArea}>
+            <TouchableOpacity style={styles.bcIgBtn} activeOpacity={0.8} onPress={handleShare}>
+              <InstagramSvg size={18} color="#2A1D16" />
+              <Text style={styles.bcIgBtnText}>Send a Flare (IG Story)</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity style={styles.dismissBtn} onPress={onClose}>
+              <Text style={styles.dismissBtnText}>Abandon Search</Text>
+            </TouchableOpacity>
+          </View>
+
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+};
 
 // --- Mock Data ---
 // const MOCK_SEEK_RESULTS = [
@@ -110,6 +353,9 @@ export const SeekScreen = () => {
     const navigation = useNavigation();
 
     const [sparkedIds, setSparkedIds] = useState([]);
+
+    // const [extractError, setExtractError] = useState(null);
+    const [showAnomalyModal, setShowAnomalyModal] = useState(false);
   
     // Bouncing animation value for the searching state
     const bounceY = useSharedValue(0);
@@ -280,6 +526,26 @@ export const SeekScreen = () => {
             <Text style={styles.processingSubtitle}>Finding resonances matching your signals</Text>
           </Animated.View>
         )}
+
+        {/* --- NEW: Signal Lost / Void State --- */}
+        {step === 'no_results' && (
+          <Animated.View entering={FadeInDown.springify()} style={styles.lostCard}>
+            <View style={styles.lostIconBox}>
+              <Scan size={36} color={THEME.colors.accent} />
+            </View>
+            <Text style={styles.lostTitle}>Signal Lost in the Void</Text>
+            <Text style={styles.lostSubtitle}>There is no entry matching the extracted signals. Why not share Echo to more friends and contacts?</Text>
+            <View style={styles.btnGroup}>
+                <TouchableOpacity style={styles.shareBtn} onPress={() => setShowAnomalyModal(true)} activeOpacity={0.8}>
+                    <Share2 size={18} color="#fff" />
+                    <Text style={styles.shareBtnText}>Share Echo</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.modifyBtn} onPress={handleReset}>
+                    <Text style={styles.modifyBtnText}>Modify Search</Text>
+                </TouchableOpacity>
+            </View>
+          </Animated.View>
+        )}
   
         {/* Results State */}
         {step === 'results' && (
@@ -324,6 +590,8 @@ export const SeekScreen = () => {
             })}
           </Animated.View>
         )}
+
+        <SignalLostModal isOpen={showAnomalyModal} onClose={() => setShowAnomalyModal(false)} />
       </ScrollView>
     );
   };

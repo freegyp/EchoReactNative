@@ -32,6 +32,9 @@ export const RegInfoContextProvider = (props) => {
   const [socialLinks, setSocialLinks] = useState([]);
   const [subscriptionMarked, setSubscriptionMarked] = useState(false);
 
+  const [waitlistResults, setWaitlistResults] = useState(null);
+  const [waitlistChecked, setWaitlistChecked] = useState(false);
+
   const [isPhotoAnalyzing, setIsPhotoAnalyzing] = useState(false);
   const [photoAnalysisError, setPhotoAnalysisError] = useState(null);
 
@@ -115,19 +118,35 @@ export const RegInfoContextProvider = (props) => {
     }
   }, [firebaseUser, setProfile, tagsOnUpdate]);
 
+  useEffect(() => {
+    (async () => {
+      if (firebaseUser) {
+        if (!waitlistChecked) {
+          const res = await ProfileAPI.fetchWaitlistResults(firebaseUser.email);
+          setWaitlistChecked(true);
+          setWaitlistResults(res);
+        }
+      }
+    })();
+  }, [firebaseUser, setWaitlistResults, waitlistChecked, setWaitlistChecked])
+
   const contextValue = useMemo(() => ({
     profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, subscriptionMarked,
     createOrUpdateUserLink, markFreemiumSubscription, isPremium, isPhotoAnalyzing, photoAnalysisError,
-    setPhotoAnalysisError, uploadPhotoForAnalysis,
+    setPhotoAnalysisError, uploadPhotoForAnalysis, waitlistResults,
   }), [profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, subscriptionMarked,
     createOrUpdateUserLink,  markFreemiumSubscription, isPremium, isPhotoAnalyzing, photoAnalysisError,
-    setPhotoAnalysisError, uploadPhotoForAnalysis,
+    setPhotoAnalysisError, uploadPhotoForAnalysis, waitlistResults,
   ]);
 
   return (
     <RegInfoContext.Provider value={contextValue}>
       {
-        profile ? profile.account_status === 'BANNED' ? <BannedScreen /> : props.children : <RegistrationScreen />
+        profile ? (
+          profile.account_status === 'BANNED' ? <BannedScreen /> : props.children
+        ) : (
+          waitlistChecked ? <RegistrationScreen /> : <LoadingScreen />
+        )
       }
     </RegInfoContext.Provider>
   );

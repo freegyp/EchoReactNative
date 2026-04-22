@@ -15,6 +15,9 @@ export const ProfileAPI = {
     updateProfile: async (profile) => {
         return await apiPost(`/users/update-profile`, profile);
     },
+    fetchWaitlistResults: async (email) => {
+        return await fetchFirestoreDoc(`waitlist/${email}`);
+    },
     uploadImageForAnalysis: async (localUri) => {
         const res_url = await apiPost(`/users/photo-upload-url`, {});
 
