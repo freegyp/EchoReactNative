@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
-    MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock,
+    MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock, ChevronRight,
     Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus, Crown, ArrowRight as ArrowRightIcon,
     CheckCircle, PenTool, Heart, Sun, ArrowRight, X, Link as LinkIcon, Star, Feather,
     Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2, Shield, RefreshCcw
@@ -529,9 +529,6 @@ export const ProfileSettingsScreen = () => {
     }, [userProfile,]);
 
     const userLinks = useMemo(() => {
-        // return [
-        //     { id: 'init1', platform: 'WhatsApp', handle: '+1 (555) 000-0000', icon: MessageSquare, color: THEME.colors.whatsapp, bg: THEME.colors.whatsapp_bg }
-        // ];
         return socialLinks.map((item) => ({
           ...item, ...LINK_PLATFORM_THEME[item.platform]
         }));
@@ -667,14 +664,21 @@ export const ProfileSettingsScreen = () => {
             <View style={styles.section}>
                 <View style={[styles.labelRow, { marginBottom: 16 }]}>
                     <LinkIcon size={18} color={THEME.colors.accent} />
-                    <Text style={styles.labelText}>Connected Accounts</Text>
+                    {/* 👑 将 Connected Accounts 改成更有氛围的词汇 */}
+                    <Text style={styles.labelText}>Transmission Channels</Text>
                 </View>
                 
                 {
                     userLinks.map((link) => {
                         const Icon = link.icon;
                         return (
-                            <View key={link.id} style={styles.accountItemBtn}>
+                            // 👑 加上 TouchableOpacity 并传递参数 existingLink
+                            <TouchableOpacity 
+                                key={link.id} 
+                                style={styles.accountItemBtn}
+                                activeOpacity={0.7}
+                                onPress={() => navigation.navigate('AddAccount', { existingLink: link })}
+                            >
                                 <View style={[styles.accountPlatformIcon, { backgroundColor: link.bg }]}>
                                     <Icon size={22} color={link.color} />
                                 </View>
@@ -682,14 +686,16 @@ export const ProfileSettingsScreen = () => {
                                     <Text style={styles.accountPlatformText}>{link.platform}</Text>
                                     <Text style={styles.accountHandleText}>{link.handle}</Text>
                                 </View>
-                            </View>
+                                {/* 加个小箭头暗示可以点击 */}
+                                <ChevronRight size={20} color={THEME.colors.border} />
+                            </TouchableOpacity>
                         )
                     })
                 }
 
                 <TouchableOpacity onPress={onAddAccount} style={styles.addAccountBtn}>
                     <Plus size={18} color={THEME.colors.text_secondary} />
-                    <Text style={styles.addAccountBtnText}>Add New Account</Text>
+                    <Text style={styles.addAccountBtnText}>Add New Channel</Text>
                 </TouchableOpacity>
             </View>
       

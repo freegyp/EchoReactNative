@@ -90,6 +90,12 @@ export const RegInfoContextProvider = (props) => {
     }
   }, [firebaseUser]);
 
+  const deleteUserLink = useCallback(async (linkId) => {
+    if (firebaseUser) {
+      await ProfileAPI.deleteUserLink(linkId);
+    }
+  }, [firebaseUser]);
+
   const markFreemiumSubscription = useCallback(async () => {
     if (firebaseUser) {
       await ProfileAPI.markFreemiumSubscription();
@@ -133,10 +139,10 @@ export const RegInfoContextProvider = (props) => {
   const contextValue = useMemo(() => ({
     profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, subscriptionMarked,
     createOrUpdateUserLink, markFreemiumSubscription, isPremium, isPhotoAnalyzing, photoAnalysisError,
-    setPhotoAnalysisError, uploadPhotoForAnalysis, waitlistResults,
+    setPhotoAnalysisError, uploadPhotoForAnalysis, waitlistResults, deleteUserLink
   }), [profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, subscriptionMarked,
     createOrUpdateUserLink,  markFreemiumSubscription, isPremium, isPhotoAnalyzing, photoAnalysisError,
-    setPhotoAnalysisError, uploadPhotoForAnalysis, waitlistResults,
+    setPhotoAnalysisError, uploadPhotoForAnalysis, waitlistResults, deleteUserLink
   ]);
 
   return (

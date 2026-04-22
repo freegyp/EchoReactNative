@@ -1,7 +1,7 @@
 import { 
     MessageCircle, Heart, UserCircle, Plus, Send, ArrowLeft, ArrowRight,
     MoreHorizontal, Lock, ChevronRight, Camera, Coffee, Sun, Calendar, X, Check,
-    Mail, Phone, CheckCircle, MessageSquare
+    Mail, Phone, CheckCircle, MessageSquare, Linkedin
 } from 'lucide-react-native';
 
 export const StageName = 'dev';
@@ -36,6 +36,8 @@ export const THEME = {
         phone_bg: '#eff6ff',
         email: '#6366f1',          // Indigo 500
         email_bg: '#eef2ff',
+        linkedin: '#0a66c2',       // 👈 新增领英蓝
+        linkedin_bg: '#eff6ff',    // 👈 搭配浅蓝底色
     }
 };
 
@@ -54,5 +56,8 @@ export const LINK_PLATFORM_THEME = {
     },
     Email: {
         icon: Mail, color: THEME.colors.email, bg: THEME.colors.email_bg,
+    },
+    LinkedIn: {                     // 👈 注册 LinkedIn 平台
+        icon: Linkedin, color: THEME.colors.linkedin, bg: THEME.colors.linkedin_bg,
     },
 }

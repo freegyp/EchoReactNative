@@ -5,6 +5,7 @@ import {
     fetchFirestoreDoc,
     apiGet,
     apiPost,
+    apiDelete,
 } from './base';
 
 export const ProfileAPI = {
@@ -50,8 +51,10 @@ export const ProfileAPI = {
     },
     subscribeToCurrentUserLinks: (userId, onData) => subscribeToFirestoreCollection(`Profiles/${userId}/UserLinks`, {onData: onData}),
     createOrUpdateUserLink: async (socialLink) => {
-        console.log(socialLink);
         return await apiPost(`/users/links`, socialLink);
+    },
+    deleteUserLink: async (socialLinkId) => {
+        return await apiDelete(`/users/links/${socialLinkId}`);
     },
     markFreemiumSubscription: async () => {
         return await apiPost("/users/subscription/freemium", {});
