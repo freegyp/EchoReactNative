@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
-  TouchableOpacity, KeyboardAvoidingView, 
+  TouchableOpacity, KeyboardAvoidingView, Linking,
   Platform, ActivityIndicator, Alert, Modal
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,6 +20,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 // --- Reanimated & BlurView Imports ---
 import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout, useSharedValue, useAnimatedStyle, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
+
+import * as WebBrowser from 'expo-web-browser';
 
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
 
@@ -128,6 +130,18 @@ export const SignInScreen = ({}) => {
       ? loadingProvider !== null || !email || !password || !confirmPassword || password !== confirmPassword
       : loadingProvider !== null || !email || !password), 
       [email, password, confirmPassword, isSignUp, loadingProvider]);
+
+    const openLegalDocument = async (url) => {
+      try {
+        await WebBrowser.openBrowserAsync(url, {
+          // iOS 专属：让内置浏览器的顶部导航栏颜色契合你的暗黑画风
+          controlsColor: '#FFCC99',
+          presentationStyle: 'pageSheet' 
+        });
+      } catch (error) {
+        console.error("Browser failed to open:", error);
+      }
+    };
   
     return (
       <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.loginContainer}>
@@ -218,7 +232,20 @@ export const SignInScreen = ({}) => {
           </TouchableOpacity>
           
           <Text style={styles.loginFooterText}>
-            By continuing, you agree to Echo's <Text onPress={() => Alert.alert("Terms of Service", "You have pressed the Terms of Service link.")} style={{textDecorationLine: 'underline'}}>Terms of Service</Text> and <Text onPress={() => Alert.alert("Privacy Policy", "You have pressed the Privacy Policy link.")} style={{textDecorationLine: 'underline'}}>Privacy Policy</Text>.
+            By continuing, you agree to Echo's{' '}
+            <Text 
+              onPress={() => openLegalDocument('https://followecho.com/beta-terms')} 
+              style={{ textDecorationLine: 'underline', color: '#FFCC99' }}
+            >
+              Terms of Service
+            </Text>
+            {' '}and{' '}
+            <Text 
+              onPress={() => openLegalDocument('https://followecho.com/beta-privacy-policy')} 
+              style={{ textDecorationLine: 'underline', color: '#FFCC99' }}
+            >
+              Privacy Policy
+            </Text>.
           </Text>
         </Animated.View>
       </Animated.View>

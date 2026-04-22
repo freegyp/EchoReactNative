@@ -17,7 +17,7 @@
       "echo"
     ],
     "ios": {
-      "buildNumber": "15",
+      "buildNumber": "17",
       "supportsTablet": true,
       "bundleIdentifier": "com.Pepster.echo",
       "googleServicesFile": "./GoogleService-Info.plist",
@@ -72,11 +72,12 @@
         {
           "ios": {
             "useFrameworks": "static",
-            "deploymentTarget": "15.1" 
+            "deploymentTarget": "15.1"
           }
         }
       ],
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      "expo-web-browser"
     ],
     "runtimeVersion": {
       "policy": "appVersion"
