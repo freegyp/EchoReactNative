@@ -5,6 +5,7 @@ import {
     fetchFirestoreDoc,
     apiGet,
     apiPost,
+    apiPatch,
     apiDelete,
 } from './base';
 
@@ -15,6 +16,15 @@ export const ProfileAPI = {
     },
     updateProfile: async (profile) => {
         return await apiPost(`/users/update-profile`, profile);
+    },
+    addDeviceToken: async (payload) => {
+        return await apiPost("/users/me/devices/sync", payload);
+    },
+    deleteDeviceToken: async (deviceId) => {
+        return await apiDelete(`/users/me/devices/${deviceId}`);
+    },
+    updateTimezone: async (timezone) => {
+        return await apiPatch(`/users/me/timezone`, {timezone: timezone});
     },
     fetchWaitlistResults: async (email) => {
         return await fetchFirestoreDoc(`waitlist/${email}`);

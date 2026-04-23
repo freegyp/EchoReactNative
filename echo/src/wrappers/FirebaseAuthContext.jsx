@@ -10,10 +10,14 @@ import React, {
 import {
     Alert,
     Platform,
+    AppState,
+    AppStateStatus,
 } from 'react-native';
 import Purchases from 'react-native-purchases';
 
 import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
+import * as Application from 'expo-application';
 import { DWELL_TASK_NAME } from '@/services/locationDwellTask';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -35,6 +39,8 @@ import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
 import { LoadingScreen } from '@/ui/screens/LoadingScreen';
 import { SignInScreen } from '@/ui/screens/SignInScreen';
+
+import { ProfileAPI } from '@/api';
 
 const firebaseConfig = {
     apiKey: "AIzaSyCvWATyVOBGTiI6I8cM-lD66ZdSNpL5ZNU",
@@ -59,6 +65,95 @@ export const FirebaseAuthContextProvider = (props) => {
     const [initializing, setInitializing] = useState(true);
     const [signedIn, setSignedIn] = useState(false);
     const [firebaseUser, setFirebaseUser] = useState(null);
+
+    const syncDeviceToken = useCallback(async () => {
+        try {
+        // 1. 获取稳定且唯一的设备 ID
+        let deviceId;
+        if (Platform.OS === 'android') {
+            deviceId = Application.getAndroidId();
+        } else {
+            deviceId = await Application.getIosIdForVendorAsync();
+        }
+        
+        if (!deviceId) throw new Error("Could not fetch Device ID");
+
+        // 2. 获取极其轻量的本地时区 (如 "America/Los_Angeles")
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+        // 3. 检查推送权限 (如果没有权限，直接退出，别去麻烦后端了)
+        const { status: existingStatus } = await Notifications.getPermissionsAsync();
+        let finalStatus = existingStatus;
+        if (existingStatus !== 'granted') {
+            const { status } = await Notifications.requestPermissionsAsync();
+            finalStatus = status;
+        }
+        if (finalStatus !== 'granted') {
+            console.log('[Device Sync] Push permission denied. Skipping sync.');
+            return;
+        }
+
+        // 4. 获取 Expo Push Token
+        // 注意：如果你是用 EAS Build 打包的，这里可能需要传入 projectId
+        // const projectId = Constants.expoConfig.extra.eas.projectId;
+        // const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
+        const tokenData = await Notifications.getExpoPushTokenAsync();
+        const expoPushToken = tokenData.data;
+
+        // 5. 【防抖核心】与本地缓存比对，没有变化就不要发网络请求
+        const cacheKey = `@device_sync_${deviceId}`;
+        const cachedData = await AsyncStorage.getItem(cacheKey);
+        const currentDataStr = JSON.stringify({ expoPushToken, timezone });
+        
+        if (cachedData === currentDataStr) {
+            console.log('[Device Sync] Data unchanged, resting quietly.');
+            return;
+        }
+
+        // 6. 数据有变，呼叫后端 API
+        await ProfileAPI.addDeviceToken({
+            device_id: String(deviceId),
+            expo_push_token: expoPushToken,
+            timezone: timezone
+        });
+
+        // 7. 同步成功，更新本地缓存，顺便把 deviceId 记下来供 Logout 使用
+        await AsyncStorage.setItem(cacheKey, currentDataStr);
+        await AsyncStorage.setItem('@current_device_id', String(deviceId));
+        console.log('[Device Sync] Successfully updated backend and cache.');
+
+        } catch (error) {
+        console.error('[Device Sync] Failed to sync device info:', error);
+        // 这里的错误可以选择静默吞掉，不弹窗打扰用户
+        }
+    }, []);
+
+    const removeDeviceToken = useCallback(async () => {
+        try {
+        // 1. 优先从缓存拿当前设备 ID，拿不到再调原生接口算一次
+        let deviceId = await AsyncStorage.getItem('@current_device_id');
+        if (!deviceId) {
+            deviceId = Platform.OS === 'android' 
+            ? Application.getAndroidId() 
+            : await Application.getIosIdForVendorAsync();
+        }
+
+        if (deviceId) {
+            // 2. 呼叫后端删除数据库里的记录
+            await ProfileAPI.deleteDeviceToken(String(deviceId));
+
+            console.log('Delete device token request successful.')
+            
+            // 3. 清理本地痕迹
+            await AsyncStorage.removeItem('@current_device_id');
+            await AsyncStorage.removeItem(`@device_sync_${deviceId}`);
+            console.log('[Device Sync] Device token purged on logout.');
+        }
+        } catch (error) {
+        console.error('[Device Sync] Failed to remove device token:', error);
+        // 哪怕这里网络失败了，也绝对不要阻止用户退出登录的流程
+        }
+    }, []);
 
     // 🟢 辅助函数：静默启动追踪 (仅在已有权限时)
     const silentStartTracking = useCallback(async () => {
@@ -109,7 +204,6 @@ export const FirebaseAuthContextProvider = (props) => {
 
             console.log("Firebase user: ", user);
 
-            // 👇 新增：静默获取最新 Token 并存入 AsyncStorage 兜底
             try {
                 const token = await getIdToken(user);
                 await AsyncStorage.setItem('echo_fallback_token', token);
@@ -119,18 +213,20 @@ export const FirebaseAuthContextProvider = (props) => {
             }
 
             await silentStartTracking();
+            await syncDeviceToken();
         } else {
             setSignedIn(false);
             setFirebaseUser(null);
 
-            // 👇 新增：用户登出时，务必销毁本地兜底 Token，防止安全泄露
             await AsyncStorage.removeItem('echo_fallback_token');
 
             await stopAndClearTracking();
         }
         setInitializing(false);
         console.log('handleAuthStateChanged', user);
-    }, [setSignedIn, setInitializing, setFirebaseUser, silentStartTracking, stopAndClearTracking,]);
+    }, [setSignedIn, setInitializing, setFirebaseUser, silentStartTracking, stopAndClearTracking, 
+        syncDeviceToken
+    ]);
 
     useEffect(() => {
         const subscriber = onIdTokenChanged(auth, handleAuthStateChanged);
@@ -138,11 +234,12 @@ export const FirebaseAuthContextProvider = (props) => {
     }, [handleAuthStateChanged]);
 
     const signOutFirebase = useCallback(async () => {
+        await removeDeviceToken();
         await signOut(auth);
         await GoogleSignin.signOut();
         await AsyncStorage.removeItem('echo_fallback_token');
         await stopAndClearTracking();
-    }, [stopAndClearTracking,]);
+    }, [stopAndClearTracking, removeDeviceToken,]);
 
     const createUserWithEmailAndPasswordFirebase = useCallback(async (email, password) => {
         await createUserWithEmailAndPassword(auth, email, password);
@@ -200,6 +297,38 @@ export const FirebaseAuthContextProvider = (props) => {
             })();
         }
     }, [firebaseUser,]);
+
+    // 用 useRef 记录 App 当前的状态
+    const appState = useRef(AppState.currentState);
+
+    // 🟢 新增：监听 App 唤醒，防抖执行设备同步
+    useEffect(() => {
+        const subscription = AppState.addEventListener('change', nextAppState => {
+            // 只要是从 'background' 或者 'inactive' 切到了 'active'
+            if (
+                appState.current.match(/inactive|background/) &&
+                nextAppState === 'active'
+            ) {
+                console.log('📱 [App State] App has come to the foreground!');
+                
+                // 只有当用户确实登录着的时候，才去触发同步
+                // 注意：这里需要依靠你现有的 signedIn 状态或者 firebaseUser 来判断
+                // 为了避免闭包陷阱拿到旧的 signedIn，推荐检查 firebaseUser（你可能需要在这个 useEffect 的依赖数组里处理好）
+                if (auth.currentUser) { 
+                     // 静默调用。因为你已经在 syncDeviceToken 里写了 AsyncStorage 比对逻辑
+                     // 如果时区没变、Token 没变，它就会打印一行 resting quietly 然后退出。不会浪费后端请求。
+                     syncDeviceToken();
+                }
+            }
+
+            appState.current = nextAppState;
+            console.log('📱 AppState', appState.current);
+        });
+
+        return () => {
+            subscription.remove();
+        };
+    }, [syncDeviceToken]); // 依赖数组
 
     const contextValue = useMemo(() => ({
         initializing,

@@ -9,8 +9,8 @@ import React, {
 } from "react";
 import {
   Alert,
-  // AsyncStorage,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { ProfileAPI } from '@/api';
 
@@ -102,6 +102,32 @@ export const RegInfoContextProvider = (props) => {
     }
   }, [firebaseUser]);
 
+  const syncUserTimezone = useCallback(async () => {
+    try {
+      if (!firebaseUser) return;
+
+      const currentTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (!currentTz) return;
+
+      const cachedTz = await AsyncStorage.getItem('@user_timezone');
+
+      if (currentTz === cachedTz) {
+        return;
+      }
+
+      await ProfileAPI.updateTimezone(currentTz);
+      await AsyncStorage.setItem('@user_timezone', currentTz);
+    } catch (error) {
+      console.error('[Timezone Sync] Local execution error', error);
+    }
+  }, [firebaseUser,]);
+
+  useEffect(() => {
+    if (firebaseUser) {
+      syncUserTimezone();
+    }
+  }, [firebaseUser, syncUserTimezone,]);
+
   useEffect(() => {
     if (profile && profile.subscription_tier) {
       setSubscriptionMarked(true);
@@ -148,7 +174,7 @@ export const RegInfoContextProvider = (props) => {
   return (
     <RegInfoContext.Provider value={contextValue}>
       {
-        profile ? (
+        profile?.nickname ? (
           profile.account_status === 'BANNED' ? <BannedScreen /> : props.children
         ) : (
           waitlistChecked ? <RegistrationScreen /> : <LoadingScreen />

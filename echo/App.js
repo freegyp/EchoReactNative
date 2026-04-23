@@ -21,6 +21,7 @@ import { JournalsContextProvider } from '@/wrappers/JournalsContext';
 import { ContactsContextProvider } from '@/wrappers/ContactsContext'
 import { UpdateCheckHelper } from '@/wrappers/UpdateCheckHelper';
 import { OnboardingHelper } from '@/wrappers/OnboardingHelper';
+import { NotificationContextProvider } from '@/wrappers/NotificationContext';
 import { StageName } from '@/constants';
 
 GoogleSignin.configure({
@@ -36,43 +37,21 @@ Notifications.setNotificationHandler({
   }),
 });
 
-async function clearAllNotifications() {
-  try {
-    // 🗑️ 移除通知栏里所有属于你 App 的通知
-    await Notifications.dismissAllNotificationsAsync();
+// async function clearAllNotifications() {
+//   try {
+//     // 🗑️ 移除通知栏里所有属于你 App 的通知
+//     await Notifications.dismissAllNotificationsAsync();
     
-    // 🔴 顺手把 App 图标上的小红点数字清零
-    await Notifications.setBadgeCountAsync(0);
+//     // 🔴 顺手把 App 图标上的小红点数字清零
+//     await Notifications.setBadgeCountAsync(0);
     
-    console.log("✅ All notifications cleared & badge reset.");
-  } catch (error) {
-    console.error("❌ Failed to clear notifications:", error);
-  }
-}
+//     console.log("✅ All notifications cleared & badge reset.");
+//   } catch (error) {
+//     console.error("❌ Failed to clear notifications:", error);
+//   }
+// }
 
 export default function App() {
-  const [channels, setChannels] = useState([]);
-  const [notification, setNotification] = useState(undefined);
-
-  useEffect(() => {
-    if (Platform.OS === 'android') {
-      Notifications.getNotificationChannelsAsync().then(value => setChannels(value ?? []));
-    }
-    const notificationListener = Notifications.addNotificationReceivedListener(notification => {
-      setNotification(notification);
-    });
-
-    const responseListener = Notifications.addNotificationResponseReceivedListener(response => {
-      console.log(response);
-    });
-
-    clearAllNotifications();
-
-    return () => {
-      notificationListener.remove();
-      responseListener.remove();
-    };
-  }, []);
 
   useEffect(() => {
     Purchases.setLogLevel(LOG_LEVEL.VERBOSE);
@@ -93,23 +72,25 @@ export default function App() {
       <SafeAreaProvider>
         <UpdateCheckHelper>
           <OnboardingHelper>
-            <FirebaseAuthContextProvider>
-              <SignalsContextProvider>
-                <RegInfoContextProvider>
-                  <ContactsContextProvider>
-                    <CoachContextProvider>
-                      <SeekContextProvider>
-                        <JournalsContextProvider>
-                          <NavigationContainer>
-                            <MainStack />
-                          </NavigationContainer>
-                        </JournalsContextProvider>
-                      </SeekContextProvider>
-                    </CoachContextProvider>
-                  </ContactsContextProvider>
-                </RegInfoContextProvider>
-              </SignalsContextProvider>
-            </FirebaseAuthContextProvider>
+            <NotificationContextProvider>
+              <FirebaseAuthContextProvider>
+                <SignalsContextProvider>
+                  <RegInfoContextProvider>
+                    <ContactsContextProvider>
+                      <CoachContextProvider>
+                        <SeekContextProvider>
+                          <JournalsContextProvider>
+                            <NavigationContainer>
+                              <MainStack />
+                            </NavigationContainer>
+                          </JournalsContextProvider>
+                        </SeekContextProvider>
+                      </CoachContextProvider>
+                    </ContactsContextProvider>
+                  </RegInfoContextProvider>
+                </SignalsContextProvider>
+              </FirebaseAuthContextProvider>
+            </NotificationContextProvider>
           </OnboardingHelper>
         </UpdateCheckHelper>
       </SafeAreaProvider>
