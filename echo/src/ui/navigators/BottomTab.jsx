@@ -133,6 +133,8 @@ const GlobalHeader = ({ title, routeName, onOpenProfile }) => {
 };
 
 const CustomTabBar = ({ state, descriptors, navigation }) => {
+  const { setIsDismissed } = useOracleContext();
+
   return (
     <View style={styles.tabBar}>
       {state.routes.map((route, index) => {
@@ -143,7 +145,12 @@ const CustomTabBar = ({ state, descriptors, navigation }) => {
 
         const onPress = () => {
           const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!isFocused && !event.defaultPrevented) navigation.navigate(route.name);
+          if (!isFocused && !event.defaultPrevented) {
+            if (route.name === "Journal") {
+              setIsDismissed(true);
+            }
+            navigation.navigate(route.name);
+          }
         };
 
         const iconElement = Icon ? Icon({
