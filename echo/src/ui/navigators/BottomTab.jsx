@@ -24,6 +24,7 @@ import { THEME } from '@/constants';
 
 // 👑 引入独立出来的 Oracle Context
 import { OracleContextProvider, useOracleContext } from '@/wrappers/OracleContext';
+import { useNotificationContext } from '@/wrappers/NotificationContext';
 
 const Tab = createBottomTabNavigator();
 
@@ -90,6 +91,7 @@ const BreathingAuraIcon = ({ hasPlayed, isActive, isLoading, onPress }) => {
 
 // --- 全局通用 Header ---
 const GlobalHeader = ({ title, routeName, onOpenProfile }) => {
+  const { lastResponse, clearAllNotificationStates } = useNotificationContext();
   const { hasPlayedOracle, isDismissed, setIsDismissed, isOracleLoading } = useOracleContext();
   const navigation = useNavigation();
 
@@ -106,6 +108,25 @@ const GlobalHeader = ({ title, routeName, onOpenProfile }) => {
     // 无论目前在哪个 tab，点击该图标都跳转到 Journal
     navigation.navigate('Journal');
   }, [hasPlayedOracle, setIsDismissed, navigation]);
+
+  useEffect(() => {
+    if (lastResponse) {
+        // 1. 提取通知的内容
+        const triggerTitle = "A quiet space awaits.";
+        const content = lastResponse.notification.request.content;
+
+        // 2. 识别是否是那个“催促打卡”的通知
+        if (content.title === triggerTitle) {
+            console.log("🚀 检测到打卡通知点击，正在开启 Oracle...");
+            
+            // 执行你定义的函数
+            handleOpenOracle();
+
+            // 3. 极其重要：处理完后立刻清空状态，防止组件重绘时重复触发
+            clearAllNotificationStates();
+        }
+    }
+}, [lastResponse, handleOpenOracle, clearAllNotificationStates]);
 
   return (
     <View style={styles.headerSafeArea}>

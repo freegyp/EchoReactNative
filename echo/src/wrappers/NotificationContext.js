@@ -6,6 +6,7 @@ export const NotificationContext = createContext(null);
 
 export const NotificationContextProvider = ({ children }) => {
     const [notification, setNotification] = useState(null);
+    const [lastResponse, setLastResponse] = useState(null);
 
     useEffect(() => {
         // 你原本 App.js 里的清理逻辑
@@ -27,7 +28,7 @@ export const NotificationContextProvider = ({ children }) => {
         // 监听用户点击了推送
         const responseListener = Notifications.addNotificationResponseReceivedListener(response => {
             console.log("User tapped notification:", response);
-            // 你也可以把 response 存进 state，方便路由跳转
+            setLastResponse(response); 
         });
 
         return () => {
@@ -37,10 +38,17 @@ export const NotificationContextProvider = ({ children }) => {
     }, []);
 
     // 提供一个手动清空通知的方法给全局使用
-    const clearCurrentNotification = () => setNotification(null);
+    const clearAllNotificationStates = () => {
+        setNotification(null);
+        setLastResponse(null);
+    };
 
     return (
-        <NotificationContext.Provider value={{ notification, clearCurrentNotification }}>
+        <NotificationContext.Provider value={{ 
+            notification, 
+            lastResponse, 
+            clearAllNotificationStates 
+        }}>
             {children}
         </NotificationContext.Provider>
     );
