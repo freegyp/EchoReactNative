@@ -18,9 +18,12 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import { useContactsContext } from '@/wrappers/ContactsContext';
+// 👑 引入 RegInfoContext
+import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 
 // --- Reanimated & BlurView Imports ---
-import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
+// 👑 确保引入 ZoomIn 动画
+import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout, ZoomIn } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 
 import { THEME } from '@/constants';
@@ -37,24 +40,7 @@ const styles = StyleSheet.create({
     labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
     dateText: { fontSize: 10, color: THEME.colors.text_secondary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
     monoText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: THEME.colors.text_secondary },
-    // Seek Screen Specifics
-    searchBoxContainer: { position: 'relative' },
-    searchInput: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.border, borderRadius: 24, padding: 20, fontSize: 18, color: THEME.colors.text_primary, minHeight: 120, textAlignVertical: 'top' },
-    searchBtn: { position: 'absolute', bottom: 16, right: 16, padding: 12, borderRadius: 24 },
-    searchBtnActive: { backgroundColor: THEME.colors.accent_bg, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
-    searchBtnInactive: { backgroundColor: '#f5f5f4' },
-    processingContainer: { paddingVertical: 48, alignItems: 'center', justifyContent: 'center' },
-    processingTitle: { fontSize: 20, fontWeight: 'bold', color: THEME.colors.text_primary, marginBottom: 8 },
-    resultsContainer: { marginTop: 8 },
-    card: { backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 24, padding: 20, marginBottom: 16 },
-    cardHeader: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 16 },
-    avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-    avatarText: { fontSize: 24, fontWeight: 'bold' },
-    cardHeaderText: { flex: 1 },
-    cardTitle: { fontSize: 18, fontWeight: 'bold', color: THEME.colors.text_primary },
-    cardSubtitle: { fontSize: 12, fontWeight: '500', color: THEME.colors.text_secondary },
-    matchReasonBox: { backgroundColor: '#fff7ed', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#ffedd5' },
-    matchReasonText: { fontSize: 14, color: THEME.colors.text_primary, fontStyle: 'italic', lineHeight: 22 },
+    
     // --- Connections (Links) Screen Specifics ---
     connectionCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 24, padding: 20, marginBottom: 16 },
     linkIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center' },
@@ -84,37 +70,41 @@ const styles = StyleSheet.create({
     confirmResonanceBtnText: { fontSize: 16, fontWeight: 'bold', color: '#fff' },
     closeBtn: { width: '100%', height: 56, borderRadius: 28, borderWidth: 2, borderColor: '#e7e5e4', alignItems: 'center', justifyContent: 'center', marginTop: 16, marginBottom: 32 },
     closeBtnText: { fontSize: 16, fontWeight: 'bold', color: '#78716c' },
-});
 
-const MOCK_CONNECTIONS = [
-  { 
-    id: 101, name: "Candidate_E ✨", role: "Biology · Research", textColor: "#059669", bgColor: "#ecfdf5", 
-    icebreaker: "Ask her about the thesis she's writing on circadian rhythms. She loves talking about sleep science.", 
-    isConfirmed: true,
-    links: [
-      { id: 'l1', platform: "WhatsApp", handle: "+1 (757) 555-0199", icon: MessageSquare, iconColor: THEME.colors.whatsapp, iconBg: THEME.colors.whatsapp_bg },
-      { id: 'l2', platform: "Instagram", handle: "@cand_e_sci", icon: Camera, iconColor: THEME.colors.instagram, iconBg: THEME.colors.instagram_bg },
-      { id: 'l3', platform: "Email", handle: "e.research@uni.edu", icon: Mail, iconColor: THEME.colors.email, iconBg: THEME.colors.email_bg }
-    ] 
-  },
-  { 
-    id: 102, name: "Silent Reader", role: "Literature · Coffee", textColor: "#2563eb", bgColor: "#eff6ff", 
-    icebreaker: "Ask them what book kept them up until 3 AM recently.", 
-    isConfirmed: false,
-    links: [] 
-  }
-];
+    // 👑 新增：毛玻璃结界样式
+    blockOverlay: { 
+      ...StyleSheet.absoluteFillObject, 
+      zIndex: 50, 
+      alignItems: 'center', 
+      justifyContent: 'center',
+      backgroundColor: 'rgba(250, 249, 246, 0.4)' 
+    },
+    blockCard: {
+      width: '80%',
+      backgroundColor: '#fff',
+      padding: 32,
+      borderRadius: 32,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: THEME.colors.border,
+      shadowColor: THEME.colors.accent,
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.1,
+      shadowRadius: 24,
+      elevation: 10,
+    },
+    blockTitle: { fontSize: 20, fontWeight: 'bold', color: THEME.colors.text_primary, marginTop: 16, marginBottom: 8 },
+    blockSubtitle: { fontSize: 13, color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 20, marginBottom: 24 },
+    blockBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: THEME.colors.bg_contrast, paddingHorizontal: 24, paddingVertical: 14, borderRadius: 24 },
+    blockBtnText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+});
 
 export const ConnectionsScreen = () => {
   const [selectedUser, setSelectedUser] = useState(null);
-  // const [connections, setConnections] = useState(MOCK_CONNECTIONS);
-
+  
   const { contacts, listContacts, acceptContact, } = useContactsContext();
-
-  // const handleConfirm = (id) => {
-  //   // setConnections(prev => prev.map(c => c.id === id ? { ...c, isConfirmed: true } : c));
-  //   // setSelectedUser(prev => ({ ...prev, isConfirmed: true }));
-  // };
+  // 👑 引入用户信息状态
+  const { isCompletenessLoaded, isPersonalInfoComplete, openGlobalMendModal } = useRegInfoContext();
 
   const connections = useMemo(() => {
     if (!contacts || (!contacts.pending_received && !contacts.pending_sent && !contacts.matched)) return [];
@@ -135,14 +125,49 @@ export const ConnectionsScreen = () => {
           role: contact.role.join(' . ') // 用 " . " 连接
         };
       }
-      // 如果本来就是字符串或者没有 role，直接返回原对象
       return contact;
     });
   }, [contacts]);
 
   return (
-    <View style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
-      <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
+    <View style={styles.container}>
+      
+      {/* 👑 拦截逻辑：加载中 */}
+      {!isCompletenessLoaded && (
+        <View style={[styles.blockOverlay, { backgroundColor: THEME.colors.bg_paper }]}>
+          <ActivityIndicator size="large" color={THEME.colors.accent} />
+        </View>
+      )}
+
+      {/* 👑 拦截逻辑：资料不完整结界 */}
+      {isCompletenessLoaded && !isPersonalInfoComplete && (
+        <Animated.View entering={FadeIn} style={styles.blockOverlay}>
+          <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFillObject} />
+          <Animated.View entering={ZoomIn.springify().damping(20)} style={styles.blockCard}>
+            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#fff7ed', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+              <Lock size={28} color={THEME.colors.accent} />
+            </View>
+            <Text style={styles.blockTitle}>Echoes Silenced</Text>
+            <Text style={styles.blockSubtitle}>To hear the whispers of your connections, you must first mend your own archive.</Text>
+            
+            <TouchableOpacity 
+              style={styles.blockBtn} 
+              onPress={openGlobalMendModal} 
+              activeOpacity={0.8}
+            >
+              <Wand2 size={16} color="#fff" />
+              <Text style={styles.blockBtnText}>Mend the Archive</Text>
+            </TouchableOpacity>
+          </Animated.View>
+        </Animated.View>
+      )}
+
+      {/* 👑 控制 ScrollView 在结界下不可滚动 */}
+      <ScrollView 
+        style={styles.screenContainer} 
+        contentContainerStyle={styles.screenContent}
+        scrollEnabled={isPersonalInfoComplete}
+      >
         <View style={styles.labelRow}>
           <Users size={14} color={THEME.colors.text_secondary} />
           <Text style={styles.monoText}>{connections.length} Active Links</Text>

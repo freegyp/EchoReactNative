@@ -59,6 +59,15 @@ export const ProfileAPI = {
     getGraphTraits: async () => {
         return await apiGet('/users/profile-tags');
     },
+    getGraphCompleteness: async () => {
+        return await apiGet('/users/graph-completeness');
+    },
+    getQuickMendQuestion: async () => {
+        return await apiGet('/users/quick-mend-question');
+    },
+    submitQuickMendAnswer: async (payload) => {
+        return await apiPost('/users/quick-mend', payload);
+    },
     subscribeToCurrentUserLinks: (userId, onData) => subscribeToFirestoreCollection(`Profiles/${userId}/UserLinks`, {onData: onData}),
     createOrUpdateUserLink: async (socialLink) => {
         return await apiPost(`/users/links`, socialLink);

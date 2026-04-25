@@ -175,6 +175,33 @@ const styles = StyleSheet.create({
     bcIgBtnText: { color: '#2A1D16', fontSize: 13, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1 },
     dismissBtn: { alignItems: 'center', paddingVertical: 16 },
     dismissBtnText: { color: 'rgba(255, 255, 255, 0.3)', fontSize: 10, fontWeight: 'bold', letterSpacing: 1, textTransform: 'uppercase' },
+
+    // 👑 新增：毛玻璃结界相关的样式
+    blockOverlay: { 
+      ...StyleSheet.absoluteFillObject, 
+      zIndex: 50, 
+      alignItems: 'center', 
+      justifyContent: 'center',
+      backgroundColor: 'rgba(250, 249, 246, 0.4)' // 极浅的纸色遮罩，配合 BlurView
+    },
+    blockCard: {
+      width: '80%',
+      backgroundColor: '#fff',
+      padding: 32,
+      borderRadius: 32,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: THEME.colors.border,
+      shadowColor: THEME.colors.accent,
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.1,
+      shadowRadius: 24,
+      elevation: 10,
+    },
+    blockTitle: { fontSize: 20, fontWeight: 'bold', color: THEME.colors.text_primary, marginTop: 16, marginBottom: 8 },
+    blockSubtitle: { fontSize: 13, color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 20, marginBottom: 24 },
+    blockBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: THEME.colors.bg_contrast, paddingHorizontal: 24, paddingVertical: 14, borderRadius: 24 },
+    blockBtnText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
 });
 
 const { width } = Dimensions.get('window');
@@ -341,7 +368,12 @@ export const SignalLostModal = ({ isOpen, onClose }) => {
 
 export const SeekScreen = () => {
     const [query, setQuery] = useState('');
-    const { profile } = useRegInfoContext();
+    const { 
+      profile, 
+      isCompletenessLoaded, 
+      isPersonalInfoComplete, 
+      openGlobalMendModal 
+    } = useRegInfoContext();
     const { 
       parsedIntents:extractedTags, step, setStep, 
       initiateSearchIntentProcessing, resetSeek,
@@ -407,191 +439,219 @@ export const SeekScreen = () => {
     }, [sendSparkToContact, setSparkedIds,]);
   
     return (
-      <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
-        <View style={styles.section}>
-          <View style={styles.flexBetween}>
-            <View style={styles.labelRow}>
-              <BrainCircuit size={14} color={THEME.colors.accent} />
-              <Text style={styles.labelText}>I'm looking for...</Text>
-            </View>
-            <TouchableOpacity 
-              onPress={onOpenStore} 
-              style={[styles.creditsBadge, credits <= 0 && {borderColor: '#fca5a5'}]}
-              activeOpacity={0.8}
-            >
-              <Star size={14} color="#fbbf24" fill="#fbbf24" />
-              <Text style={[styles.creditsText, credits <= 0 && {color: '#ef4444'}]}>{credits} Credits</Text>
-            </TouchableOpacity>
+      <View style={styles.container}>
+        {/* 👑 拦截逻辑：加载中 */}
+        {!isCompletenessLoaded && (
+          <View style={[styles.blockOverlay, { backgroundColor: THEME.colors.bg_paper }]}>
+            <ActivityIndicator size="large" color={THEME.colors.accent} />
           </View>
+        )}
 
-          <View style={styles.searchBoxContainer}>
-            <TextInput 
-              value={query} 
-              onChangeText={setQuery}
-              editable={step === 'idle' || step === 'confirming'}
-              placeholder="e.g. A blonde girl to bike to the museum..." 
-              placeholderTextColor={THEME.colors.text_disabled}
-              multiline 
-              style={[
-                styles.searchInput,
-                step === 'confirming' && { borderColor: THEME.colors.border },
-                (step !== 'idle' && step !== 'confirming') && { opacity: 0.6, backgroundColor: THEME.colors.bg_disabled }
-              ]}
-            />
-            {step === 'idle' && (
-              <TouchableOpacity 
-                onPress={handleExtract} 
-                disabled={!query.trim()}
-                style={[styles.searchBtn, query.trim() ? styles.searchBtnActive : styles.searchBtnInactive]}
-              >
-                <Sparkles size={20} color={query.trim() ? "#fff" : THEME.colors.text_disabled} strokeWidth={2.5} />
+        {/* 👑 拦截逻辑：资料不完整结界 */}
+        {isCompletenessLoaded && !isPersonalInfoComplete && (
+          <Animated.View entering={FadeIn} style={styles.blockOverlay}>
+            <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFillObject} />
+            <Animated.View entering={ZoomIn.springify().damping(20)} style={styles.blockCard}>
+              <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#fff7ed', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+                <Lock size={28} color={THEME.colors.accent} />
+              </View>
+              <Text style={styles.blockTitle}>Access Restricted</Text>
+              <Text style={styles.blockSubtitle}>To seek resonant frequencies in the void, you must first leave a fragment of yourself.</Text>
+              
+              <TouchableOpacity style={styles.blockBtn} onPress={openGlobalMendModal} activeOpacity={0.8}>
+                <Wand2 size={16} color="#fff" />
+                <Text style={styles.blockBtnText}>Mend the Archive</Text>
               </TouchableOpacity>
-            )}
-          </View>
-        </View>
-  
-        {/* Parsing State */}
-        {step === 'parsing' && (
-          <Animated.View entering={FadeInDown} exiting={FadeOut} style={styles.processingContainer}>
-            <ActivityIndicator size="large" color={THEME.colors.accent} style={{marginBottom: 16}} />
-            <Text style={styles.processingTitle}>Analyzing your thought...</Text>
-            <Text style={styles.processingSubtitle}>Extracting core traits and intents</Text>
+            </Animated.View>
           </Animated.View>
         )}
-  
-        {/* Confirming State */}
-        {step === 'confirming' && (
-          <Animated.View entering={FadeInDown} exiting={FadeOutDown} style={styles.confirmingContainer}>
-            <View style={styles.confirmingCard}>
-              {/* 3. 根据有无错误进行条件渲染 */}
-              {extractError ? (
-                <View style={styles.errorContainer}>
-                  <View style={styles.errorIconWrapper}>
-                    <Shield size={28} color="#f87171" />
-                  </View>
-                  <Text style={styles.errorTitle}>Signal Extraction Failed</Text>
-                  <Text style={styles.errorMessage}>{extractError}</Text>
-                  <TouchableOpacity 
-                    onPress={resetSeek} 
-                    style={styles.primaryButton}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.primaryButtonText}>Edit Input</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <View>
-                  <View style={styles.labelRow}>
-                    <CheckCircle size={18} color={THEME.colors.accent} />
-                    <Text style={styles.confirmingTitle}>Echo extracted these signals:</Text>
-                  </View>
-                  <View style={styles.extractedTagsContainer}>
-                    {extractedTags.map((tag, i) => (
-                      <Animated.View key={i} style={styles.extractedTag} entering={FadeIn} exiting={FadeOut}>
-                        <Text style={styles.extractedTagText}>{tag.display_label}</Text>
-                        <TouchableOpacity onPress={() => handleRemoveTag(tag)} style={styles.removeTagBtn} activeOpacity={0.6}>
-                          <X size={14} color="#9a3412" style={{opacity: 0.5}} />
-                        </TouchableOpacity>
-                      </Animated.View>
-                    ))}
-                    {extractedTags.length === 0 && (
-                      <Text style={styles.emptyTagsText}>No signals left. Please edit input.</Text>
-                    )}
-                  </View>
-                  <View style={styles.confirmingActions}>
-                    <TouchableOpacity onPress={() => setStep('idle')} style={styles.editInputBtn} activeOpacity={0.7}>
-                      <Text style={styles.editInputBtnText}>Edit Input</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={handleConfirmSearch} style={styles.confirmSearchBtn} activeOpacity={0.8}>
-                      <Search size={18} color="#fff" />
-                      <Text style={styles.confirmSearchBtnText}>Confirm & Seek</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
+
+        <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
+          <View style={styles.section}>
+            <View style={styles.flexBetween}>
+              <View style={styles.labelRow}>
+                <BrainCircuit size={14} color={THEME.colors.accent} />
+                <Text style={styles.labelText}>I'm looking for...</Text>
+              </View>
+              <TouchableOpacity 
+                onPress={onOpenStore} 
+                style={[styles.creditsBadge, credits <= 0 && {borderColor: '#fca5a5'}]}
+                activeOpacity={0.8}
+              >
+                <Star size={14} color="#fbbf24" fill="#fbbf24" />
+                <Text style={[styles.creditsText, credits <= 0 && {color: '#ef4444'}]}>{credits} Credits</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.searchBoxContainer}>
+              <TextInput 
+                value={query} 
+                onChangeText={setQuery}
+                editable={step === 'idle' || step === 'confirming'}
+                placeholder="e.g. A blonde girl to bike to the museum..." 
+                placeholderTextColor={THEME.colors.text_disabled}
+                multiline 
+                style={[
+                  styles.searchInput,
+                  step === 'confirming' && { borderColor: THEME.colors.border },
+                  (step !== 'idle' && step !== 'confirming') && { opacity: 0.6, backgroundColor: THEME.colors.bg_disabled }
+                ]}
+              />
+              {step === 'idle' && (
+                <TouchableOpacity 
+                  onPress={handleExtract} 
+                  disabled={!query.trim()}
+                  style={[styles.searchBtn, query.trim() ? styles.searchBtnActive : styles.searchBtnInactive]}
+                >
+                  <Sparkles size={20} color={query.trim() ? "#fff" : THEME.colors.text_disabled} strokeWidth={2.5} />
+                </TouchableOpacity>
               )}
             </View>
-          </Animated.View>
-        )}
-  
-        {/* Searching State */}
-        {step === 'searching' && (
-          <Animated.View entering={FadeInDown} exiting={FadeOut} style={styles.processingContainer}>
-            <View style={styles.searchingIconWrapper}>
-              <View style={styles.searchingOrb} />
-              <Animated.View style={animatedBounceStyle}>
-                <Search size={40} color={THEME.colors.accent} strokeWidth={2.5} />
-              </Animated.View>
-            </View>
-            <Text style={styles.processingTitle}>Searching Soul Map...</Text>
-            <Text style={styles.processingSubtitle}>Finding resonances matching your signals</Text>
-          </Animated.View>
-        )}
-
-        {/* --- NEW: Signal Lost / Void State --- */}
-        {step === 'no_results' && (
-          <Animated.View entering={FadeInDown.springify()} style={styles.lostCard}>
-            <View style={styles.lostIconBox}>
-              <Scan size={36} color={THEME.colors.accent} />
-            </View>
-            <Text style={styles.lostTitle}>Signal Lost in the Void</Text>
-            <Text style={styles.lostSubtitle}>There is no entry matching the extracted signals. Why not share Echo to more friends and contacts?</Text>
-            <View style={styles.btnGroup}>
-                <TouchableOpacity style={styles.shareBtn} onPress={() => setShowAnomalyModal(true)} activeOpacity={0.8}>
-                    <Share2 size={18} color="#fff" />
-                    <Text style={styles.shareBtnText}>Share Echo</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.modifyBtn} onPress={handleReset}>
-                    <Text style={styles.modifyBtnText}>Modify Search</Text>
-                </TouchableOpacity>
-            </View>
-          </Animated.View>
-        )}
-  
-        {/* Results State */}
-        {step === 'results' && (
-          <Animated.View entering={FadeInDown} style={styles.resultsContainer}>
-            <View style={[styles.flexBetween, {marginBottom: 12}]}>
-              <Text style={styles.labelText}>Matched Entities</Text>
-              <TouchableOpacity onPress={handleReset}>
-                <Text style={styles.newSearchText}>New Search</Text>
-              </TouchableOpacity>
-            </View>
-            {searchedCandidates.map((c) => {
-              const isSparked = sparkedIds.includes(c.id);
-              return (
-                <View key={c.id} style={styles.card}>
-                  <View style={[styles.flexBetween, { marginBottom: 16, alignItems: 'flex-start' }]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-                      <View style={[styles.avatar, {backgroundColor: c.bgColor}]}>
-                        <Text style={[styles.avatarText, {color: c.textColor}]}>{c.name.substring(0,1)}</Text>
-                      </View>
-                      <View style={styles.cardHeaderText}>
-                        <Text style={styles.cardTitle}>{c.name}</Text>
-                        <Text style={styles.cardSubtitle}>{c.role}</Text>
-                      </View>
+          </View>
+    
+          {/* Parsing State */}
+          {step === 'parsing' && (
+            <Animated.View entering={FadeInDown} exiting={FadeOut} style={styles.processingContainer}>
+              <ActivityIndicator size="large" color={THEME.colors.accent} style={{marginBottom: 16}} />
+              <Text style={styles.processingTitle}>Analyzing your thought...</Text>
+              <Text style={styles.processingSubtitle}>Extracting core traits and intents</Text>
+            </Animated.View>
+          )}
+    
+          {/* Confirming State */}
+          {step === 'confirming' && (
+            <Animated.View entering={FadeInDown} exiting={FadeOutDown} style={styles.confirmingContainer}>
+              <View style={styles.confirmingCard}>
+                {/* 3. 根据有无错误进行条件渲染 */}
+                {extractError ? (
+                  <View style={styles.errorContainer}>
+                    <View style={styles.errorIconWrapper}>
+                      <Shield size={28} color="#f87171" />
                     </View>
+                    <Text style={styles.errorTitle}>Signal Extraction Failed</Text>
+                    <Text style={styles.errorMessage}>{extractError}</Text>
                     <TouchableOpacity 
-                      onPress={() => handleSpark(c.id, {name: c.name, role: c.role, textColor: c.textColor, bgColor: c.bgColor})}
-                      disabled={isSparked}
-                      style={[styles.sparkBtn, isSparked ? styles.sparkBtnDisabled : styles.sparkBtnActive]}
+                      onPress={resetSeek} 
+                      style={styles.primaryButton}
                       activeOpacity={0.8}
                     >
-                      <Zap size={14} color={isSparked ? THEME.colors.text_disabled : '#fff'} />
-                      <Text style={[styles.sparkBtnText, isSparked && styles.sparkBtnTextDisabled]}>
-                        {isSparked ? 'Sparked' : 'Spark'}
-                      </Text>
+                      <Text style={styles.primaryButtonText}>Edit Input</Text>
                     </TouchableOpacity>
                   </View>
-                  <View style={styles.matchReasonBox}>
-                    <Text style={styles.matchReasonText}>"{c.description}"</Text>
+                ) : (
+                  <View>
+                    <View style={styles.labelRow}>
+                      <CheckCircle size={18} color={THEME.colors.accent} />
+                      <Text style={styles.confirmingTitle}>Echo extracted these signals:</Text>
+                    </View>
+                    <View style={styles.extractedTagsContainer}>
+                      {extractedTags.map((tag, i) => (
+                        <Animated.View key={i} style={styles.extractedTag} entering={FadeIn} exiting={FadeOut}>
+                          <Text style={styles.extractedTagText}>{tag.display_label}</Text>
+                          <TouchableOpacity onPress={() => handleRemoveTag(tag)} style={styles.removeTagBtn} activeOpacity={0.6}>
+                            <X size={14} color="#9a3412" style={{opacity: 0.5}} />
+                          </TouchableOpacity>
+                        </Animated.View>
+                      ))}
+                      {extractedTags.length === 0 && (
+                        <Text style={styles.emptyTagsText}>No signals left. Please edit input.</Text>
+                      )}
+                    </View>
+                    <View style={styles.confirmingActions}>
+                      <TouchableOpacity onPress={() => setStep('idle')} style={styles.editInputBtn} activeOpacity={0.7}>
+                        <Text style={styles.editInputBtnText}>Edit Input</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={handleConfirmSearch} style={styles.confirmSearchBtn} activeOpacity={0.8}>
+                        <Search size={18} color="#fff" />
+                        <Text style={styles.confirmSearchBtnText}>Confirm & Seek</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                </View>
-              );
-            })}
-          </Animated.View>
-        )}
+                )}
+              </View>
+            </Animated.View>
+          )}
+    
+          {/* Searching State */}
+          {step === 'searching' && (
+            <Animated.View entering={FadeInDown} exiting={FadeOut} style={styles.processingContainer}>
+              <View style={styles.searchingIconWrapper}>
+                <View style={styles.searchingOrb} />
+                <Animated.View style={animatedBounceStyle}>
+                  <Search size={40} color={THEME.colors.accent} strokeWidth={2.5} />
+                </Animated.View>
+              </View>
+              <Text style={styles.processingTitle}>Searching Soul Map...</Text>
+              <Text style={styles.processingSubtitle}>Finding resonances matching your signals</Text>
+            </Animated.View>
+          )}
 
-        <SignalLostModal isOpen={showAnomalyModal} onClose={() => setShowAnomalyModal(false)} />
-      </ScrollView>
+          {/* --- NEW: Signal Lost / Void State --- */}
+          {step === 'no_results' && (
+            <Animated.View entering={FadeInDown.springify()} style={styles.lostCard}>
+              <View style={styles.lostIconBox}>
+                <Scan size={36} color={THEME.colors.accent} />
+              </View>
+              <Text style={styles.lostTitle}>Signal Lost in the Void</Text>
+              <Text style={styles.lostSubtitle}>There is no entry matching the extracted signals. Why not share Echo to more friends and contacts?</Text>
+              <View style={styles.btnGroup}>
+                  <TouchableOpacity style={styles.shareBtn} onPress={() => setShowAnomalyModal(true)} activeOpacity={0.8}>
+                      <Share2 size={18} color="#fff" />
+                      <Text style={styles.shareBtnText}>Share Echo</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.modifyBtn} onPress={handleReset}>
+                      <Text style={styles.modifyBtnText}>Modify Search</Text>
+                  </TouchableOpacity>
+              </View>
+            </Animated.View>
+          )}
+    
+          {/* Results State */}
+          {step === 'results' && (
+            <Animated.View entering={FadeInDown} style={styles.resultsContainer}>
+              <View style={[styles.flexBetween, {marginBottom: 12}]}>
+                <Text style={styles.labelText}>Matched Entities</Text>
+                <TouchableOpacity onPress={handleReset}>
+                  <Text style={styles.newSearchText}>New Search</Text>
+                </TouchableOpacity>
+              </View>
+              {searchedCandidates.map((c) => {
+                const isSparked = sparkedIds.includes(c.id);
+                return (
+                  <View key={c.id} style={styles.card}>
+                    <View style={[styles.flexBetween, { marginBottom: 16, alignItems: 'flex-start' }]}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                        <View style={[styles.avatar, {backgroundColor: c.bgColor}]}>
+                          <Text style={[styles.avatarText, {color: c.textColor}]}>{c.name.substring(0,1)}</Text>
+                        </View>
+                        <View style={styles.cardHeaderText}>
+                          <Text style={styles.cardTitle}>{c.name}</Text>
+                          <Text style={styles.cardSubtitle}>{c.role}</Text>
+                        </View>
+                      </View>
+                      <TouchableOpacity 
+                        onPress={() => handleSpark(c.id, {name: c.name, role: c.role, textColor: c.textColor, bgColor: c.bgColor})}
+                        disabled={isSparked}
+                        style={[styles.sparkBtn, isSparked ? styles.sparkBtnDisabled : styles.sparkBtnActive]}
+                        activeOpacity={0.8}
+                      >
+                        <Zap size={14} color={isSparked ? THEME.colors.text_disabled : '#fff'} />
+                        <Text style={[styles.sparkBtnText, isSparked && styles.sparkBtnTextDisabled]}>
+                          {isSparked ? 'Sparked' : 'Spark'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                    <View style={styles.matchReasonBox}>
+                      <Text style={styles.matchReasonText}>"{c.description}"</Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </Animated.View>
+          )}
+
+          <SignalLostModal isOpen={showAnomalyModal} onClose={() => setShowAnomalyModal(false)} />
+        </ScrollView>
+      </View>
     );
   };

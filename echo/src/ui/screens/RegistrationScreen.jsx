@@ -81,6 +81,9 @@ const styles = StyleSheet.create({
   obNextBtnText: { fontSize: 18, fontWeight: 'bold', color: '#fff' },
   disabledBtn: { backgroundColor: THEME.colors.bg_disabled },
   disabledBtnText: { color: THEME.colors.text_disabled },
+
+  skipBtn: { backgroundColor: 'transparent', borderWidth: 2, borderColor: THEME.colors.border },
+  skipBtnText: { color: THEME.colors.text_secondary },
 });
 
 const ONBOARDING_QUESTIONS = [
@@ -154,23 +157,19 @@ export const RegistrationScreen = () => {
 
   const surveyPayload = useMemo(() => {
     const pairs = [];
-    
     ONBOARDING_QUESTIONS.forEach(q => {
       const rawValue = surveyData[q.id];
-      // 如果是 tags 数组，就拼接成逗号分隔的字符串；否则直接用原始字符串
       const answerString = Array.isArray(rawValue) ? rawValue.join(', ') : rawValue;
       
-      // 防呆：过滤掉用户完全没填的空数据
+      // 👑 这里的 if 已经完美过滤掉了空项
       if (answerString && answerString.trim() !== '') {
         pairs.push({
-          // 去掉前缀，只保留核心词，比如 "Reality Anchor" 
           question: q.label.replace('Extracting: ', ''), 
           answer: answerString.trim()
         });
       }
     });
-    
-    return {qa_pairs: pairs};
+    return { qa_pairs: pairs };
   }, [surveyData]);
 
   // 动态计算总步数：基础页(1) + 动态问题数量
@@ -209,27 +208,34 @@ export const RegistrationScreen = () => {
     setFormData(prev => ({ ...prev, dob: formatted }));
   }, [setFormData]);
 
-  const handleComplete = useCallback(async (use_waitlist = false) => {
-      // 注意：这里未来你需要把 intentInfo, ickInfo 等字段也一并传给后端
-      await updateProfile({
-          nickname: formData.name,
-          gender: formData.gender.toLowerCase(),
-          dob: formData.dob,
-          // onboardingData: formData // 建议把完整的 formData 传过去让 worker.py 处理
-      });
+  const handleComplete = useCallback(async (is_full_survey = true) => {
+    await updateProfile({
+        nickname: formData.name,
+        gender: formData.gender.toLowerCase(),
+        dob: formData.dob,
+    });
 
-      if (use_waitlist) {
-        await submitOnboardingSurvey(surveyPayload);
-      } else {
-        await submitOnboardingSurvey({
-          locationInfo: waitlistResults.locationInfo,
-          sundayInfo: waitlistResults.sundayInfo,
-          ickInfo: waitlistResults.ickInfo,
-          intentInfo: waitlistResults.intentInfo,
-          stateTags: waitlistResults.stateTags
-        });
+    if (is_full_survey) {
+      // 直接提交上面 useMemo 洗干净的数据
+      await submitOnboardingSurvey(surveyPayload);
+    } else {
+      // 如果是从 waitlist 跳转过来的，也需要清洗数据
+      const pairs = [];
+      if (waitlistResults) {
+         ONBOARDING_QUESTIONS.forEach(q => {
+           const rawValue = waitlistResults[q.id];
+           const answerString = Array.isArray(rawValue) ? rawValue.join(', ') : rawValue;
+           if (answerString && answerString.trim() !== '') {
+             pairs.push({
+               question: q.label.replace('Extracting: ', ''),
+               answer: answerString.trim()
+             });
+           }
+         });
       }
-  }, [formData, updateProfile, submitOnboardingSurvey, surveyPayload, waitlistResults]);
+      await submitOnboardingSurvey({ qa_pairs: pairs });
+    }
+}, [formData, updateProfile, submitOnboardingSurvey, surveyPayload, waitlistResults]);
 
   const nextStep = useCallback(async () => {
       if (step < TOTAL_STEPS && !waitlistResults) {
@@ -248,18 +254,37 @@ export const RegistrationScreen = () => {
   }, [waitlistResults, step, handleComplete, ])
 
   // 👑 动态校验逻辑
+  // const isStepValid = useMemo(() => {
+  //   if (step === 1) return formData.name.trim() !== '' && formData.gender !== '' && formData.dob !== '';
+    
+  //   // 根据当前 step 获取对应的动态问题配置
+  //   const currentQ = ONBOARDING_QUESTIONS[step - 2]; 
+  //   if (currentQ.type === 'text') {
+  //     return surveyData[currentQ.id].trim() !== '';
+  //   } else if (currentQ.type === 'tags') {
+  //     return surveyData[currentQ.id].length > 0;
+  //   }
+  //   return true;
+  // }, [formData, surveyData])
+
+  // 👑 1. 第一页强制必填，后面的页永远为 true (允许跳过)
   const isStepValid = useMemo(() => {
     if (step === 1) return formData.name.trim() !== '' && formData.gender !== '' && formData.dob !== '';
+    return true; // 后面的步骤全放行
+  }, [step, formData]);
+
+  // 👑 2. 新增：判断当前步骤用户是否输入了内容
+  const hasInputForCurrentStep = useMemo(() => {
+    if (step === 1) return true; // 第一页必定有输入才让过
     
-    // 根据当前 step 获取对应的动态问题配置
     const currentQ = ONBOARDING_QUESTIONS[step - 2]; 
     if (currentQ.type === 'text') {
       return surveyData[currentQ.id].trim() !== '';
     } else if (currentQ.type === 'tags') {
       return surveyData[currentQ.id].length > 0;
     }
-    return true;
-  }, [formData, surveyData])
+    return false;
+  }, [step, surveyData]);
 
   if (isProcessing) {
     return (
@@ -376,11 +401,34 @@ export const RegistrationScreen = () => {
                   </TouchableOpacity>
                 ) : <View />}
                 
-                <TouchableOpacity onPress={nextStep} disabled={!isStepValid} style={[styles.obNextBtn, !isStepValid && styles.disabledBtn]}>
-                  <Text style={[styles.obNextBtnText, !isStepValid && styles.disabledBtnText]}>
-                    {step === TOTAL_STEPS ? 'Complete' : 'Continue'}
+                <TouchableOpacity 
+                  onPress={nextStep} 
+                  disabled={!isStepValid} 
+                  style={[
+                    styles.obNextBtn, 
+                    !isStepValid && styles.disabledBtn,
+                    // 👑 如果是第2页及以后，且没输入任何东西，应用 Skip 的样式 (线框透明底)
+                    step > 1 && !hasInputForCurrentStep && styles.skipBtn
+                  ]}
+                >
+                  <Text style={[
+                    styles.obNextBtnText, 
+                    !isStepValid && styles.disabledBtnText,
+                    // 👑 如果是 Skip 状态，文字颜色变灰
+                    step > 1 && !hasInputForCurrentStep && styles.skipBtnText
+                  ]}>
+                    {step === 1 
+                      ? 'Continue' 
+                      : (!hasInputForCurrentStep 
+                          ? 'Skip' // 没输入：显示 Skip
+                          : (step === TOTAL_STEPS ? 'Complete' : 'Continue') // 有输入：显示 Continue / Complete
+                        )
+                    }
                   </Text>
-                  {step < TOTAL_STEPS && <ArrowRight size={18} color={isStepValid ? '#fff' : THEME.colors.text_disabled} />}
+                  {/* 只有在非 Skip 且非最后一页时，才显示箭头图标 */}
+                  {step < TOTAL_STEPS && hasInputForCurrentStep && (
+                    <ArrowRight size={18} color={isStepValid ? '#fff' : THEME.colors.text_disabled} />
+                  )}
                 </TouchableOpacity>
               </View>
     
