@@ -128,10 +128,10 @@ export const RegInfoContextProvider = (props) => {
   ]);
 
   useEffect(() => {
-    if (firebaseUser) {
+    if (profile?.nickname) {
       fetchProfileCompleteness();
     }
-  }, [firebaseUser, fetchProfileCompleteness,]);
+  }, [profile, fetchProfileCompleteness,]);
 
   const uploadPhotoForAnalysis = useCallback(async (localUri, onSuccess) => {
     if (firebaseUser) {

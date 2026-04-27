@@ -18,11 +18,9 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import { useContactsContext } from '@/wrappers/ContactsContext';
-// 👑 引入 RegInfoContext
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 
 // --- Reanimated & BlurView Imports ---
-// 👑 确保引入 ZoomIn 动画
 import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout, ZoomIn } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 
@@ -34,7 +32,8 @@ const styles = StyleSheet.create({
     screenContainer: { flex: 1 },
     screenContent: { padding: 24, paddingBottom: 100 }, 
     section: { marginBottom: 32 },
-    flexBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',  },
+    flexBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', },
+    
     // Shared Typography & Layout
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
     labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
@@ -42,11 +41,22 @@ const styles = StyleSheet.create({
     monoText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: THEME.colors.text_secondary },
     
     // --- Connections (Links) Screen Specifics ---
-    connectionCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 24, padding: 20, marginBottom: 16 },
-    linkIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center' },
+    connectionCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 24, padding: 20, marginBottom: 16, flexShrink: 1, },
+    
+    // 👑 补回来的卡片内部结构样式
+    cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 16, flex: 1,},
+    avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', flexShrink: 1, },
+    avatarText: { fontSize: 24, fontWeight: 'bold' },
+    cardHeaderText: { flex: 1 },
+    cardTitle: { fontSize: 18, fontWeight: 'bold', color: THEME.colors.text_primary },
+    cardSubtitle: { fontSize: 12, fontWeight: '500', color: THEME.colors.text_secondary, marginTop: 4 },
+    noLinksText: { fontSize: 14, color: THEME.colors.text_disabled, fontStyle: 'italic', textAlign: 'center', paddingVertical: 16 },
+
+    linkIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center', flex: 1, },
     pendingBadgeRow: { marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#f5f5f4', flexDirection: 'row', alignItems: 'center', gap: 8 },
     pendingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#fdba74' },
     pendingBadgeText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_disabled, textTransform: 'uppercase', letterSpacing: 1 },
+    
     modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
     modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 40, borderTopRightRadius: 40, padding: 24, paddingBottom: Platform.OS === 'ios' ? 40 : 24, maxHeight: '90%' },
     modalHandle: { width: 48, height: 6, backgroundColor: '#e7e5e4', borderRadius: 3, alignSelf: 'center', marginBottom: 24 },
@@ -55,23 +65,27 @@ const styles = StyleSheet.create({
     modalAvatarText: { fontSize: 36, fontWeight: 'bold' },
     modalTitle: { fontSize: 24, fontWeight: 'bold', color: THEME.colors.text_primary, textAlign: 'center' },
     modalSubtitle: { fontSize: 14, fontWeight: '500', color: THEME.colors.text_secondary, marginTop: 4 },
+    
     icebreakerBox: { backgroundColor: '#fff7ed', borderRadius: 24, padding: 20, borderWidth: 1, borderColor: '#ffedd5', marginBottom: 32 },
     icebreakerTitle: { fontSize: 12, fontWeight: 'bold', color: '#7c2d12', textTransform: 'uppercase', letterSpacing: 1 },
     icebreakerText: { fontSize: 14, fontWeight: '500', color: THEME.colors.text_primary, lineHeight: 22 },
+    
     linkItemBtn: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 24, borderWidth: 1, borderColor: THEME.colors.border, backgroundColor: '#fff', marginBottom: 12 },
     linkPlatformIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
     linkPlatformText: { fontSize: 16, fontWeight: 'bold', color: THEME.colors.text_primary },
     linkHandleText: { fontSize: 12, color: THEME.colors.text_secondary },
     copyIconWrapper: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#fafaf9', alignItems: 'center', justifyContent: 'center' },
+    
     pendingModalBox: { backgroundColor: '#fff7ed', borderRadius: 32, padding: 32, borderWidth: 2, borderColor: '#ffedd5', borderStyle: 'dashed', alignItems: 'center' },
     pendingModalTitle: { fontSize: 18, fontWeight: 'bold', color: THEME.colors.text_primary, marginBottom: 8 },
     pendingModalDesc: { fontSize: 14, color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 22, marginBottom: 24, paddingHorizontal: 16 },
+    
     confirmResonanceBtn: { width: '100%', height: 56, borderRadius: 28, backgroundColor: THEME.colors.bg_contrast, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
     confirmResonanceBtnText: { fontSize: 16, fontWeight: 'bold', color: '#fff' },
     closeBtn: { width: '100%', height: 56, borderRadius: 28, borderWidth: 2, borderColor: '#e7e5e4', alignItems: 'center', justifyContent: 'center', marginTop: 16, marginBottom: 32 },
     closeBtnText: { fontSize: 16, fontWeight: 'bold', color: '#78716c' },
 
-    // 👑 新增：毛玻璃结界样式
+    // 👑 基础毛玻璃遮罩样式 (供 Loading 使用)
     blockOverlay: { 
       ...StyleSheet.absoluteFillObject, 
       zIndex: 50, 
@@ -79,50 +93,28 @@ const styles = StyleSheet.create({
       justifyContent: 'center',
       backgroundColor: 'rgba(250, 249, 246, 0.4)' 
     },
-    blockCard: {
-      width: '80%',
-      backgroundColor: '#fff',
-      padding: 32,
-      borderRadius: 32,
-      alignItems: 'center',
-      borderWidth: 1,
-      borderColor: THEME.colors.border,
-      shadowColor: THEME.colors.accent,
-      shadowOffset: { width: 0, height: 12 },
-      shadowOpacity: 0.1,
-      shadowRadius: 24,
-      elevation: 10,
-    },
-    blockTitle: { fontSize: 20, fontWeight: 'bold', color: THEME.colors.text_primary, marginTop: 16, marginBottom: 8 },
-    blockSubtitle: { fontSize: 13, color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 20, marginBottom: 24 },
-    blockBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: THEME.colors.bg_contrast, paddingHorizontal: 24, paddingVertical: 14, borderRadius: 24 },
-    blockBtnText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
 });
 
 export const ConnectionsScreen = () => {
   const [selectedUser, setSelectedUser] = useState(null);
   
   const { contacts, listContacts, acceptContact, } = useContactsContext();
-  // 👑 引入用户信息状态
   const { isCompletenessLoaded, isPersonalInfoComplete, openGlobalMendModal } = useRegInfoContext();
 
   const connections = useMemo(() => {
     if (!contacts || (!contacts.pending_received && !contacts.pending_sent && !contacts.matched)) return [];
     
-    // 1. 先把三个数组合并
     const allContacts = [
       ...contacts.pending_received, 
       ...contacts.matched, 
       ...contacts.pending_sent
     ];
 
-    // 2. 遍历合并后的数组，处理 role 字段
     return allContacts.map(contact => {
-      // 检查 role 是否存在且是一个数组
       if (Array.isArray(contact.role)) {
         return {
           ...contact,
-          role: contact.role.join(' . ') // 用 " . " 连接
+          role: contact.role.join(' . ') 
         };
       }
       return contact;
@@ -132,41 +124,17 @@ export const ConnectionsScreen = () => {
   return (
     <View style={styles.container}>
       
-      {/* 👑 拦截逻辑：加载中 */}
+      {/* 拦截逻辑：加载中 */}
       {!isCompletenessLoaded && (
         <View style={[styles.blockOverlay, { backgroundColor: THEME.colors.bg_paper }]}>
           <ActivityIndicator size="large" color={THEME.colors.accent} />
         </View>
       )}
 
-      {/* 👑 拦截逻辑：资料不完整结界 */}
-      {isCompletenessLoaded && !isPersonalInfoComplete && (
-        <Animated.View entering={FadeIn} style={styles.blockOverlay}>
-          <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFillObject} />
-          <Animated.View entering={ZoomIn.springify().damping(20)} style={styles.blockCard}>
-            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#fff7ed', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-              <Lock size={28} color={THEME.colors.accent} />
-            </View>
-            <Text style={styles.blockTitle}>Echoes Silenced</Text>
-            <Text style={styles.blockSubtitle}>To hear the whispers of your connections, you must first mend your own archive.</Text>
-            
-            <TouchableOpacity 
-              style={styles.blockBtn} 
-              onPress={openGlobalMendModal} 
-              activeOpacity={0.8}
-            >
-              <Wand2 size={16} color="#fff" />
-              <Text style={styles.blockBtnText}>Mend the Archive</Text>
-            </TouchableOpacity>
-          </Animated.View>
-        </Animated.View>
-      )}
-
-      {/* 👑 控制 ScrollView 在结界下不可滚动 */}
+      {/* 👑 解除封印：去掉了 scrollEnabled 限制 */}
       <ScrollView 
         style={styles.screenContainer} 
         contentContainerStyle={styles.screenContent}
-        scrollEnabled={isPersonalInfoComplete}
       >
         <View style={styles.labelRow}>
           <Users size={14} color={THEME.colors.text_secondary} />

@@ -202,6 +202,26 @@ const styles = StyleSheet.create({
     blockSubtitle: { fontSize: 13, color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 20, marginBottom: 24 },
     blockBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: THEME.colors.bg_contrast, paddingHorizontal: 24, paddingVertical: 14, borderRadius: 24 },
     blockBtnText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+
+    // --- 👑 Ghost Warning Specifics ---
+    ghostIconBox: {
+      width: 64, 
+      height: 64, 
+      borderRadius: 32, 
+      backgroundColor: '#fef2f2', 
+      alignItems: 'center', 
+      justifyContent: 'center', 
+      marginBottom: 16,
+      borderWidth: 1,
+      borderColor: '#fee2e2'
+    },
+    ghostCloseBtn: {
+      position: 'absolute',
+      top: 16,
+      right: 16,
+      padding: 8,
+      zIndex: 10
+    },
 });
 
 const { width } = Dimensions.get('window');
@@ -360,11 +380,50 @@ export const SignalLostModal = ({ isOpen, onClose }) => {
   );
 };
 
-// --- Mock Data ---
-// const MOCK_SEEK_RESULTS = [
-//     { id: 1, name: "Elena (Candidate_E)", role: "Art History · Cyclist", description: "Matches your preference for blonde hair and cycling. Frequently visits the modern art museum on weekends.", textColor: "#d97706", bgColor: "#fffbeb" },
-//     { id: 2, name: "Sarah M.", role: "Architecture · Triathlete", description: "Avid cyclist. Mentioned a love for museum cafes in her psychological profile.", textColor: "#e11d48", bgColor: "#fff1f2" }
-// ];
+// ==========================================
+// NEW: Ghost Warning Modal (幽灵拦截弹窗)
+// ==========================================
+export const GhostWarningModal = ({ isOpen, onCancel, onProceed, onMend }) => {
+  if (!isOpen) return null;
+
+  return (
+    <Modal visible={isOpen} transparent animationType="fade" statusBarTranslucent>
+      <View style={styles.bcOverlay}>
+        <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFillObject} />
+        
+        <Animated.View entering={ZoomIn.springify().damping(25).stiffness(200)} style={styles.blockCard}>
+          
+          {/* 👑 优雅的右上角关闭按钮 */}
+          <TouchableOpacity style={styles.ghostCloseBtn} onPress={onCancel}>
+              <X size={24} color={THEME.colors.text_disabled} />
+          </TouchableOpacity>
+
+          {/* 红色警示图标 */}
+          <View style={styles.ghostIconBox}>
+            <Scan size={28} color="#ef4444" />
+          </View>
+          
+          <Text style={[styles.blockTitle, {textAlign: 'center'}]}>Signal Weak</Text>
+          <Text style={styles.blockSubtitle}>
+            Your soul archive is empty. Echo can only introduce you as a <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>"Mysterious frequency from the void"</Text>.
+            {"\n\n"}High-resonance souls tend to ignore static noise. Are you sure you want to proceed as a ghost?
+          </Text>
+          
+          <View style={{ width: '100%', gap: 12 }}>
+            <TouchableOpacity style={styles.primaryButton} onPress={onMend} activeOpacity={0.8}>
+              <Wand2 size={16} color="#fff" style={{marginRight: 8}} />
+              <Text style={styles.primaryButtonText}>Mend Archive (Boost Signal)</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity style={[styles.modifyBtn, {borderColor: 'transparent'}]} onPress={onProceed} activeOpacity={0.8}>
+              <Text style={[styles.modifyBtnText, {color: THEME.colors.text_disabled}]}>Proceed as a Ghost</Text>
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+};
 
 export const SeekScreen = () => {
     const [query, setQuery] = useState('');
@@ -388,6 +447,10 @@ export const SeekScreen = () => {
 
     // const [extractError, setExtractError] = useState(null);
     const [showAnomalyModal, setShowAnomalyModal] = useState(false);
+
+    // 👑 新增：用于控制幽灵警告弹窗和缓存将要 Spark 的对象
+    const [showGhostWarning, setShowGhostWarning] = useState(false);
+    const [pendingSpark, setPendingSpark] = useState(null);
   
     // Bouncing animation value for the searching state
     const bounceY = useSharedValue(0);
@@ -433,10 +496,42 @@ export const SeekScreen = () => {
       setQuery('');
     }, [resetSeek, setQuery,]);
 
-    const handleSpark = useCallback((id, ui_payload) => {
+    // 👑 拆分 Spark 动作：真正执行发送
+    const executeSpark = useCallback((id, ui_payload) => {
       sendSparkToContact(id, ui_payload);
       setSparkedIds(prev => [...prev, id]);
-    }, [sendSparkToContact, setSparkedIds,]);
+    }, [sendSparkToContact, setSparkedIds]);
+
+    // 👑 改造原来的 handleSpark：变成拦截器
+    const handleSparkClick = useCallback((id, ui_payload) => {
+      // 保护性逻辑：如果 completeness 还没加载完，什么都不做
+      if (!isCompletenessLoaded) return; 
+
+      if (isPersonalInfoComplete) {
+        // 如果资料完整，直接发射
+        executeSpark(id, ui_payload);
+      } else {
+        // 如果资料不完整，缓存目标并弹窗
+        setPendingSpark({ id, ui_payload });
+        setShowGhostWarning(true);
+      }
+    }, [isCompletenessLoaded, isPersonalInfoComplete, executeSpark]);
+
+    // 幽灵弹窗确认：强行发送
+    const handleProceedAsGhost = useCallback(() => {
+      if (pendingSpark) {
+        executeSpark(pendingSpark.id, pendingSpark.ui_payload);
+      }
+      setShowGhostWarning(false);
+      setPendingSpark(null);
+    }, [pendingSpark, executeSpark]);
+
+    // 幽灵弹窗确认：去补全资料
+    const handleMendFromWarning = useCallback(() => {
+      setShowGhostWarning(false);
+      setPendingSpark(null);
+      openGlobalMendModal(); // 调起全局快捷补全
+    }, [openGlobalMendModal]);
   
     return (
       <View style={styles.container}>
@@ -445,25 +540,6 @@ export const SeekScreen = () => {
           <View style={[styles.blockOverlay, { backgroundColor: THEME.colors.bg_paper }]}>
             <ActivityIndicator size="large" color={THEME.colors.accent} />
           </View>
-        )}
-
-        {/* 👑 拦截逻辑：资料不完整结界 */}
-        {isCompletenessLoaded && !isPersonalInfoComplete && (
-          <Animated.View entering={FadeIn} style={styles.blockOverlay}>
-            <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFillObject} />
-            <Animated.View entering={ZoomIn.springify().damping(20)} style={styles.blockCard}>
-              <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#fff7ed', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-                <Lock size={28} color={THEME.colors.accent} />
-              </View>
-              <Text style={styles.blockTitle}>Access Restricted</Text>
-              <Text style={styles.blockSubtitle}>To seek resonant frequencies in the void, you must first leave a fragment of yourself.</Text>
-              
-              <TouchableOpacity style={styles.blockBtn} onPress={openGlobalMendModal} activeOpacity={0.8}>
-                <Wand2 size={16} color="#fff" />
-                <Text style={styles.blockBtnText}>Mend the Archive</Text>
-              </TouchableOpacity>
-            </Animated.View>
-          </Animated.View>
         )}
 
         <ScrollView style={styles.screenContainer} contentContainerStyle={styles.screenContent}>
@@ -629,8 +705,8 @@ export const SeekScreen = () => {
                           <Text style={styles.cardSubtitle}>{c.role}</Text>
                         </View>
                       </View>
-                      <TouchableOpacity 
-                        onPress={() => handleSpark(c.id, {name: c.name, role: c.role, textColor: c.textColor, bgColor: c.bgColor})}
+                      <TouchableOpacity
+                        onPress={() => handleSparkClick(c.id, {name: c.name, role: c.role, textColor: c.textColor, bgColor: c.bgColor})}
                         disabled={isSparked}
                         style={[styles.sparkBtn, isSparked ? styles.sparkBtnDisabled : styles.sparkBtnActive]}
                         activeOpacity={0.8}
@@ -651,6 +727,13 @@ export const SeekScreen = () => {
           )}
 
           <SignalLostModal isOpen={showAnomalyModal} onClose={() => setShowAnomalyModal(false)} />
+
+          <GhostWarningModal 
+            isOpen={showGhostWarning} 
+            onCancel={() => setShowGhostWarning(false)}
+            onProceed={handleProceedAsGhost}
+            onMend={handleMendFromWarning}
+          />
         </ScrollView>
       </View>
     );

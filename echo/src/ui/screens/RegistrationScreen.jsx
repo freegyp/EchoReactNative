@@ -216,6 +216,7 @@ export const RegistrationScreen = () => {
     });
 
     if (is_full_survey) {
+      console.log("Submitting onboarding survey - is full survey.")
       // 直接提交上面 useMemo 洗干净的数据
       await submitOnboardingSurvey(surveyPayload);
     } else {
@@ -242,7 +243,7 @@ export const RegistrationScreen = () => {
           setStep(step + 1);
       } else {
           setIsProcessing(true);
-          await handleComplete(step < TOTAL_STEPS);
+          await handleComplete(step >= TOTAL_STEPS);
           setIsProcessing(false);
       }
   }, [step, TOTAL_STEPS, handleComplete, waitlistResults]);
