@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
     connectionCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: THEME.colors.border, borderRadius: 24, padding: 20, marginBottom: 16, flexShrink: 1, },
     
     // 👑 补回来的卡片内部结构样式
-    cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 16, flex: 1,},
+    cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 16, flexShrink: 1,},
     avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', flexShrink: 1, },
     avatarText: { fontSize: 24, fontWeight: 'bold' },
     cardHeaderText: { flex: 1 },
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
     cardSubtitle: { fontSize: 12, fontWeight: '500', color: THEME.colors.text_secondary, marginTop: 4 },
     noLinksText: { fontSize: 14, color: THEME.colors.text_disabled, fontStyle: 'italic', textAlign: 'center', paddingVertical: 16 },
 
-    linkIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center', flex: 1, },
+    linkIconWrapper: { minWidth: 40, height: 40, borderRadius: 20, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center', flexShrink: 1, },
     pendingBadgeRow: { marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#f5f5f4', flexDirection: 'row', alignItems: 'center', gap: 8 },
     pendingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#fdba74' },
     pendingBadgeText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_disabled, textTransform: 'uppercase', letterSpacing: 1 },
