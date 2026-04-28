@@ -13,9 +13,12 @@ import {
 } from 'lucide-react-native';
 import Svg, { Path, Rect, Line, Circle } from 'react-native-svg';
 
-// --- React Navigation Imports ---
-import { useNavigation } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+// --- React Navigation & Storage Imports ---
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// --- Copilot Imports ---
+import { CopilotStep, walkthroughable, useCopilot } from 'react-native-copilot';
 
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 import { useSeekContext } from '@/wrappers/SeekContext';
@@ -33,6 +36,10 @@ import QRCode from 'react-native-qrcode-svg';
 
 import { THEME } from '@/constants';
 
+// 👑 初始化可被引导的高亮组件
+const WalkthroughableView = walkthroughable(View);
+const WalkthroughableTouchableOpacity = walkthroughable(TouchableOpacity);
+
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: THEME.colors.bg_paper },
     fullScreenOverlay: { flex: 1, backgroundColor: THEME.colors.bg_paper, position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 100 },
@@ -40,7 +47,6 @@ const styles = StyleSheet.create({
     screenContent: { padding: 24, paddingBottom: 100 }, 
     section: { marginBottom: 32 },
     flexBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, },
-    // Shared Typography & Layout
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
     labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
     dateText: { fontSize: 10, color: THEME.colors.text_secondary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
@@ -108,127 +114,48 @@ const styles = StyleSheet.create({
     modifyBtn: { paddingVertical: 16, borderRadius: 20, borderWidth: 2, borderColor: THEME.colors.border, alignItems: 'center' },
     modifyBtnText: { color: THEME.colors.text_secondary, fontSize: 14, fontWeight: 'bold' },
 
-    // 基础背景：深咖啡/深褐色调
     bcOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20, 16, 14, 0.85)' },
     bcDarkDimmer: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(24, 20, 18, 0.5)' },
-    
     bcCardContainer: { width: '100%', alignItems: 'center', paddingHorizontal: 24, zIndex: 20 },
-    
-    // 海报背景
-    posterInner: {
-      width: width * 0.85, maxWidth: 360, borderRadius: 36,
-      backgroundColor: '#1C1714', alignItems: 'center', padding: 20,
-      borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.15)',
-      shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.6, shadowRadius: 40, elevation: 15,
-    },
-
-    // 顶部情境
-    contextHeader: {
-      backgroundColor: 'rgba(255, 204, 153, 0.08)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, marginBottom: 16,
-      borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.2)', zIndex: 10,
-    },
+    posterInner: { width: width * 0.85, maxWidth: 360, borderRadius: 36, backgroundColor: '#1C1714', alignItems: 'center', padding: 20, borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.15)', shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.6, shadowRadius: 40, elevation: 15 },
+    contextHeader: { backgroundColor: 'rgba(255, 204, 153, 0.08)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, marginBottom: 16, borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.2)', zIndex: 10 },
     contextHeaderText: { color: 'rgba(255, 204, 153, 0.9)', fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1.5 },
-
     indicatorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 24, zIndex: 10 },
     indicatorText: { color: '#FFCC99', fontSize: 10, fontWeight: 'bold', letterSpacing: 1.5, textTransform: 'uppercase' },
-
-    // 卡片主体
-    bcCardSolid: {
-      width: '100%', padding: 24, alignItems: 'center', backgroundColor: 'rgba(255, 255, 255, 0.03)',
-      borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.05)', borderRadius: 28, zIndex: 10, overflow: 'hidden'
-    },
-
+    bcCardSolid: { width: '100%', padding: 24, alignItems: 'center', backgroundColor: 'rgba(255, 255, 255, 0.03)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.05)', borderRadius: 28, zIndex: 10, overflow: 'hidden' },
     bcOrb1: { position: 'absolute', top: -30, right: -40, width: 220, height: 220, borderRadius: 110, backgroundColor: '#FFCC99', opacity: 0.15, zIndex: 0 },
-
     iconWrapper: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255, 204, 153, 0.1)', borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.3)', alignItems: 'center', justifyContent: 'center', marginBottom: 24, zIndex: 10 },
-    
-    // 标题：衬线体，更有诗意
-    bcTitle: { 
-      fontSize: 22, color: 'rgba(255, 255, 255, 0.9)', textAlign: 'center', marginBottom: 16, 
-      fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', fontStyle: 'italic', fontWeight: '600'
-    },
-    
+    bcTitle: { fontSize: 22, color: 'rgba(255, 255, 255, 0.9)', textAlign: 'center', marginBottom: 16, fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', fontStyle: 'italic', fontWeight: '600' },
     descriptionText: { color: 'rgba(255, 255, 255, 0.6)', fontSize: 11, textAlign: 'center', lineHeight: 18, marginBottom: 24, zIndex: 10, fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif' },
     highlightText: { color: '#FFCC99', fontWeight: 'bold', fontStyle: 'italic' },
-
-    // 涂抹区设计：更柔和、神秘
     tagsArea: { alignItems: 'center', width: '100%', gap: 12, zIndex: 10 },
     rareBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: 'rgba(255, 204, 153, 0.1)', borderWidth: 1, borderColor: 'rgba(255, 204, 153, 0.3)' },
     rareBadgeText: { color: '#FFCC99', fontSize: 9, fontWeight: 'bold', letterSpacing: 1 },
     redactedRow: { flexDirection: 'column', gap: 8, width: '100%', alignItems: 'center' },
     redactedBox: { backgroundColor: 'rgba(0, 0, 0, 0.4)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, width: '80%', alignItems: 'center' },
     redactedText: { color: 'rgba(255, 255, 255, 0.3)', fontSize: 10, fontStyle: 'italic', letterSpacing: 1 },
-
-    // 👑 带有二维码的复古印章区
-    watermarkContainer: {
-      marginTop: 32, width: '100%', borderTopWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)', paddingTop: 20,
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 10
-    },
+    watermarkContainer: { marginTop: 32, width: '100%', borderTopWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)', paddingTop: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 10 },
     watermarkTextWrapper: { flex: 1, paddingRight: 12 },
     watermarkSubtitle: { fontSize: 10, color: 'rgba(255,255,255,0.4)', fontStyle: 'italic', marginBottom: 4 },
     watermarkTitle: { fontSize: 12, color: 'rgba(255, 204, 153, 0.8)', fontWeight: 'bold', letterSpacing: 1.5 },
     qrWrapper: { padding: 4, backgroundColor: '#fff', borderRadius: 6, transform: [{ rotate: '3deg' }], shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 4 },
-
     bcActionArea: { width: '100%', maxWidth: 360, marginTop: 32, alignItems: 'center', zIndex: 30 },
-    // 按钮改为暖杏色
     bcIgBtn: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#FFCC99', paddingVertical: 18, borderRadius: 28, shadowColor: '#FFCC99', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 20, elevation: 8 },
     bcIgBtnText: { color: '#2A1D16', fontSize: 13, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1 },
     dismissBtn: { alignItems: 'center', paddingVertical: 16 },
     dismissBtnText: { color: 'rgba(255, 255, 255, 0.3)', fontSize: 10, fontWeight: 'bold', letterSpacing: 1, textTransform: 'uppercase' },
 
-    // 👑 新增：毛玻璃结界相关的样式
-    blockOverlay: { 
-      ...StyleSheet.absoluteFillObject, 
-      zIndex: 50, 
-      alignItems: 'center', 
-      justifyContent: 'center',
-      backgroundColor: 'rgba(250, 249, 246, 0.4)' // 极浅的纸色遮罩，配合 BlurView
-    },
-    blockCard: {
-      width: '80%',
-      backgroundColor: '#fff',
-      padding: 32,
-      borderRadius: 32,
-      alignItems: 'center',
-      borderWidth: 1,
-      borderColor: THEME.colors.border,
-      shadowColor: THEME.colors.accent,
-      shadowOffset: { width: 0, height: 12 },
-      shadowOpacity: 0.1,
-      shadowRadius: 24,
-      elevation: 10,
-    },
+    blockOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 50, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(250, 249, 246, 0.4)' },
+    blockCard: { width: '80%', backgroundColor: '#fff', padding: 32, borderRadius: 32, alignItems: 'center', borderWidth: 1, borderColor: THEME.colors.border, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, shadowRadius: 24, elevation: 10 },
     blockTitle: { fontSize: 20, fontWeight: 'bold', color: THEME.colors.text_primary, marginTop: 16, marginBottom: 8 },
     blockSubtitle: { fontSize: 13, color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 20, marginBottom: 24 },
-    blockBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: THEME.colors.bg_contrast, paddingHorizontal: 24, paddingVertical: 14, borderRadius: 24 },
-    blockBtnText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
-
-    // --- 👑 Ghost Warning Specifics ---
-    ghostIconBox: {
-      width: 64, 
-      height: 64, 
-      borderRadius: 32, 
-      backgroundColor: '#fef2f2', 
-      alignItems: 'center', 
-      justifyContent: 'center', 
-      marginBottom: 16,
-      borderWidth: 1,
-      borderColor: '#fee2e2'
-    },
-    ghostCloseBtn: {
-      position: 'absolute',
-      top: 16,
-      right: 16,
-      padding: 8,
-      zIndex: 10
-    },
+    
+    ghostIconBox: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#fef2f2', alignItems: 'center', justifyContent: 'center', marginBottom: 16, borderWidth: 1, borderColor: '#fee2e2' },
+    ghostCloseBtn: { position: 'absolute', top: 16, right: 16, padding: 8, zIndex: 10 },
 });
 
 const { width } = Dimensions.get('window');
 
-// ==========================================
-// CUSTOM SVGS FOR BROADCAST MODAL
-// ==========================================
 const InstagramSvg = ({ size = 20, color = "#fff" }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <Rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
@@ -238,6 +165,7 @@ const InstagramSvg = ({ size = 20, color = "#fff" }) => (
 );
 
 export const SignalLostModal = ({ isOpen, onClose }) => {
+  // ... (SignalLostModal content remains perfectly unchanged)
   const pulseOpacity = useSharedValue(0.4);
   const orbScale = useSharedValue(1);
   const posterRef = useRef(null); 
@@ -265,18 +193,10 @@ export const SignalLostModal = ({ isOpen, onClose }) => {
     try {
       const imageUri = await captureRef(posterRef, { format: 'png', quality: 1 });
       const isAvailable = await Sharing.isAvailableAsync();
-      if (!isAvailable) {
-        alert("Sharing is not available on this device");
-        return;
-      }
-      await Sharing.shareAsync(imageUri, {
-        mimeType: 'image/png',
-        dialogTitle: 'Seeking my anomaly on Echo',
-      });
+      if (!isAvailable) { alert("Sharing is not available on this device"); return; }
+      await Sharing.shareAsync(imageUri, { mimeType: 'image/png', dialogTitle: 'Seeking my anomaly on Echo' });
       onClose(); 
-    } catch (error) {
-      console.error("Screenshot failed: ", error);
-    }
+    } catch (error) { console.error("Screenshot failed: ", error); }
   };
 
   if (!isOpen) return null;
@@ -284,137 +204,81 @@ export const SignalLostModal = ({ isOpen, onClose }) => {
   return (
     <Modal visible={isOpen} transparent animationType="fade" statusBarTranslucent>
       <View style={styles.bcOverlay}>
-        
-        {/* 深夜灯光的模糊背景 */}
         <BlurView intensity={70} tint="dark" style={StyleSheet.absoluteFillObject} />
         <View style={styles.bcDarkDimmer} />
-
         <SafeAreaView style={{ position: 'absolute', top: 0, right: 0, zIndex: 100 }}>
           <TouchableOpacity onPress={onClose} style={{ padding: 24, marginTop: Platform.OS === 'ios' ? 20 : 0 }} activeOpacity={0.7}>
             <X size={28} color="rgba(255, 204, 153, 0.4)" />
           </TouchableOpacity>
         </SafeAreaView>
-
         <Animated.View entering={FadeInDown.springify().damping(25).stiffness(200)} style={styles.bcCardContainer}>
-          
-          {/* 海报本体 */}
           <View ref={posterRef} collapsable={false} style={styles.posterInner}>
-            
-            <View style={styles.contextHeader}>
-              <Text style={styles.contextHeaderText}>Seeking My Anomaly</Text>
-            </View>
-
+            <View style={styles.contextHeader}><Text style={styles.contextHeaderText}>Seeking My Anomaly</Text></View>
             <View style={styles.indicatorRow}>
-              <Animated.View style={[pulseStyle]}>
-                <Search size={14} color="#FFCC99" />
-              </Animated.View>
-              {/* 文案：用一种赞赏的口吻，而不是系统报错 */}
-              <Text style={styles.indicatorText}>
-                Matching Probability: 0.003%
-              </Text>
+              <Animated.View style={[pulseStyle]}><Search size={14} color="#FFCC99" /></Animated.View>
+              <Text style={styles.indicatorText}>Matching Probability: 0.003%</Text>
             </View>
-
-            {/* 卡片主体 */}
             <View style={styles.bcCardSolid}>
               <Animated.View style={[styles.bcOrb1, orbStyle]} />
-              
               <View style={styles.iconWrapper}>
-                <Animated.View style={[pulseStyle]}>
-                  <Map size={24} color="#FFCC99" />
-                </Animated.View>
+                <Animated.View style={[pulseStyle]}><Map size={24} color="#FFCC99" /></Animated.View>
               </View>
-
               <Text style={styles.bcTitle}>A Missed Connection</Text>
-              
-              <Text style={styles.descriptionText}>
-                Echo searched the campus grid. The frequency you requested is currently undetected. You are looking for a <Text style={styles.highlightText}>rare resonance</Text>.
-              </Text>
-
-              {/* 👑 充满神秘感和高级感的“涂黑”效果：不再是生硬的 ACCESS DENIED */}
+              <Text style={styles.descriptionText}>Echo searched the campus grid. The frequency you requested is currently undetected. You are looking for a <Text style={styles.highlightText}>rare resonance</Text>.</Text>
               <View style={styles.tagsArea}>
-                <View style={styles.rareBadge}>
-                  <Text style={styles.rareBadgeText}>[ UNDISCOVERED VIBE ]</Text>
-                </View>
+                <View style={styles.rareBadge}><Text style={styles.rareBadgeText}>[ UNDISCOVERED VIBE ]</Text></View>
                 <View style={styles.redactedRow}>
-                   {/* 模拟墨水涂抹的留白框 */}
                   <View style={styles.redactedBox}><Text style={styles.redactedText}>A hidden preference...</Text></View>
                   <View style={styles.redactedBox}><Text style={styles.redactedText}>A specific memory...</Text></View>
                 </View>
               </View>
-
-              {/* 👑 带有二维码的复古印章区 */}
               <View style={styles.watermarkContainer}>
                  <View style={styles.watermarkTextWrapper}>
                     <Text style={styles.watermarkSubtitle}>Scan to decode this rarity:</Text>
                     <Text style={styles.watermarkTitle}>FOLLOWECHO.COM</Text>
                  </View>
-                 
                  <View style={styles.qrWrapper}>
-                    <QRCode
-                      value="https://followecho.com"
-                      size={44}
-                      backgroundColor="#fff"
-                      color="#2d2d2d"
-                    />
+                    <QRCode value="https://followecho.com" size={44} backgroundColor="#fff" color="#2d2d2d" />
                  </View>
               </View>
-
             </View>
           </View>
-
-          {/* 按钮区 */}
           <View style={styles.bcActionArea}>
             <TouchableOpacity style={styles.bcIgBtn} activeOpacity={0.8} onPress={handleShare}>
               <InstagramSvg size={18} color="#2A1D16" />
               <Text style={styles.bcIgBtnText}>Send a Flare (IG Story)</Text>
             </TouchableOpacity>
-            
             <TouchableOpacity style={styles.dismissBtn} onPress={onClose}>
               <Text style={styles.dismissBtnText}>Abandon Search</Text>
             </TouchableOpacity>
           </View>
-
         </Animated.View>
       </View>
     </Modal>
   );
 };
 
-// ==========================================
-// NEW: Ghost Warning Modal (幽灵拦截弹窗)
-// ==========================================
 export const GhostWarningModal = ({ isOpen, onCancel, onProceed, onMend }) => {
   if (!isOpen) return null;
-
   return (
     <Modal visible={isOpen} transparent animationType="fade" statusBarTranslucent>
       <View style={styles.bcOverlay}>
         <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFillObject} />
-        
         <Animated.View entering={ZoomIn.springify().damping(25).stiffness(200)} style={styles.blockCard}>
-          
-          {/* 👑 优雅的右上角关闭按钮 */}
           <TouchableOpacity style={styles.ghostCloseBtn} onPress={onCancel}>
               <X size={24} color={THEME.colors.text_disabled} />
           </TouchableOpacity>
-
-          {/* 红色警示图标 */}
-          <View style={styles.ghostIconBox}>
-            <Scan size={28} color="#ef4444" />
-          </View>
-          
+          <View style={styles.ghostIconBox}><Scan size={28} color="#ef4444" /></View>
           <Text style={[styles.blockTitle, {textAlign: 'center'}]}>Signal Weak</Text>
           <Text style={styles.blockSubtitle}>
             Your soul archive is empty. Echo can only introduce you as a <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>"Mysterious frequency from the void"</Text>.
             {"\n\n"}High-resonance souls tend to ignore static noise. Are you sure you want to proceed as a ghost?
           </Text>
-          
           <View style={{ width: '100%', gap: 12 }}>
             <TouchableOpacity style={styles.primaryButton} onPress={onMend} activeOpacity={0.8}>
               <Wand2 size={16} color="#fff" style={{marginRight: 8}} />
               <Text style={styles.primaryButtonText}>Mend Archive (Boost Signal)</Text>
             </TouchableOpacity>
-            
             <TouchableOpacity style={[styles.modifyBtn, {borderColor: 'transparent'}]} onPress={onProceed} activeOpacity={0.8}>
               <Text style={[styles.modifyBtnText, {color: THEME.colors.text_disabled}]}>Proceed as a Ghost</Text>
             </TouchableOpacity>
@@ -428,114 +292,189 @@ export const GhostWarningModal = ({ isOpen, onCancel, onProceed, onMend }) => {
 export const SeekScreen = () => {
     const [query, setQuery] = useState('');
     const { 
-      profile, 
-      isCompletenessLoaded, 
-      isPersonalInfoComplete, 
-      openGlobalMendModal 
+      profile, isCompletenessLoaded, isPersonalInfoComplete, openGlobalMendModal 
     } = useRegInfoContext();
     const { 
       parsedIntents:extractedTags, step, setStep, 
       initiateSearchIntentProcessing, resetSeek,
       initiateSearchIntentConfirmation, searchedCandidates,
-      sendSparkToContact, removeParsedIntent: handleRemoveTag,
-      extractError,
+      sendSparkToContact, removeParsedIntent: handleRemoveTag, extractError,
     } = useSeekContext();
 
     const navigation = useNavigation();
 
+    // 👑 引入 Copilot
+    const { start, copilotEvents } = useCopilot();
+    
+    // 0 = 没引导, 1 = 刚进来的 Phase 1, 1.1 = 提取结果后的 Phase 1.1
+    const [tourPhase, setTourPhase] = useState(0);
+
     const [sparkedIds, setSparkedIds] = useState([]);
-
-    // const [extractError, setExtractError] = useState(null);
     const [showAnomalyModal, setShowAnomalyModal] = useState(false);
-
-    // 👑 新增：用于控制幽灵警告弹窗和缓存将要 Spark 的对象
     const [showGhostWarning, setShowGhostWarning] = useState(false);
     const [pendingSpark, setPendingSpark] = useState(null);
   
-    // Bouncing animation value for the searching state
     const bounceY = useSharedValue(0);
+
+    const hasStartedPhaseRef = useRef(0);
+
+    // 👑 终极发令枪
+    useEffect(() => {
+      if ((tourPhase === 1 || tourPhase === 1.1) && hasStartedPhaseRef.current !== tourPhase) {
+        
+        console.log(`👉 准备定闹钟... 当前 Phase: ${tourPhase}`);
+        const timer = setTimeout(() => {
+          hasStartedPhaseRef.current = tourPhase; 
+          console.log(`🚀 发令枪响！当前 Phase: ${tourPhase}`);
+          
+          start(); // 👈 撤回猛药：不要加任何参数！直接调用 start()
+          
+        }, 500); // 把时间放宽到 500ms
+        
+        return () => clearTimeout(timer);
+      }
+    }, [tourPhase, start]);
   
+    // ========================================================
+    // 👑 Copilot: 事件清理机制
+    // ========================================================
+    useEffect(() => {
+      const handleStop = () => {
+        console.log("🛑 Copilot 引导正常结束/跳过");
+        setTourPhase(0);
+        hasStartedPhaseRef.current = 0; // 解锁，为下一次 Phase 1.1 做准备
+      };
+      copilotEvents.on('stop', handleStop);
+      copilotEvents.on('skip', handleStop);
+      return () => {
+        copilotEvents.off('stop', handleStop);
+        copilotEvents.off('skip', handleStop);
+      };
+    }, [copilotEvents]);
+
+    // ========================================================
+    // 👑 Copilot: Phase 1 (Idle 状态的首次降临)
+    // ========================================================
+    useFocusEffect(
+      useCallback(() => {
+        const checkPhase1 = async () => {
+          // 👑 修复 1：必须等档案加载完毕，且处于 idle 状态才触发
+          if (isCompletenessLoaded && step === 'idle') {
+            
+            // 👑 修复 2：测试阶段，改一下 Key 的名字 (比如加个 _test1)，强制重新触发
+            const hasSeen = await AsyncStorage.getItem('hasSeenSeekPhase1_test1');
+            
+            if (!hasSeen) {
+              setTourPhase(1);
+              
+              await AsyncStorage.setItem('hasSeenSeekPhase1_test1', 'true');
+            }
+          }
+        };
+        checkPhase1();
+      }, [isCompletenessLoaded, step, start]) // 👑 别忘了把 isCompletenessLoaded 加进依赖数组
+    );
+
+    // ========================================================
+    // 👑 Copilot: Phase 1.1 (提取信号完毕后的显化)
+    // ========================================================
+    useEffect(() => {
+      const checkPhase1_1 = async () => {
+        if (step === 'confirming') {
+          const hasSeen = await AsyncStorage.getItem('hasSeenSeekPhase1_1');
+          if (!hasSeen) {
+            setTourPhase(1.1); // 卸载 Phase 1 靶点，装载 1.1 靶点
+            // setTimeout(() => start(), 800); // 给点时间让提取出来的卡片做动画
+            await AsyncStorage.setItem('hasSeenSeekPhase1_1', 'true');
+          }
+        }
+      };
+      checkPhase1_1();
+    }, [step, start]);
+
+    // ... (Animations and Handlers remain unchanged) ...
     useEffect(() => {
       if (step === 'searching') {
-        bounceY.value = withRepeat(
-          withSequence(
-            withTiming(-12, { duration: 350 }),
-            withTiming(0, { duration: 350 })
-          ),
-          -1, // Infinite repeat
-          true // Reverse
-        );
-      } else {
-        bounceY.value = 0;
-      }
+        bounceY.value = withRepeat(withSequence(withTiming(-12, { duration: 350 }), withTiming(0, { duration: 350 })), -1, true);
+      } else { bounceY.value = 0; }
     }, [step]);
   
-    const animatedBounceStyle = useAnimatedStyle(() => ({
-      transform: [{ translateY: bounceY.value }]
-    }));
+    const animatedBounceStyle = useAnimatedStyle(() => ({ transform: [{ translateY: bounceY.value }] }));
+    const credits = useMemo(() => profile?.intro_credits ?? 0, [profile]);
 
-    const credits = useMemo(() => {
-      return profile?.intro_credits ?? 0;
-    }, [profile,]);
+    const onOpenStore = useCallback(() => navigation.navigate('Store'), [navigation]);
+    const handleExtract = useCallback(async () => { if (!query.trim()) return; await initiateSearchIntentProcessing(query); }, [query, initiateSearchIntentProcessing]);
+    const handleConfirmSearch = useCallback(async () => await initiateSearchIntentConfirmation(), [initiateSearchIntentConfirmation]);
+    const handleReset = useCallback(() => { resetSeek(); setQuery(''); }, [resetSeek]);
 
-    const onOpenStore = useCallback(() => {
-      navigation.navigate('Store');
-    }, [navigation]);
-  
-    const handleExtract = useCallback(async () => {
-      if (!query.trim()) return;
-      await initiateSearchIntentProcessing(query);
-    }, [query,]);
-  
-    const handleConfirmSearch = useCallback(async () => {
-      await initiateSearchIntentConfirmation()
-    }, [initiateSearchIntentConfirmation,]);
-  
-    const handleReset = useCallback(() => {
-      resetSeek();
-      setQuery('');
-    }, [resetSeek, setQuery,]);
-
-    // 👑 拆分 Spark 动作：真正执行发送
     const executeSpark = useCallback((id, ui_payload) => {
       sendSparkToContact(id, ui_payload);
       setSparkedIds(prev => [...prev, id]);
     }, [sendSparkToContact, setSparkedIds]);
 
-    // 👑 改造原来的 handleSpark：变成拦截器
     const handleSparkClick = useCallback((id, ui_payload) => {
-      // 保护性逻辑：如果 completeness 还没加载完，什么都不做
       if (!isCompletenessLoaded) return; 
-
-      if (isPersonalInfoComplete) {
-        // 如果资料完整，直接发射
-        executeSpark(id, ui_payload);
-      } else {
-        // 如果资料不完整，缓存目标并弹窗
-        setPendingSpark({ id, ui_payload });
-        setShowGhostWarning(true);
-      }
+      if (isPersonalInfoComplete) { executeSpark(id, ui_payload); } 
+      else { setPendingSpark({ id, ui_payload }); setShowGhostWarning(true); }
     }, [isCompletenessLoaded, isPersonalInfoComplete, executeSpark]);
 
-    // 幽灵弹窗确认：强行发送
     const handleProceedAsGhost = useCallback(() => {
-      if (pendingSpark) {
-        executeSpark(pendingSpark.id, pendingSpark.ui_payload);
-      }
-      setShowGhostWarning(false);
-      setPendingSpark(null);
+      if (pendingSpark) { executeSpark(pendingSpark.id, pendingSpark.ui_payload); }
+      setShowGhostWarning(false); setPendingSpark(null);
     }, [pendingSpark, executeSpark]);
 
-    // 幽灵弹窗确认：去补全资料
     const handleMendFromWarning = useCallback(() => {
-      setShowGhostWarning(false);
-      setPendingSpark(null);
-      openGlobalMendModal(); // 调起全局快捷补全
+      setShowGhostWarning(false); setPendingSpark(null); openGlobalMendModal();
     }, [openGlobalMendModal]);
   
+    // 👑 抽离 Credits 的内部结构，方便进行条件包裹
+    const CreditsBadgeContent = (
+      <>
+        <Star size={14} color="#fbbf24" fill="#fbbf24" />
+        <Text style={[styles.creditsText, credits <= 0 && {color: '#ef4444'}]}>{credits} Credits</Text>
+      </>
+    );
+
+    // 👑 抽离 TextInput 的内部结构
+    const InputFieldContent = (
+      <TextInput 
+        value={query} 
+        onChangeText={setQuery}
+        editable={step === 'idle' || step === 'confirming'}
+        placeholder="e.g. A blonde girl to bike to the museum..." 
+        placeholderTextColor={THEME.colors.text_disabled}
+        multiline 
+        style={[
+          styles.searchInput,
+          step === 'confirming' && { borderColor: THEME.colors.border },
+          (step !== 'idle' && step !== 'confirming') && { opacity: 0.6, backgroundColor: THEME.colors.bg_disabled }
+        ]}
+      />
+    );
+
+    // 👑 抽离 Signals 的内部结构
+    const ExtractedSignalsContent = (
+      <View>
+        <View style={styles.labelRow}>
+          <CheckCircle size={18} color={THEME.colors.accent} />
+          <Text style={styles.confirmingTitle}>Echo extracted these signals:</Text>
+        </View>
+        <View style={styles.extractedTagsContainer}>
+          {extractedTags.map((tag, i) => (
+            <Animated.View key={i} style={styles.extractedTag} entering={FadeIn} exiting={FadeOut}>
+              <Text style={styles.extractedTagText}>{tag.display_label}</Text>
+              <TouchableOpacity onPress={() => handleRemoveTag(tag)} style={styles.removeTagBtn} activeOpacity={0.6}>
+                <X size={14} color="#9a3412" style={{opacity: 0.5}} />
+              </TouchableOpacity>
+            </Animated.View>
+          ))}
+          {extractedTags.length === 0 && <Text style={styles.emptyTagsText}>No signals left. Please edit input.</Text>}
+        </View>
+      </View>
+    );
+
     return (
       <View style={styles.container}>
-        {/* 👑 拦截逻辑：加载中 */}
         {!isCompletenessLoaded && (
           <View style={[styles.blockOverlay, { backgroundColor: THEME.colors.bg_paper }]}>
             <ActivityIndicator size="large" color={THEME.colors.accent} />
@@ -549,30 +488,27 @@ export const SeekScreen = () => {
                 <BrainCircuit size={14} color={THEME.colors.accent} />
                 <Text style={styles.labelText}>I'm looking for...</Text>
               </View>
-              <TouchableOpacity 
-                onPress={onOpenStore} 
-                style={[styles.creditsBadge, credits <= 0 && {borderColor: '#fca5a5'}]}
-                activeOpacity={0.8}
-              >
-                <Star size={14} color="#fbbf24" fill="#fbbf24" />
-                <Text style={[styles.creditsText, credits <= 0 && {color: '#ef4444'}]}>{credits} Credits</Text>
-              </TouchableOpacity>
+
+              {/* 🎯 [1b] Copilot 靶点: Credits (永远挂载，不加三元运算) */}
+              <CopilotStep active={tourPhase === 1} order={2} name="credits" text="Deep matching requires energy. You start with free pulses. Use them wisely.">
+                <WalkthroughableTouchableOpacity 
+                  onPress={onOpenStore} 
+                  style={[styles.creditsBadge, credits <= 0 && {borderColor: '#fca5a5'}]}
+                  activeOpacity={0.8}
+                >
+                  {CreditsBadgeContent}
+                </WalkthroughableTouchableOpacity>
+              </CopilotStep>
             </View>
 
             <View style={styles.searchBoxContainer}>
-              <TextInput 
-                value={query} 
-                onChangeText={setQuery}
-                editable={step === 'idle' || step === 'confirming'}
-                placeholder="e.g. A blonde girl to bike to the museum..." 
-                placeholderTextColor={THEME.colors.text_disabled}
-                multiline 
-                style={[
-                  styles.searchInput,
-                  step === 'confirming' && { borderColor: THEME.colors.border },
-                  (step !== 'idle' && step !== 'confirming') && { opacity: 0.6, backgroundColor: THEME.colors.bg_disabled }
-                ]}
-              />
+              {/* 🎯 [1a] Copilot 靶点: Input (永远挂载，不加三元运算) */}
+              <CopilotStep active={tourPhase === 1} order={1} name="input" text="Describe a trait, an activity, or the kind of connection you seek. Echo will decode your signals.">
+                <WalkthroughableView style={{ width: '100%' }}>
+                  {InputFieldContent}
+                </WalkthroughableView>
+              </CopilotStep>
+
               {step === 'idle' && (
                 <TouchableOpacity 
                   onPress={handleExtract} 
@@ -585,7 +521,6 @@ export const SeekScreen = () => {
             </View>
           </View>
     
-          {/* Parsing State */}
           {step === 'parsing' && (
             <Animated.View entering={FadeInDown} exiting={FadeOut} style={styles.processingContainer}>
               <ActivityIndicator size="large" color={THEME.colors.accent} style={{marginBottom: 16}} />
@@ -594,45 +529,26 @@ export const SeekScreen = () => {
             </Animated.View>
           )}
     
-          {/* Confirming State */}
           {step === 'confirming' && (
             <Animated.View entering={FadeInDown} exiting={FadeOutDown} style={styles.confirmingContainer}>
               <View style={styles.confirmingCard}>
-                {/* 3. 根据有无错误进行条件渲染 */}
                 {extractError ? (
                   <View style={styles.errorContainer}>
-                    <View style={styles.errorIconWrapper}>
-                      <Shield size={28} color="#f87171" />
-                    </View>
+                    <View style={styles.errorIconWrapper}><Shield size={28} color="#f87171" /></View>
                     <Text style={styles.errorTitle}>Signal Extraction Failed</Text>
                     <Text style={styles.errorMessage}>{extractError}</Text>
-                    <TouchableOpacity 
-                      onPress={resetSeek} 
-                      style={styles.primaryButton}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.primaryButtonText}>Edit Input</Text>
-                    </TouchableOpacity>
+                    <TouchableOpacity onPress={resetSeek} style={styles.primaryButton} activeOpacity={0.8}><Text style={styles.primaryButtonText}>Edit Input</Text></TouchableOpacity>
                   </View>
                 ) : (
                   <View>
-                    <View style={styles.labelRow}>
-                      <CheckCircle size={18} color={THEME.colors.accent} />
-                      <Text style={styles.confirmingTitle}>Echo extracted these signals:</Text>
-                    </View>
-                    <View style={styles.extractedTagsContainer}>
-                      {extractedTags.map((tag, i) => (
-                        <Animated.View key={i} style={styles.extractedTag} entering={FadeIn} exiting={FadeOut}>
-                          <Text style={styles.extractedTagText}>{tag.display_label}</Text>
-                          <TouchableOpacity onPress={() => handleRemoveTag(tag)} style={styles.removeTagBtn} activeOpacity={0.6}>
-                            <X size={14} color="#9a3412" style={{opacity: 0.5}} />
-                          </TouchableOpacity>
-                        </Animated.View>
-                      ))}
-                      {extractedTags.length === 0 && (
-                        <Text style={styles.emptyTagsText}>No signals left. Please edit input.</Text>
-                      )}
-                    </View>
+                    
+                    {/* 🎯 [1c] Copilot 靶点: Extracted Signals (永远挂载，不加三元运算，且 order 必须为 3) */}
+                    <CopilotStep active={tourPhase === 1.1} order={3} name="signals" text="Review the signals Echo extracted. Did we catch your true intent? Verify before casting the search.">
+                      <WalkthroughableView>
+                        {ExtractedSignalsContent}
+                      </WalkthroughableView>
+                    </CopilotStep>
+
                     <View style={styles.confirmingActions}>
                       <TouchableOpacity onPress={() => setStep('idle')} style={styles.editInputBtn} activeOpacity={0.7}>
                         <Text style={styles.editInputBtnText}>Edit Input</Text>
@@ -648,48 +564,34 @@ export const SeekScreen = () => {
             </Animated.View>
           )}
     
-          {/* Searching State */}
           {step === 'searching' && (
             <Animated.View entering={FadeInDown} exiting={FadeOut} style={styles.processingContainer}>
               <View style={styles.searchingIconWrapper}>
                 <View style={styles.searchingOrb} />
-                <Animated.View style={animatedBounceStyle}>
-                  <Search size={40} color={THEME.colors.accent} strokeWidth={2.5} />
-                </Animated.View>
+                <Animated.View style={animatedBounceStyle}><Search size={40} color={THEME.colors.accent} strokeWidth={2.5} /></Animated.View>
               </View>
               <Text style={styles.processingTitle}>Searching Soul Map...</Text>
               <Text style={styles.processingSubtitle}>Finding resonances matching your signals</Text>
             </Animated.View>
           )}
 
-          {/* --- NEW: Signal Lost / Void State --- */}
           {step === 'no_results' && (
             <Animated.View entering={FadeInDown.springify()} style={styles.lostCard}>
-              <View style={styles.lostIconBox}>
-                <Scan size={36} color={THEME.colors.accent} />
-              </View>
+              <View style={styles.lostIconBox}><Scan size={36} color={THEME.colors.accent} /></View>
               <Text style={styles.lostTitle}>Signal Lost in the Void</Text>
               <Text style={styles.lostSubtitle}>There is no entry matching the extracted signals. Why not share Echo to more friends and contacts?</Text>
               <View style={styles.btnGroup}>
-                  <TouchableOpacity style={styles.shareBtn} onPress={() => setShowAnomalyModal(true)} activeOpacity={0.8}>
-                      <Share2 size={18} color="#fff" />
-                      <Text style={styles.shareBtnText}>Share Echo</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.modifyBtn} onPress={handleReset}>
-                      <Text style={styles.modifyBtnText}>Modify Search</Text>
-                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.shareBtn} onPress={() => setShowAnomalyModal(true)} activeOpacity={0.8}><Share2 size={18} color="#fff" /><Text style={styles.shareBtnText}>Share Echo</Text></TouchableOpacity>
+                  <TouchableOpacity style={styles.modifyBtn} onPress={handleReset}><Text style={styles.modifyBtnText}>Modify Search</Text></TouchableOpacity>
               </View>
             </Animated.View>
           )}
     
-          {/* Results State */}
           {step === 'results' && (
             <Animated.View entering={FadeInDown} style={styles.resultsContainer}>
               <View style={[styles.flexBetween, {marginBottom: 12}]}>
                 <Text style={styles.labelText}>Matched Entities</Text>
-                <TouchableOpacity onPress={handleReset}>
-                  <Text style={styles.newSearchText}>New Search</Text>
-                </TouchableOpacity>
+                <TouchableOpacity onPress={handleReset}><Text style={styles.newSearchText}>New Search</Text></TouchableOpacity>
               </View>
               {searchedCandidates.map((c) => {
                 const isSparked = sparkedIds.includes(c.id);
@@ -697,13 +599,8 @@ export const SeekScreen = () => {
                   <View key={c.id} style={styles.card}>
                     <View style={[styles.flexBetween, { marginBottom: 16, alignItems: 'flex-start' }]}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-                        <View style={[styles.avatar, {backgroundColor: c.bgColor}]}>
-                          <Text style={[styles.avatarText, {color: c.textColor}]}>{c.name.substring(0,1)}</Text>
-                        </View>
-                        <View style={styles.cardHeaderText}>
-                          <Text style={styles.cardTitle}>{c.name}</Text>
-                          <Text style={styles.cardSubtitle}>{c.role}</Text>
-                        </View>
+                        <View style={[styles.avatar, {backgroundColor: c.bgColor}]}><Text style={[styles.avatarText, {color: c.textColor}]}>{c.name.substring(0,1)}</Text></View>
+                        <View style={styles.cardHeaderText}><Text style={styles.cardTitle}>{c.name}</Text><Text style={styles.cardSubtitle}>{c.role}</Text></View>
                       </View>
                       <TouchableOpacity
                         onPress={() => handleSparkClick(c.id, {name: c.name, role: c.role, textColor: c.textColor, bgColor: c.bgColor})}
@@ -712,14 +609,10 @@ export const SeekScreen = () => {
                         activeOpacity={0.8}
                       >
                         <Zap size={14} color={isSparked ? THEME.colors.text_disabled : '#fff'} />
-                        <Text style={[styles.sparkBtnText, isSparked && styles.sparkBtnTextDisabled]}>
-                          {isSparked ? 'Sparked' : 'Spark'}
-                        </Text>
+                        <Text style={[styles.sparkBtnText, isSparked && styles.sparkBtnTextDisabled]}>{isSparked ? 'Sparked' : 'Spark'}</Text>
                       </TouchableOpacity>
                     </View>
-                    <View style={styles.matchReasonBox}>
-                      <Text style={styles.matchReasonText}>"{c.description}"</Text>
-                    </View>
+                    <View style={styles.matchReasonBox}><Text style={styles.matchReasonText}>"{c.description}"</Text></View>
                   </View>
                 );
               })}
@@ -737,4 +630,4 @@ export const SeekScreen = () => {
         </ScrollView>
       </View>
     );
-  };
+};

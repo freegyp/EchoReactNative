@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
   TouchableOpacity, 
@@ -13,12 +13,14 @@ import {
 import * as Location from 'expo-location';
 
 import { useNavigation } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// 👑 引入 Copilot
+import { CopilotStep, walkthroughable, useCopilot } from 'react-native-copilot';
 
 import { useJournalsContext } from '@/wrappers/JournalsContext';
 import { useSignalsContext } from '@/wrappers/SignalsContext'; 
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
-
-// 👑 引入您的 Oracle Context
 import { useOracleContext } from '@/wrappers/OracleContext';
 
 import Animated, { 
@@ -28,8 +30,12 @@ import Animated, {
 import { BlurView } from 'expo-blur';
 import { THEME } from '@/constants';
 
+// 👑 初始化可被引导的高亮组件
+const WalkthroughableView = walkthroughable(View);
+const WalkthroughableTouchableOpacity = walkthroughable(TouchableOpacity);
+
 // ==========================================
-// 1. ALL STYLES (Combined)
+// 1. ALL STYLES (Combined) - 保持不变
 // ==========================================
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: THEME.colors.bg_paper },
@@ -126,17 +132,14 @@ const styles = StyleSheet.create({
     sealedSubtitle: { fontSize: 14, fontWeight: '500', color: THEME.colors.text_secondary, marginTop: 8 },
     dismissHintBox: { alignItems: 'center', marginTop: 32 },
     dismissHintText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 2, marginBottom: 8 },
-    
-    // --- Badge Style ---
     badgeContainer: { position: 'absolute', top: -10, width: '100%', alignItems: 'center', zIndex: 20 },
     badgeContent: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.8)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: THEME.colors.border },
     badgeText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1.5 }
 });
 
 // ==========================================
-// 2. ORACLE FLIP COMPONENTS
+// 2. ORACLE FLIP COMPONENTS (保持不变)
 // ==========================================
-
 const AnimatedCard = ({ card, index, phase, selectedId, isFlipped, onPress }) => {
   const isSelected = selectedId === card.id;
   const isAlreadyPlayed = phase === 'sealed' && !selectedId;
@@ -207,14 +210,9 @@ const AnimatedCard = ({ card, index, phase, selectedId, isFlipped, onPress }) =>
 };
 
 const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
-  // 👑 使用您封装在 Context 中的变量和方法
   const { 
-    cards: ORACLE_CARDS = [],
-    oracleDepth,
-    isAnalyzing, 
-    sealOracleResonance,
-    selectedId, 
-    setSelectedId
+    cards: ORACLE_CARDS = [], oracleDepth, isAnalyzing, 
+    sealOracleResonance, selectedId, setSelectedId
   } = useOracleContext();
 
   const [phase, setPhase] = useState(hasPlayedToday ? 'sealed' : 'draw');
@@ -223,11 +221,6 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
 
   const { popUpRoastModal } = useJournalsContext();
 
-  useEffect(() => {
-    console.log("Cards: ", ORACLE_CARDS);
-  }, [ORACLE_CARDS,]);
-
-  // 取出当前选中的 concept，以便在封印时提交
   const selectedConcept = useMemo(() => {
     for (const card of ORACLE_CARDS) {
       if (card.id === selectedId) return card;
@@ -238,7 +231,7 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
   useEffect(() => {
     if (hasPlayedToday) {
       setPhase('sealed');
-      setSelectedId(null); // 确保没有选中某张卡片，呈现散开“休息”状态
+      setSelectedId(null); 
     }
   }, [hasPlayedToday, setSelectedId]);
 
@@ -251,45 +244,28 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
   };
 
   const finishAndReset = useCallback(() => {
-    setTimeout(() => {
-      onComplete(); // 触发上层收起
-    }, 2000);
+    setTimeout(() => { onComplete(); }, 2000);
   }, [onComplete]);
 
   const rollDiceShowShare = useCallback((attitude, probability = 0.05) => {
     const roll = Math.random(); 
-  
     const isHit = roll < probability;
-
-    if (isHit) {
-      popUpRoastModal(selectedConcept.word, attitude);
-    }
+    if (isHit) { popUpRoastModal(selectedConcept.word, attitude); }
   }, [selectedConcept, popUpRoastModal,]);
 
-  // 👑 调用您的 sealOracleResonance
   const handleSimpleAction = useCallback(async (attitude) => {
     if (sealOracleResonance) {
-      await sealOracleResonance({
-        concept: selectedConcept.word,
-        dynamic_anchor: selectedConcept.dynamic_anchor,
-        attitude: attitude,
-      });
+      await sealOracleResonance({ concept: selectedConcept.word, dynamic_anchor: selectedConcept.dynamic_anchor, attitude: attitude, });
     }
     setPhase('sealed');
     finishAndReset();
     rollDiceShowShare(attitude, 1.0);
   }, [sealOracleResonance, selectedConcept, finishAndReset, rollDiceShowShare]);
 
-  // 👑 调用您的 sealOracleResonance (Complicated)
   const handleComplexAction = useCallback(async () => {
     if (!complexText.trim()) return;
     if (sealOracleResonance) {
-      await sealOracleResonance({
-        concept: selectedConcept.word,
-        dynamic_anchor: selectedConcept.dynamic_anchor,
-        attitude: "It's complicated",
-        explanation: complexText.trim()
-      });
+      await sealOracleResonance({ concept: selectedConcept.word, dynamic_anchor: selectedConcept.dynamic_anchor, attitude: "It's complicated", explanation: complexText.trim() });
     }
     setPhase('sealed');
     finishAndReset();
@@ -301,36 +277,23 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
       {isLoading ? (
         <Animated.View entering={FadeIn} exiting={FadeOut} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 400 }}>
           <ActivityIndicator size="large" color={THEME.colors.accent} style={{ marginBottom: 24 }} />
-          <Text style={{ fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 2 }}>
-            Synchronizing Nodes...
-          </Text>
+          <Text style={{ fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 2 }}>Synchronizing Nodes...</Text>
         </Animated.View>
       ) : (
         <Animated.View entering={FadeIn} exiting={FadeOut} style={{ width: '100%', alignItems: 'center' }}>
-          
-          {/* 无论有没有打卡都会显示的打卡天数角标 */}
           <View style={styles.badgeContainer}>
             <View style={styles.badgeContent}>
               <Sparkles size={12} color={THEME.colors.accent} />
-              <Text style={styles.badgeText}>
-                { `${oracleDepth} Echoes Gathered` }
-              </Text>
+              <Text style={styles.badgeText}>{ `${oracleDepth} Echoes Gathered` }</Text>
             </View>
           </View>
-
           <View style={styles.oracleTitleBox}>
             {(phase === 'draw' || (phase === 'sealed' && !selectedId)) && (
               <Animated.View entering={FadeInDown} exiting={FadeOutDown}>
                 {phase === 'sealed' ? (
-                  <Text style={styles.oracleTitleText}>
-                    The Oracle is resting.{'\n'}
-                    <Text style={{ color: THEME.colors.accent }}>Come back tomorrow.</Text>
-                  </Text>
+                  <Text style={styles.oracleTitleText}>The Oracle is resting.{'\n'}<Text style={{ color: THEME.colors.accent }}>Come back tomorrow.</Text></Text>
                 ) : (
-                  <Text style={styles.oracleTitleText}>
-                    Three frequencies detected in the deep.{'\n'}
-                    <Text style={{ color: THEME.colors.accent }}>Draw one.</Text>
-                  </Text>
+                  <Text style={styles.oracleTitleText}>Three frequencies detected in the deep.{'\n'}<Text style={{ color: THEME.colors.accent }}>Draw one.</Text></Text>
                 )}
               </Animated.View>
             )}
@@ -340,56 +303,28 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
               </Animated.View>
             )}
           </View>
-
           <View style={styles.oracleCardsArea}>
             {ORACLE_CARDS?.map((card, index) => (
-              <AnimatedCard 
-                key={card.id} card={card} index={index} phase={phase}
-                selectedId={selectedId} isFlipped={isFlipped} onPress={handleCardClick}
-              />
+              <AnimatedCard key={card.id} card={card} index={index} phase={phase} selectedId={selectedId} isFlipped={isFlipped} onPress={handleCardClick} />
             ))}
           </View>
-
           <View style={styles.oraclePanelsArea}>
             {phase === 'tuning' && (
               <Animated.View entering={FadeInDown.springify()} exiting={FadeOutDown} style={styles.oraclePanelContainer}>
-                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnPrimary]} onPress={() => handleSimpleAction("supply")} activeOpacity={0.8}>
-                  <Text style={styles.oracleBtnPrimaryText}>This is me / I do this</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnOutline]} onPress={() => handleSimpleAction("demand")} activeOpacity={0.8}>
-                  <Text style={styles.oracleBtnOutlineText}>I seek this in others</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnReject]} onPress={() => handleSimpleAction("reject")} activeOpacity={0.8}>
-                  <Text style={styles.oracleBtnRejectText}>I reject it</Text>
-                </TouchableOpacity>
-                
-                {/* I don't know 选项 */}
-                <TouchableOpacity style={styles.oracleBtnGhost} onPress={() => handleSimpleAction("I don't know")} activeOpacity={0.6}>
-                  <Text style={styles.oracleBtnGhostText}>I don't know</Text>
-                </TouchableOpacity>
-                
+                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnPrimary]} onPress={() => handleSimpleAction("supply")} activeOpacity={0.8}><Text style={styles.oracleBtnPrimaryText}>This is me / I do this</Text></TouchableOpacity>
+                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnOutline]} onPress={() => handleSimpleAction("demand")} activeOpacity={0.8}><Text style={styles.oracleBtnOutlineText}>I seek this in others</Text></TouchableOpacity>
+                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnReject]} onPress={() => handleSimpleAction("reject")} activeOpacity={0.8}><Text style={styles.oracleBtnRejectText}>I reject it</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.oracleBtnGhost} onPress={() => handleSimpleAction("I don't know")} activeOpacity={0.6}><Text style={styles.oracleBtnGhostText}>I don't know</Text></TouchableOpacity>
                 <View style={styles.oracleDivider} />
-                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnComplex]} onPress={() => setPhase('complex')} activeOpacity={0.8}>
-                  <Sparkles size={16} color={THEME.colors.indigo_500} />
-                  <Text style={styles.oracleBtnComplexText}>It's complicated...</Text>
-                </TouchableOpacity>
+                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnComplex]} onPress={() => setPhase('complex')} activeOpacity={0.8}><Sparkles size={16} color={THEME.colors.indigo_500} /><Text style={styles.oracleBtnComplexText}>It's complicated...</Text></TouchableOpacity>
               </Animated.View>
             )}
-
             {phase === 'complex' && (
               <Animated.View entering={FadeInRight.springify()} exiting={FadeOutDown} style={styles.oraclePanelContainer}>
                 <Text style={styles.oracleComplexTitle}>"{selectedConcept?.word}"</Text>
-                <TextInput
-                  style={styles.oracleTextArea}
-                  multiline autoFocus
-                  placeholder="Tell Echo how you really feel..."
-                  placeholderTextColor={THEME.colors.text_disabled}
-                  value={complexText} onChangeText={setComplexText}
-                />
+                <TextInput style={styles.oracleTextArea} multiline autoFocus placeholder="Tell Echo how you really feel..." placeholderTextColor={THEME.colors.text_disabled} value={complexText} onChangeText={setComplexText} />
                 <View style={styles.oracleComplexActionRow}>
-                  <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnReject, { flex: 1, height: 50 }]} onPress={() => setPhase('tuning')} disabled={isAnalyzing}>
-                    <Text style={styles.oracleBtnRejectText}>Cancel</Text>
-                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnReject, { flex: 1, height: 50 }]} onPress={() => setPhase('tuning')} disabled={isAnalyzing}><Text style={styles.oracleBtnRejectText}>Cancel</Text></TouchableOpacity>
                   <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnPrimary, { flex: 2, height: 50, flexDirection: 'row', gap: 8 }, (!complexText.trim() || isAnalyzing) && { opacity: 0.6 }]} onPress={handleComplexAction} disabled={!complexText.trim() || isAnalyzing}>
                     {isAnalyzing ? <ActivityIndicator color="#fff" size="small" /> : <Sparkles size={16} color="#fff" />}
                     <Text style={styles.oracleBtnPrimaryText}>{isAnalyzing ? 'Translating...' : 'Let AI Analyze'}</Text>
@@ -397,12 +332,9 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
                 </View>
               </Animated.View>
             )}
-
             {phase === 'sealed' && selectedId && (
               <Animated.View entering={FadeIn.duration(400)} exiting={FadeOut} style={styles.sealedContainer}>
-                <Animated.View entering={FadeInDown.springify().delay(100)} style={styles.sealedIconBox}>
-                  <Check size={40} color={THEME.colors.accent} strokeWidth={3} />
-                </Animated.View>
+                <Animated.View entering={FadeInDown.springify().delay(100)} style={styles.sealedIconBox}><Check size={40} color={THEME.colors.accent} strokeWidth={3} /></Animated.View>
                 <Text style={styles.sealedTitle}>Resonance Sealed</Text>
                 <Text style={styles.sealedSubtitle}>Sealed for today.</Text>
               </Animated.View>
@@ -414,49 +346,25 @@ const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
   );
 };
 
-
 // ==========================================
-// 3. ORIGINAL JOURNAL CONTENT
+// 3. ORIGINAL JOURNAL CONTENT (保持不变)
 // ==========================================
-const TemporaryDraftModal = ({ 
-    isVisible, onClose, onSeal, 
-    questions = [], onSubmitAnswers, 
-    isGenerating, finalDraft 
-}) => {
+const TemporaryDraftModal = ({ isVisible, onClose, onSeal, questions = [], onSubmitAnswers, isGenerating, finalDraft }) => {
     const [step, setStep] = useState(0);
     const [answer, setAnswer] = useState('');
     const [collectedAnswers, setCollectedAnswers] = useState([]); 
   
-    useEffect(() => {
-      if (isVisible) {
-        setStep(0);
-        setAnswer('');
-        setCollectedAnswers([]);
-      }
-    }, [isVisible]);
+    useEffect(() => { if (isVisible) { setStep(0); setAnswer(''); setCollectedAnswers([]); } }, [isVisible]);
   
     const handleNext = useCallback(() => {
       if (!answer.trim()) return;
-
-      if (finalDraft) {
-        onSeal(finalDraft);
-        onClose();
-      }
-      
+      if (finalDraft) { onSeal(finalDraft); onClose(); }
       const newAnswers = [...collectedAnswers, { question: questions[step], answer: answer.trim() }];
-      
-      if (step < questions.length - 1) {
-        setCollectedAnswers(newAnswers);
-        setStep(step + 1);
-        setAnswer('');
-      } else {
-        onSubmitAnswers(newAnswers);
-      }
+      if (step < questions.length - 1) { setCollectedAnswers(newAnswers); setStep(step + 1); setAnswer(''); } 
+      else { onSubmitAnswers(newAnswers); }
     }, [finalDraft, onSeal, answer, setAnswer, step, setStep, setCollectedAnswers, onSubmitAnswers, onClose,]);
   
-    if (!isVisible || questions.length === 0) {
-      return null;
-    }
+    if (!isVisible || questions.length === 0) return null;
   
     return (
       <Animated.View entering={FadeIn} exiting={FadeOut} style={[StyleSheet.absoluteFill, { zIndex: 999, justifyContent: 'flex-end' }]}>
@@ -464,32 +372,18 @@ const TemporaryDraftModal = ({
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ padding: 16, paddingBottom: Platform.OS === 'ios' ? 40 : 24 }}>
           <Animated.View entering={FadeInDown.springify().damping(15)} exiting={FadeOutDown} layout={Layout.springify().damping(15).stiffness(100)} style={styles.temporaryCardWrapper}>
             <BlurView intensity={85} tint="light" style={styles.temporaryBlurContent}>
-              <View style={styles.temporaryHeader}>
-                <Sparkles size={14} color={THEME.colors.accent} />
-                <Text style={styles.temporaryHeaderText}>ECHO WHISPER</Text>
-              </View>
+              <View style={styles.temporaryHeader}><Sparkles size={14} color={THEME.colors.accent} /><Text style={styles.temporaryHeaderText}>ECHO WHISPER</Text></View>
               {isGenerating ? (
-                <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.temporaryGenerating}>
-                  <ActivityIndicator size="small" color={THEME.colors.accent} />
-                  <Text style={styles.temporaryGeneratingText}>Weaving your thoughts into words...</Text>
-                </Animated.View>
+                <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.temporaryGenerating}><ActivityIndicator size="small" color={THEME.colors.accent} /><Text style={styles.temporaryGeneratingText}>Weaving your thoughts into words...</Text></Animated.View>
               ) : finalDraft ? (
-                <Animated.View entering={FadeIn.delay(150)} exiting={FadeOut} layout={Layout.springify()}>
-                  <Text style={styles.temporaryFinalText}>"{finalDraft}"</Text>
-                  <TouchableOpacity onPress={() => { onSeal(finalDraft); onClose(); }} style={styles.temporarySealBtn}>
-                    <Lock size={16} color="#fff" />
-                    <Text style={styles.temporarySealBtnText}>Seal as Today's Entry</Text>
-                  </TouchableOpacity>
-                </Animated.View>
+                <Animated.View entering={FadeIn.delay(150)} exiting={FadeOut} layout={Layout.springify()}><Text style={styles.temporaryFinalText}>"{finalDraft}"</Text><TouchableOpacity onPress={() => { onSeal(finalDraft); onClose(); }} style={styles.temporarySealBtn}><Lock size={16} color="#fff" /><Text style={styles.temporarySealBtnText}>Seal as Today's Entry</Text></TouchableOpacity></Animated.View>
               ) : (
                 <Animated.View key={`step-${step}`} entering={FadeIn.delay(100)} exiting={FadeOut} layout={Layout.springify()}>
                   <Text style={styles.temporaryQuestionText}>{questions[step]}</Text>
                   <TextInput value={answer} onChangeText={setAnswer} placeholder="Tap to type, let your thoughts flow..." placeholderTextColor="rgba(156, 137, 128, 0.4)" autoFocus onSubmitEditing={handleNext} style={styles.temporaryInput} />
                   <View style={styles.temporaryActions}>
                     <Text style={styles.temporaryStepIndicator}>{step + 1} / {questions.length}</Text>
-                    <TouchableOpacity onPress={handleNext} disabled={!answer.trim()} style={[styles.temporaryNextBtn, answer.trim() ? styles.temporaryNextBtnActive : {}]}>
-                      <Text style={[styles.temporaryNextBtnText, answer.trim() ? styles.temporaryNextBtnTextActive : {}]}>{step === questions.length - 1 ? 'Complete' : 'Next'}</Text>
-                    </TouchableOpacity>
+                    <TouchableOpacity onPress={handleNext} disabled={!answer.trim()} style={[styles.temporaryNextBtn, answer.trim() ? styles.temporaryNextBtnActive : {}]}><Text style={[styles.temporaryNextBtnText, answer.trim() ? styles.temporaryNextBtnTextActive : {}]}>{step === questions.length - 1 ? 'Complete' : 'Next'}</Text></TouchableOpacity>
                   </View>
                 </Animated.View>
               )}
@@ -500,6 +394,9 @@ const TemporaryDraftModal = ({
     );
 };
 
+// ==========================================
+// 👑 将 Copilot 逻辑植入 JournalContent 
+// ==========================================
 const JournalContent = () => {
   const [entry, setEntry] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -514,16 +411,11 @@ const JournalContent = () => {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const { 
-    journals: entries, 
-    createJournal, 
-    editJournal, 
-    deleteJournal,
-    generateCheckInQuiz,
-    submitCheckInQuizAnswer
+    journals: entries, createJournal, editJournal, deleteJournal,
+    generateCheckInQuiz, submitCheckInQuizAnswer
   } = useJournalsContext();
 
   const { waitForSignal } = useSignalsContext(); 
-
   const { profile, isPremium } = useRegInfoContext();
   const navigation = useNavigation();
 
@@ -532,60 +424,78 @@ const JournalContent = () => {
   const entriesToday = useMemo(() => profile?.journal_posts_today ?? 0, [profile]);
   const isLocked = useMemo(() => !editingId && entriesToday >= MAX_ENTRIES, [editingId, entriesToday, MAX_ENTRIES]);
 
+  // 👑 引入 Copilot 钩子和状态
+  const { start, copilotEvents } = useCopilot();
+  const [tourPhase, setTourPhase] = useState(0);
+  const hasStartedPhaseRef = useRef(0);
+
+  // 1. 监听结束和跳过事件
+  useEffect(() => {
+    const handleStop = () => {
+      setTourPhase(0);
+      hasStartedPhaseRef.current = 0;
+    };
+    copilotEvents.on('stop', handleStop);
+    copilotEvents.on('skip', handleStop);
+    return () => {
+      copilotEvents.off('stop', handleStop);
+      copilotEvents.off('skip', handleStop);
+    };
+  }, [copilotEvents]);
+
+  // 2. 组件加载时检查缓存，如果没看过就触发 phase 1
+  useEffect(() => {
+    const checkTour = async () => {
+      // 💡 测试时，您可以改一下这里的 key (例如加 _test1)
+      const hasSeen = await AsyncStorage.getItem('hasSeenJournalTour_v1');
+      if (!hasSeen) {
+        setTourPhase(1);
+        await AsyncStorage.setItem('hasSeenJournalTour_v1', 'true');
+      }
+    };
+    checkTour();
+  }, []);
+
+  // 3. 终极发令枪：防谋杀版
+  useEffect(() => {
+    if (tourPhase === 1 && hasStartedPhaseRef.current !== tourPhase) {
+      const timer = setTimeout(() => {
+        hasStartedPhaseRef.current = tourPhase;
+        start(); 
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [tourPhase, start]);
+
+
   const formatTime = (ts) => {
     const d = new Date(ts);
     return `${d.getMonth()+1}/${d.getDate()} • ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`;
   };
 
-  const onOpenPremium = useCallback(() => {
-    if (!isPremium) navigation.navigate('Subscription');
-  }, [navigation, isPremium]);
+  const onOpenPremium = useCallback(() => { if (!isPremium) navigation.navigate('Subscription'); }, [navigation, isPremium]);
 
   const handleSeal = useCallback(async (customText) => {
     try {
       const textToSave = customText || entry;
       if (!textToSave.trim()) return;
-
       if (isSealing) return;
       setIsSealing(true);
-
-      if (editingId) {
-        await editJournal(editingId, {content: textToSave});
-        setEditingId(null);
-      } else {
-        await createJournal({content: textToSave});
-      }
+      if (editingId) { await editJournal(editingId, {content: textToSave}); setEditingId(null); } 
+      else { await createJournal({content: textToSave}); }
       setEntry('');
-    } catch (error) {
-      Alert.alert('Error', error.message);
-    } finally {
-      setIsSealing(false);
-    }
+    } catch (error) { Alert.alert('Error', error.message); } finally { setIsSealing(false); }
   }, [entry, setEntry, isSealing, setIsSealing, editingId, setEditingId, createJournal, editJournal]);
 
-  const handleEdit = useCallback((item) => {
-    setEntry(item.content);
-    setEditingId(item.id);
-  }, [setEntry, setEditingId]);
-
-  const cancelEdit = useCallback(() => {
-    setEditingId(null);
-    setEntry('');
-  }, [setEntry, setEditingId]);
+  const handleEdit = useCallback((item) => { setEntry(item.content); setEditingId(item.id); }, [setEntry, setEditingId]);
+  const cancelEdit = useCallback(() => { setEditingId(null); setEntry(''); }, [setEntry, setEditingId]);
 
   const handleDelete = useCallback(async (id) => {
     try {
       if (editingId === id) {
-        setIsDeleting(true);
-        await deleteJournal(editingId);
-        setEditingId(null);
-        setEntry('');
+        setIsDeleting(true); await deleteJournal(editingId); setEditingId(null); setEntry('');
       }
-    } catch (error) {
-      Alert.alert('Error', error.message);
-    } finally {
-      setIsDeleting(false);
-    }
+    } catch (error) { Alert.alert('Error', error.message); } finally { setIsDeleting(false); }
   }, [editingId, setEditingId, setEntry, deleteJournal, isDeleting, setIsDeleting]);
 
 
@@ -594,34 +504,21 @@ const JournalContent = () => {
     try {
       let lat = 0; let lng = 0;
       const { status } = await Location.requestForegroundPermissionsAsync();
-      
       if (status === 'granted') {
         try {
           const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          lat = location.coords.latitude;
-          lng = location.coords.longitude;
-        } catch (locError) {
-          console.warn('获取位置失败', locError);
-        }
+          lat = location.coords.latitude; lng = location.coords.longitude;
+        } catch (locError) { console.warn('获取位置失败', locError); }
       }
-
       const reqId = await generateCheckInQuiz(lat, lng);
-      
       waitForSignal(reqId, (payload, eventType) => {
         setIsPreparingDraft(false);
         if (eventType === 'checkin_ready') {
           const questionsArray = payload.questions || [];
-          setQuizQuestions(questionsArray);
-          setGeneratedDraft(''); 
-          setIsDraftModalVisible(true);
-        } else {
-          Alert.alert("Error", payload.message || "Failed to prepare check-in.");
-        }
+          setQuizQuestions(questionsArray); setGeneratedDraft(''); setIsDraftModalVisible(true);
+        } else { Alert.alert("Error", payload.message || "Failed to prepare check-in."); }
       });
-    } catch (error) {
-      setIsPreparingDraft(false);
-      Alert.alert('Error', "Could not connect to the whisper engine.");
-    }
+    } catch (error) { setIsPreparingDraft(false); Alert.alert('Error', "Could not connect to the whisper engine."); }
   }, [generateCheckInQuiz, waitForSignal, setQuizQuestions, setGeneratedDraft, setIsDraftModalVisible, setIsPreparingDraft]);
 
   const handleSubmitAnswers = useCallback(async (answers) => {
@@ -630,18 +527,11 @@ const JournalContent = () => {
       const reqId = await submitCheckInQuizAnswer(answers);
       waitForSignal(reqId, (payload, eventType) => {
         setIsGeneratingDraft(false);
-        if (eventType === 'journal_draft_ready') {
-          setGeneratedDraft(payload.draft_content);
-        } else {
-          Alert.alert("Error", payload.message || "Failed to generate draft.");
-        }
+        if (eventType === 'journal_draft_ready') { setGeneratedDraft(payload.draft_content); } 
+        else { Alert.alert("Error", payload.message || "Failed to generate draft."); }
       });
-    } catch (error) {
-      setIsGeneratingDraft(false);
-      Alert.alert('Error', "Could not generate draft.");
-    }
+    } catch (error) { setIsGeneratingDraft(false); Alert.alert('Error', "Could not generate draft."); }
   }, [submitCheckInQuizAnswer, waitForSignal, setIsGeneratingDraft, setGeneratedDraft]);
-
 
   return (
     <View style={{ flex: 1 }}>
@@ -657,41 +547,44 @@ const JournalContent = () => {
                 <Text style={styles.dateText}>{new Date().toLocaleDateString()}</Text>
               </View>
               
-              <View style={{ position: 'relative' }}>
-                <TextInput 
-                  value={entry} 
-                  onChangeText={setEntry} 
-                  maxLength={MAX_WORDS}
-                  placeholder="Clear your mind. No one else will read this..." 
-                  placeholderTextColor={THEME.colors.text_disabled} 
-                  multiline
-                  editable={!isSealing && !isDeleting && !isLocked}
-                  style={[
-                    styles.journalInput, 
-                    editingId && styles.journalInputEditing,
-                    (isSealing || isDeleting || isLocked) && { opacity: 0.6, backgroundColor: THEME.colors.bg_disabled }
-                  ]}
-                />
+              {/* 🎯 [2a] Copilot 靶点: 输入框 */}
+              <CopilotStep active={tourPhase === 1} order={1} name="entryField" text="Leave a fragment of your mind here.">
+                <WalkthroughableView style={{ position: 'relative' }}>
+                  <TextInput 
+                    value={entry} 
+                    onChangeText={setEntry} 
+                    maxLength={MAX_WORDS}
+                    placeholder="Clear your mind. No one else will read this..." 
+                    placeholderTextColor={THEME.colors.text_disabled} 
+                    multiline
+                    editable={!isSealing && !isDeleting && !isLocked}
+                    style={[
+                      styles.journalInput, 
+                      editingId && styles.journalInputEditing,
+                      (isSealing || isDeleting || isLocked) && { opacity: 0.6, backgroundColor: THEME.colors.bg_disabled }
+                    ]}
+                  />
 
-                {isLocked && (
-                  <TouchableOpacity 
-                    activeOpacity={0.8}
-                    onPress={!isPremium ? onOpenPremium : undefined}
-                    style={styles.journalLockedOverlayBox}
-                  >
-                    <BlurView intensity={20} tint="light" style={styles.journalBlurOverlay}>
-                      <Lock size={32} color={THEME.colors.text_disabled} style={{marginBottom: 12}} />
-                      <Text style={styles.journalLockedTitle}>Daily limit reached</Text>
-                      {!isPremium && (
-                        <View style={styles.journalUpgradeBadge}>
-                          <Crown size={12} color={THEME.colors.accent} />
-                          <Text style={styles.journalUpgradeBadgeText}>Upgrade to Echo Plus</Text>
-                        </View>
-                      )}
-                    </BlurView>
-                  </TouchableOpacity>
-                )}
-              </View>
+                  {isLocked && (
+                    <TouchableOpacity 
+                      activeOpacity={0.8}
+                      onPress={!isPremium ? onOpenPremium : undefined}
+                      style={styles.journalLockedOverlayBox}
+                    >
+                      <BlurView intensity={20} tint="light" style={styles.journalBlurOverlay}>
+                        <Lock size={32} color={THEME.colors.text_disabled} style={{marginBottom: 12}} />
+                        <Text style={styles.journalLockedTitle}>Daily limit reached</Text>
+                        {!isPremium && (
+                          <View style={styles.journalUpgradeBadge}>
+                            <Crown size={12} color={THEME.colors.accent} />
+                            <Text style={styles.journalUpgradeBadgeText}>Upgrade to Echo Plus</Text>
+                          </View>
+                        )}
+                      </BlurView>
+                    </TouchableOpacity>
+                  )}
+                </WalkthroughableView>
+              </CopilotStep>
 
               <View style={styles.journalStatsRow}>
                 <Text style={[styles.journalStatsText, entriesToday >= MAX_ENTRIES && {color: THEME.colors.accent}]}>
@@ -704,17 +597,22 @@ const JournalContent = () => {
               
               <View style={{ flexDirection: 'column', gap: 12, marginTop: 8  }}>
                 <View style={{ flexDirection: 'row', gap: 12 }}>
-                <TouchableOpacity 
-                    onPress={handleOpenDraft} 
-                    disabled={isSealing || isDeleting || isPreparingDraft}
-                    style={[styles.magicDraftBtn, (isSealing || isDeleting || isPreparingDraft) && { opacity: 0.6 }]}
-                  >
-                    {isPreparingDraft ? (
-                      <ActivityIndicator size="small" color={THEME.colors.accent} />
-                    ) : (
-                      <Wand2 size={20} color={THEME.colors.accent} />
-                    )}
-                  </TouchableOpacity>
+                  
+                  {/* 🎯 [2b] Copilot 靶点: 魔法按钮 */}
+                  <CopilotStep active={tourPhase === 1} order={2} name="magicBtn" text="Not sure what to write? Answer a few questions and let Echo weave your thoughts into a draft.">
+                    <WalkthroughableTouchableOpacity 
+                      onPress={handleOpenDraft} 
+                      disabled={isSealing || isDeleting || isPreparingDraft}
+                      style={[styles.magicDraftBtn, (isSealing || isDeleting || isPreparingDraft) && { opacity: 0.6 }]}
+                    >
+                      {isPreparingDraft ? (
+                        <ActivityIndicator size="small" color={THEME.colors.accent} />
+                      ) : (
+                        <Wand2 size={20} color={THEME.colors.accent} />
+                      )}
+                    </WalkthroughableTouchableOpacity>
+                  </CopilotStep>
+
                   <TouchableOpacity 
                     onPress={() => handleSeal()} 
                     disabled={!entry.trim() || isSealing || isDeleting} 
@@ -732,6 +630,7 @@ const JournalContent = () => {
                     </Text>
                   </TouchableOpacity>
                 </View>
+
                 {editingId && (
                   <View style={styles.editActionsRow}>
                     <TouchableOpacity 
@@ -766,7 +665,7 @@ const JournalContent = () => {
                 <Text style={styles.labelText}>Past Entries</Text>
               </View>
               
-              {entries.map((item) => {
+              {entries.map((item, index) => {
                 const isEditable = !item.locked; 
                 const isCurrentlyEditing = editingId === item.id;
                 
@@ -778,10 +677,21 @@ const JournalContent = () => {
                       
                       <View style={styles.entryActions}>
                         {isEditable && !isCurrentlyEditing && (
-                          <TouchableOpacity onPress={() => handleEdit(item)} style={styles.editBtn}>
-                            <PenTool size={10} color={THEME.colors.accent} />
-                            <Text style={styles.editBtnText}>Edit</Text>
-                          </TouchableOpacity>
+                           // 🎯 [2c] Copilot 靶点: Edit Button 
+                           // 只有第一条可编辑的日记才会被挂上引导环，防止多重绑定
+                           index === 0 ? (
+                            <CopilotStep active={tourPhase === 1} order={3} name="editBtn" text="You can always rewrite your past.">
+                              <WalkthroughableTouchableOpacity onPress={() => handleEdit(item)} style={styles.editBtn}>
+                                <PenTool size={10} color={THEME.colors.accent} />
+                                <Text style={styles.editBtnText}>Edit</Text>
+                              </WalkthroughableTouchableOpacity>
+                            </CopilotStep>
+                           ) : (
+                            <TouchableOpacity onPress={() => handleEdit(item)} style={styles.editBtn}>
+                              <PenTool size={10} color={THEME.colors.accent} />
+                              <Text style={styles.editBtnText}>Edit</Text>
+                            </TouchableOpacity>
+                           )
                         )}
                         {isEditable ? <Unlock size={14} color={THEME.colors.accent} /> : <Lock size={14} color={THEME.colors.text_disabled} />}
                       </View>
@@ -813,58 +723,28 @@ const JournalContent = () => {
 // 4. MAIN DASHBOARD EXPORT
 // ==========================================
 export const JournalScreen = () => {
-  // 👑 消费您的全局 Oracle 状态
   const { hasPlayedOracle, isDismissed, setIsDismissed, isOracleLoading } = useOracleContext();
-  
-  // 👑 判断是否在屏幕上渲染 Oracle Flip MVP 
-  // 只有当开启状态且面板没有被收起时，才展现顶部 Oracle 卡片层
   const isOracleVisible = !isDismissed; 
 
   const bounceY = useSharedValue(0);
   useEffect(() => {
-    bounceY.value = withRepeat(
-      withSequence(
-        withTiming(5, { duration: 1000 }),
-        withTiming(0, { duration: 1000 })
-      ),
-      -1,
-      true
-    );
+    bounceY.value = withRepeat(withSequence(withTiming(5, { duration: 1000 }), withTiming(0, { duration: 1000 })), -1, true);
   }, []);
   
-  const bounceStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: bounceY.value }]
-  }));
+  const bounceStyle = useAnimatedStyle(() => ({ transform: [{ translateY: bounceY.value }] }));
 
-  const handleDismissOracle = () => {
-    setIsDismissed(true);
-  };
-
-  const handleOracleComplete = () => {
-      // setHasPlayedOracle(true);
-      setIsDismissed(true); // 玩完之后自动退回 Journal 日记
-  };
+  const handleDismissOracle = () => { setIsDismissed(true); };
+  const handleOracleComplete = () => { setIsDismissed(true); };
 
   return (
     <View style={styles.container}>
       <View style={{ flex: 1, position: 'relative' }}>
         {isOracleVisible ? (
           <Animated.View entering={FadeIn.duration(300)} exiting={FadeOutDown.duration(300)} style={{ flex: 1, zIndex: 10 }}>
-            {/* 将 Context 下的状态传给内部 */}
-            <OracleFlipMVP 
-               onComplete={handleOracleComplete} 
-               isLoading={isOracleLoading} 
-               hasPlayedToday={hasPlayedOracle}
-            />
-            <TouchableOpacity 
-              onPress={handleDismissOracle}
-              style={styles.dismissHintBox}
-              activeOpacity={0.8}
-            >
+            <OracleFlipMVP onComplete={handleOracleComplete} isLoading={isOracleLoading} hasPlayedToday={hasPlayedOracle} />
+            <TouchableOpacity onPress={handleDismissOracle} style={styles.dismissHintBox} activeOpacity={0.8}>
               <Text style={styles.dismissHintText}>Swipe down to dive deeper</Text>
-              <Animated.View style={bounceStyle}>
-                <ChevronDown size={20} color={THEME.colors.border} />
-              </Animated.View>
+              <Animated.View style={bounceStyle}><ChevronDown size={20} color={THEME.colors.border} /></Animated.View>
             </TouchableOpacity>
           </Animated.View>
         ) : (

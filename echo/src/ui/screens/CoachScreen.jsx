@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
   TouchableOpacity, 
@@ -15,19 +15,27 @@ import {
 } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
 
-// --- React Navigation Imports ---
 import { useNavigation } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// 👑 引入 Copilot
+import { CopilotStep, walkthroughable, useCopilot } from 'react-native-copilot';
 
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
 import { useCoachContext } from '@/wrappers/CoachContext';
 
-// --- Reanimated & BlurView Imports ---
 import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 
 import { THEME } from '@/constants';
-// import { query } from '@react-native-firebase/firestore';
 
+// 👑 初始化可被引导的高亮组件
+const WalkthroughableView = walkthroughable(View);
+const WalkthroughableTouchableOpacity = walkthroughable(TouchableOpacity);
+
+// ==========================================
+// 1. ALL STYLES (Combined)
+// ==========================================
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: THEME.colors.bg_paper },
     fullScreenOverlay: { flex: 1, backgroundColor: THEME.colors.bg_paper, position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 100 },
@@ -94,20 +102,64 @@ export const CoachScreen = () => {
 
     const navigation = useNavigation();
 
+    // 👑 引入 Copilot
+    const { start, copilotEvents } = useCopilot();
+    const [tourPhase, setTourPhase] = useState(0);
+    const hasStartedPhaseRef = useRef(0);
+
+    // 1. 监听结束事件，清理状态
+    useEffect(() => {
+      const handleStop = () => {
+        setTourPhase(0);
+        hasStartedPhaseRef.current = 0;
+      };
+      copilotEvents.on('stop', handleStop);
+      copilotEvents.on('skip', handleStop);
+      return () => {
+        copilotEvents.off('stop', handleStop);
+        copilotEvents.off('skip', handleStop);
+      };
+    }, [copilotEvents]);
+
+    // 2. 组件加载时检查缓存，如果没看过就触发 Phase 1
+    useEffect(() => {
+      const checkTour = async () => {
+        // 💡 测试阶段可以改一下 key 名字，比如 hasSeenCoachTour_v1
+        const hasSeen = await AsyncStorage.getItem('hasSeenCoachTour_test1');
+        if (!hasSeen) {
+          setTourPhase(1);
+          await AsyncStorage.setItem('hasSeenCoachTour_test1', 'true');
+        }
+      };
+      // 等待一点时间，确保页面组件都已挂载再启动，避免 measure 失败
+      setTimeout(() => { checkTour(); }, 400);
+    }, []);
+
+    // 3. 终极发令枪：防谋杀版
+    useEffect(() => {
+      if (tourPhase === 1 && hasStartedPhaseRef.current !== tourPhase) {
+        const timer = setTimeout(() => {
+          hasStartedPhaseRef.current = tourPhase;
+          start(); 
+        }, 500);
+        return () => clearTimeout(timer);
+      }
+    }, [tourPhase, start]);
+
     const TIP_PILLS = useMemo(() => {
       return tipQuestions.map((item) => ({
         id: item.id,
         icon: ICON_MAP[item.category],
         text: item.text,
       }));
-    }, [tipQuestions,]);
+    }, [tipQuestions]);
   
     const handleAsk = useCallback(async (queryText) => {
       if (!queryText.trim()) return;
       setStackedQuestion("");
       await sendCoachQuestion(queryText.trim());
       setStackedQuestion(queryText.trim());
-    }, [sendCoachQuestion, setStackedQuestion,]);
+    }, [sendCoachQuestion, setStackedQuestion]);
 
     const onOpenPremium = useCallback(() => {
       if (!isPremium) {
@@ -117,7 +169,6 @@ export const CoachScreen = () => {
 
     useEffect(() => {
       if (stackedQuestion && tipReply) {
-        console.log("Setting active focus card...");
         setActiveFocusCard({ query: stackedQuestion, answer: tipReply });
       }
     }, [stackedQuestion, tipReply, setActiveFocusCard]);
@@ -156,6 +207,29 @@ export const CoachScreen = () => {
                     <Text style={[styles.labelText, { textAlign: 'center', marginBottom: 24 }]}>Quick Actions</Text>
                     {TIP_PILLS.map((pill, i) => {
                       const Icon = pill.icon;
+                      
+                      // 🎯 [3a] Copilot 靶点: Recommended question button
+                      // 只需要给列表里的第一个按钮套上引导壳，否则所有按钮的 order 都是一样的会冲突
+                      if (i === 0) {
+                        return (
+                          <CopilotStep 
+                            key={i} 
+                            active={tourPhase === 1} 
+                            order={1} 
+                            name="recommendedBtn" 
+                            text="Not sure what to ask? Tap a prompt to get deep psychological insights from Echo."
+                          >
+                            <WalkthroughableTouchableOpacity onPress={() => handleAsk(pill.text)} style={styles.pillBtn}>
+                              <View style={styles.pillIconWrapper}>
+                                <Icon size={16} color={THEME.colors.text_primary} />
+                              </View>
+                              <Text style={styles.pillText}>{pill.text}</Text>
+                            </WalkthroughableTouchableOpacity>
+                          </CopilotStep>
+                        );
+                      }
+
+                      // 其他普通渲染
                       return (
                         <TouchableOpacity key={i} onPress={() => handleAsk(pill.text)} style={styles.pillBtn}>
                           <View style={styles.pillIconWrapper}>
@@ -171,36 +245,48 @@ export const CoachScreen = () => {
             </ScrollView>
     
             <SafeAreaView style={styles.coachInputSafeArea} edges={['bottom']}>
-              {isPremium ? (
-                <View style={styles.coachInputRow}>
-                  <TextInput 
-                    value={sosQuery} 
-                    onChangeText={setSosQuery} 
-                    onSubmitEditing={() => handleAsk(sosQuery)}
-                    placeholder="Type a custom scenario..." 
-                    placeholderTextColor={THEME.colors.text_disabled}
-                    style={styles.coachActiveInput} 
-                    returnKeyType="send"
-                  />
-                  <TouchableOpacity onPress={() => handleAsk(sosQuery)} style={[styles.coachSendBtn, sosQuery ? styles.searchBtnActive : styles.searchBtnInactive]}>
-                    <Send size={18} color={sosQuery ? "#fff" : THEME.colors.text_disabled} />
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <TouchableOpacity onPress={onOpenPremium} style={styles.lockedCoachInput} activeOpacity={0.8}>
-                  <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
-                    <View style={styles.lockedCoachIcon}><Lock size={16} color="#a8a29e" /></View>
-                    <Text style={styles.lockedCoachText}>Type a custom scenario...</Text>
-                  </View>
-                  <View style={styles.coachPlusBadge}>
-                    <Crown size={12} color="#fff" strokeWidth={3} />
-                    <Text style={styles.coachPlusText}>PLUS</Text>
-                  </View>
-                </TouchableOpacity>
-              )}
+              
+              {/* 🎯 [3b] Copilot 靶点: Question field */}
+              <CopilotStep 
+                active={tourPhase === 1} 
+                order={2} 
+                name="questionField" 
+                text="Or directly confront your own anomalies. Echo Plus unlocks custom queries."
+              >
+                <WalkthroughableView>
+                  {isPremium ? (
+                    <View style={styles.coachInputRow}>
+                      <TextInput 
+                        value={sosQuery} 
+                        onChangeText={setSosQuery} 
+                        onSubmitEditing={() => handleAsk(sosQuery)}
+                        placeholder="Type a custom scenario..." 
+                        placeholderTextColor={THEME.colors.text_disabled}
+                        style={styles.coachActiveInput} 
+                        returnKeyType="send"
+                      />
+                      <TouchableOpacity onPress={() => handleAsk(sosQuery)} style={[styles.coachSendBtn, sosQuery ? styles.searchBtnActive : styles.searchBtnInactive]}>
+                        <Send size={18} color={sosQuery ? "#fff" : THEME.colors.text_disabled} />
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <TouchableOpacity onPress={onOpenPremium} style={styles.lockedCoachInput} activeOpacity={0.8}>
+                      <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+                        <View style={styles.lockedCoachIcon}><Lock size={16} color="#a8a29e" /></View>
+                        <Text style={styles.lockedCoachText}>Type a custom scenario...</Text>
+                      </View>
+                      <View style={styles.coachPlusBadge}>
+                        <Crown size={12} color="#fff" strokeWidth={3} />
+                        <Text style={styles.coachPlusText}>PLUS</Text>
+                      </View>
+                    </TouchableOpacity>
+                  )}
+                </WalkthroughableView>
+              </CopilotStep>
+              
             </SafeAreaView>
           </View>
         </KeyboardAvoidingView>
       </TouchableWithoutFeedback>
     );
-  };
+};
