@@ -1,56 +1,34 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
-  TouchableOpacity, 
+  TouchableOpacity, Image,
   Platform, ActivityIndicator, Alert,
   Keyboard, TouchableWithoutFeedback
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
-  ArrowRight, Cpu, Compass, BrainCircuit, Sparkles, MapPin, BatteryCharging, ShieldAlert
+  ArrowRight, Cpu, Compass, BrainCircuit, Sparkles, MapPin, BatteryCharging, ShieldAlert,
+  Camera, UserPlus, AtSign, CheckCircle, X, Loader2,
 } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
-
-// --- React Navigation Imports ---
-import { NavigationContainer } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import * as ImagePicker from 'expo-image-picker'; 
 
 // --- Reanimated & BlurView Imports ---
-import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout } from 'react-native-reanimated';
-import { BlurView } from 'expo-blur';
+import Animated, { FadeIn, FadeOut, FadeInDown, FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 
+import { ProfileAPI } from '@/api';
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
-
 import { THEME } from '@/constants';
 
 const styles = StyleSheet.create({
   // Shared Typography & Layout
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
-  dateText: { fontSize: 10, color: THEME.colors.text_secondary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
-
-  // --- Login Screen Styles ---
-  loginContainer: { flex: 1, backgroundColor: THEME.colors.bg_paper, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  loginOrb: { position: 'absolute', borderRadius: 150 },
-  loginOrbTop: { top: '-10%', left: '-20%', width: 300, height: 300, backgroundColor: '#ff9f89', opacity: 0.25 },
-  loginOrbBottom: { bottom: '-10%', right: '-10%', width: 250, height: 250, backgroundColor: '#ff7e67', opacity: 0.2 },
-  loginOrbCenter: { top: '50%', left: '50%', transform: [{translateX: -125}, {translateY: -125}], width: 250, height: 250, backgroundColor: '#ff9f89', opacity: 0.2 },
-  loginContent: { width: '100%', maxWidth: 360, alignItems: 'center', zIndex: 10 },
-  loginLogoBox: { width: 80, height: 80, borderRadius: 24, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginBottom: 32, borderWidth: 1, borderColor: '#ffedd5', elevation: 8, shadowColor: '#ff9f89', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 12 },
-  loginTitle: { fontSize: 36, fontWeight: '900', color: THEME.colors.text_primary, marginBottom: 8, letterSpacing: -0.5 },
-  loginSubtitle: { fontSize: 16, fontWeight: '500', color: THEME.colors.text_secondary, marginBottom: 48, textAlign: 'center' },
-  loginBtnContainer: { width: '100%', gap: 16 },
-  appleBtn: { width: '100%', height: 56, borderRadius: 28, backgroundColor: '#1A1A1A', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
-  appleBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  googleBtn: { width: '100%', height: 56, borderRadius: 28, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e5e5e5', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 3 },
-  googleBtnText: { color: '#333', fontSize: 16, fontWeight: '600' },
-  loginFooterText: { marginTop: 48, fontSize: 12, color: '#a8a29e', textAlign: 'center', lineHeight: 20, paddingHorizontal: 16 },
-
+  
   // --- Onboarding Screen Styles ---
   onboardingContainer: { flexGrow: 1, padding: 24, paddingTop: Platform.OS === 'ios' ? 40 : 24 },
   processingContainerFull: { flex: 1, backgroundColor: THEME.colors.bg_paper, alignItems: 'center', justifyContent: 'center' },
-  onboardingProgressHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 48 },
+  onboardingProgressHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 40 },
   onboardingDot: { height: 6, borderRadius: 3 },
   onboardingDotActive: { width: 32, backgroundColor: THEME.colors.accent },
   onboardingDotPast: { width: 16, backgroundColor: 'rgba(255, 126, 103, 0.4)' },
@@ -59,21 +37,36 @@ const styles = StyleSheet.create({
   onboardingContent: { flex: 1, justifyContent: 'center' },
   stepContainer: { flex: 1 },
   stepContainerCenter: { flex: 1, justifyContent: 'center' },
-  stepTitle: { fontSize: 32, fontWeight: '900', color: THEME.colors.text_primary, marginBottom: 8 },
-  stepSubtitle: { fontSize: 14, color: THEME.colors.text_secondary },
-  obInput: { backgroundColor: '#fff', borderWidth: 2, borderColor: 'transparent', borderRadius: 16, padding: 16, fontSize: 18, color: THEME.colors.text_primary, marginTop: 8 },
+  stepTitle: { fontSize: 32, fontWeight: '900', color: THEME.colors.text_primary, marginBottom: 8, letterSpacing: -0.5 },
+  stepSubtitle: { fontSize: 14, color: THEME.colors.text_secondary, lineHeight: 22 },
+  
+  // 👑 Avatar Styles
+  avatarSection: { alignItems: 'center', marginBottom: 32 },
+  avatarWrapper: { width: 100, height: 100, borderRadius: 50, backgroundColor: '#fff', borderWidth: 2, borderColor: THEME.colors.border, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 16, elevation: 5 },
+  avatarImage: { width: '100%', height: '100%', borderRadius: 50 },
+  avatarPlaceholderText: { fontSize: 40, fontWeight: '900', color: THEME.colors.accent },
+  cameraBadge: { position: 'absolute', bottom: -4, right: -4, width: 36, height: 36, borderRadius: 18, backgroundColor: THEME.colors.bg_contrast, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: THEME.colors.bg_paper },
+
+  obInputBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderWidth: 2, borderColor: 'transparent', borderRadius: 16, paddingHorizontal: 16, marginTop: 8 },
+  obInputBoxActive: { borderColor: THEME.colors.accent, backgroundColor: '#fff9f2' },
+  obInput: { flex: 1, paddingVertical: 16, fontSize: 18, color: THEME.colors.text_primary },
+  obInputPrefix: { fontSize: 18, color: THEME.colors.accent, fontWeight: 'bold', marginRight: 4 },
+
   obGenderBtn: { flex: 1, paddingVertical: 14, borderRadius: 16, borderWidth: 2, borderColor: 'transparent', backgroundColor: '#fff', alignItems: 'center' },
   obGenderBtnActive: { borderColor: THEME.colors.accent, backgroundColor: '#fff9f2' },
   obGenderBtnText: { fontSize: 14, fontWeight: 'bold', color: '#9c8980' },
   obGenderBtnTextActive: { color: THEME.colors.accent },
+  
   chatBubble: { backgroundColor: '#fff', padding: 24, borderRadius: 32, borderTopLeftRadius: 4, borderWidth: 1, borderColor: '#ffedd5', marginBottom: 32, maxWidth: '95%' },
   chatBubbleText: { fontSize: 24, fontWeight: '900', color: THEME.colors.text_primary, lineHeight: 32 },
   obTextArea: { fontSize: 20, color: THEME.colors.text_primary, borderBottomWidth: 1.5, borderBottomColor: 'rgba(156, 137, 128, 0.2)', paddingBottom: 16, minHeight: 100, textAlignVertical: 'top' },
+  
   tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   obTagBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: '#fff', borderWidth: 1, borderColor: '#f0dcd3' },
   obTagBtnActive: { backgroundColor: THEME.colors.accent, borderColor: THEME.colors.accent },
   obTagBtnText: { fontSize: 14, fontWeight: 'bold', color: '#9c8980' },
   obTagBtnTextActive: { color: '#fff' },
+  
   onboardingFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 32, paddingBottom: Platform.OS === 'ios' ? 20 : 0 },
   obBackBtn: { paddingVertical: 12, paddingHorizontal: 16 },
   obBackBtnText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_secondary },
@@ -81,7 +74,6 @@ const styles = StyleSheet.create({
   obNextBtnText: { fontSize: 18, fontWeight: 'bold', color: '#fff' },
   disabledBtn: { backgroundColor: THEME.colors.bg_disabled },
   disabledBtnText: { color: THEME.colors.text_disabled },
-
   skipBtn: { backgroundColor: 'transparent', borderWidth: 2, borderColor: THEME.colors.border },
   skipBtnText: { color: THEME.colors.text_secondary },
 });
@@ -91,60 +83,61 @@ const ONBOARDING_QUESTIONS = [
     id: 'locationInfo',
     type: 'text',
     icon: MapPin,
-    label: 'Extracting: Reality Anchor',
-    question: '"Most workdays, which corner of which city are you haunting? And what\'s your current grind?"',
-    placeholder: 'e.g. Grinding in NYC, daylighting as a PM, hitting the gym by night...',
+    label: 'Extracting: Social Footprint',
+    question: '"To help the AI calibrate your social radar: Which city and circles are you currently haunting?"',
+    placeholder: 'e.g. SF Bay Area, mostly hanging around the tech/startup scene...',
   },
   {
     id: 'sundayInfo',
     type: 'text',
     icon: BatteryCharging,
-    label: 'Extracting: Energy Mode',
-    question: '"A wide open Sunday afternoon. What\'s your default mode?"',
-    placeholder: 'e.g. Finding a quiet indie cafe to read, or cycling by the river...',
+    label: 'Extracting: Energy Baseline',
+    question: '"When no one is watching on a Sunday afternoon, what is your default state?"',
+    placeholder: 'e.g. Recharging alone with a book, or finding a local hackathon...',
   },
   {
     id: 'ickInfo',
     type: 'text',
     icon: ShieldAlert,
-    label: 'Extracting: Boundaries',
-    question: '"What’s an instant vibe-killer for you? The kind of energy that makes you want to leave the room."',
-    placeholder: 'e.g. People who constantly interrupt, forced small talk, or chaotic crowds...',
+    label: 'Extracting: Hard Constraints',
+    question: '"What’s an absolute dealbreaker for you in any relationship or partnership?"',
+    placeholder: 'e.g. Arrogance, unreliability, or forced small talk...',
   },
   {
     id: 'intentInfo',
     type: 'text',
     icon: Compass,
-    label: 'Extracting: Intent',
-    question: '"If Echo connects you with someone genuinely interesting today, what role are you hoping they play?"',
-    placeholder: 'e.g. Just someone to grab coffee and talk tech, or a gym accountability partner...',
+    label: 'Extracting: Core Intent',
+    question: '"If Echo’s blind probe works today, what kind of connection are you secretly hoping for?"',
+    placeholder: 'e.g. A solid co-founder, a gym buddy, or maybe something romantic...',
   },
   {
     id: 'stateTags',
     type: 'tags',
     icon: Cpu,
     label: 'Extracting: Vibe Nodes',
-    question: '"Pick up to three tags that capture your current era."',
+    question: '"Pick up to three tags that define your current operational mode."',
   }
 ];
 
 const AVAILABLE_TAGS = [
-  '#QuietQuitting', '#AmateurBarista', '#HustleHard', 
-  '#CoffeeThenWine', '#DigitalNomad', '#PeopleWatcher', 
-  '#MidnightEmo', '#Romantic', '#CityWalker'
+  '#Building', '#Exploring', '#HermitMode', 
+  '#SociallyExhausted', '#OpenToWork', '#LookingForTrouble', 
+  '#Romantic', '#StrictlyBusiness', '#Nomad'
 ];
 
 export const RegistrationScreen = () => {
-  const { updateProfile, submitOnboardingSurvey, waitlistResults } = useRegInfoContext();
+  const { updateProfile, uploadAvatarImage, submitOnboardingSurvey, waitlistResults } = useRegInfoContext();
     
   const [step, setStep] = useState(1);
   const [isProcessing, setIsProcessing] = useState(false);
   
-  // 扩展了 formData 以支持新增的问题
   const [formData, setFormData] = useState({
     name: '',
+    handle: '', 
     gender: '',
-    dob: ''
+    dob: '',
+    avatarUri: null
   });
 
   const [surveyData, setSurveyData] = useState({
@@ -160,8 +153,6 @@ export const RegistrationScreen = () => {
     ONBOARDING_QUESTIONS.forEach(q => {
       const rawValue = surveyData[q.id];
       const answerString = Array.isArray(rawValue) ? rawValue.join(', ') : rawValue;
-      
-      // 👑 这里的 if 已经完美过滤掉了空项
       if (answerString && answerString.trim() !== '') {
         pairs.push({
           question: q.label.replace('Extracting: ', ''), 
@@ -172,8 +163,20 @@ export const RegistrationScreen = () => {
     return { qa_pairs: pairs };
   }, [surveyData]);
 
-  // 动态计算总步数：基础页(1) + 动态问题数量
   const TOTAL_STEPS = 1 + ONBOARDING_QUESTIONS.length;
+
+  const handlePickAvatar = async () => {
+    let result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+    });
+
+    if (!result.canceled) {
+      setFormData(prev => ({ ...prev, avatarUri: result.assets[0].uri }));
+    }
+  };
 
   const handleTagToggle = useCallback((tag) => {
       setSurveyData(prev => {
@@ -186,57 +189,64 @@ export const RegistrationScreen = () => {
   }, []);
 
   const handleDobChange = useCallback((text) => {
-    // 1. 剥离纯数字：用正则把所有不是数字的字符（包括横杠）全干掉
     let cleaned = text.replace(/\D/g, '');
-
-    // 2. 限制长度：出生日期最多只有 8 位数字 (YYYYMMDD)
-    if (cleaned.length > 8) {
-      cleaned = cleaned.substring(0, 8);
-    }
-
-    // 3. 重新组装装扮：根据当前输入的长度，动态插入横杠
+    if (cleaned.length > 8) cleaned = cleaned.substring(0, 8);
     let formatted = cleaned;
     if (cleaned.length > 6) {
-      // 已经输入到日子了，例如 19910818 -> 1991-08-18
       formatted = `${cleaned.substring(0, 4)}-${cleaned.substring(4, 6)}-${cleaned.substring(6)}`;
     } else if (cleaned.length > 4) {
-      // 刚输入到月份，例如 199108 -> 1991-08
       formatted = `${cleaned.substring(0, 4)}-${cleaned.substring(4)}`;
     }
-
-    // 4. 更新回 State
     setFormData(prev => ({ ...prev, dob: formatted }));
   }, [setFormData]);
 
   const handleComplete = useCallback(async (is_full_survey = true) => {
-    await updateProfile({
-        nickname: formData.name,
-        gender: formData.gender.toLowerCase(),
-        dob: formData.dob,
-    });
+    try {
+      // 👑 1. 首先提交基础文本资料
+      await updateProfile({
+          nickname: formData.name,
+          handle: formData.handle.toLowerCase().trim(),
+          gender: formData.gender.toLowerCase(),
+          dob: formData.dob,
+      });
 
-    if (is_full_survey) {
-      console.log("Submitting onboarding survey - is full survey.")
-      // 直接提交上面 useMemo 洗干净的数据
-      await submitOnboardingSurvey(surveyPayload);
-    } else {
-      // 如果是从 waitlist 跳转过来的，也需要清洗数据
-      const pairs = [];
-      if (waitlistResults) {
-         ONBOARDING_QUESTIONS.forEach(q => {
-           const rawValue = waitlistResults[q.id];
-           const answerString = Array.isArray(rawValue) ? rawValue.join(', ') : rawValue;
-           if (answerString && answerString.trim() !== '') {
-             pairs.push({
-               question: q.label.replace('Extracting: ', ''),
-               answer: answerString.trim()
-             });
-           }
-         });
+      // 👑 2. 如果用户选择了头像，则调用专用通道上传
+      if (formData.avatarUri) {
+          await uploadAvatarImage(formData.avatarUri); 
       }
-      await submitOnboardingSurvey({ qa_pairs: pairs });
+
+      // 👑 3. 提交剩余的校准问卷
+      if (is_full_survey) {
+        await submitOnboardingSurvey(surveyPayload);
+      } else {
+        const pairs = [];
+        if (waitlistResults) {
+           ONBOARDING_QUESTIONS.forEach(q => {
+             const rawValue = waitlistResults[q.id];
+             const answerString = Array.isArray(rawValue) ? rawValue.join(', ') : rawValue;
+             if (answerString && answerString.trim() !== '') {
+               pairs.push({
+                 question: q.label.replace('Extracting: ', ''),
+                 answer: answerString.trim()
+               });
+             }
+           });
+        }
+        await submitOnboardingSurvey({ qa_pairs: pairs });
+      }
+      
+      return true; // 👑 运行到这里说明全部成功
+      
+    } catch (error) {
+      // 👑 拦截 Handle 被占用的 409 报错
+      if (error.message && error.message.includes("409")) {
+        Alert.alert("Echo ID Taken", `The handle @${formData.handle} is already in use. Please choose another one.`);
+      } else {
+        Alert.alert("Registration Error", "Something went wrong while sealing your identity. Please try again.");
+      }
+      return false; // 👑 返回失败状态
     }
-}, [formData, updateProfile, submitOnboardingSurvey, surveyPayload, waitlistResults]);
+  }, [formData, updateProfile, uploadAvatarImage, submitOnboardingSurvey, surveyPayload, waitlistResults]);
 
   const nextStep = useCallback(async () => {
       if (step < TOTAL_STEPS && !waitlistResults) {
@@ -248,36 +258,64 @@ export const RegistrationScreen = () => {
       }
   }, [step, TOTAL_STEPS, handleComplete, waitlistResults]);
 
+  // 👑 新增：Handle 校验状态
+  const [handleCheckLoading, setHandleCheckLoading] = useState(false);
+  const [handleAvailable, setHandleAvailable] = useState(null);
+
+  // 👑 实时监听 Handle 占用情况（带 500ms 防抖）
+  useEffect(() => {
+    const handle = formData.handle.toLowerCase().trim();
+    
+    // 如果为空，重置状态
+    if (!handle) {
+      setHandleAvailable(null);
+      setHandleCheckLoading(false);
+      return;
+    }
+
+    // 如果小于 3 个字符，直接判为不可用（无需请求后端）
+    if (handle.length > 0 && handle.length < 3) {
+      setHandleAvailable(false);
+      setHandleCheckLoading(false);
+      return;
+    }
+
+    setHandleCheckLoading(true);
+    let unsubscribe = () => {};
+
+    // ⏳ 设置 500ms 延迟，等用户打完字再查
+    const timer = setTimeout(() => {
+      unsubscribe = ProfileAPI.subscribeToHandle(handle, (exists) => {
+        setHandleAvailable(!exists); // 如果 exists 为 true，说明被占用了，可用性为 false
+        setHandleCheckLoading(false);
+      });
+    }, 500);
+
+    // 清理函数：如果用户连续打字，清除上一次的 timer 和订阅
+    return () => {
+      clearTimeout(timer);
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, [formData.handle]);
+
   useEffect(() => {
     if (step > 1 && waitlistResults) {
       handleComplete(true);
     }
-  }, [waitlistResults, step, handleComplete, ])
+  }, [waitlistResults, step, handleComplete]);
 
-  // 👑 动态校验逻辑
-  // const isStepValid = useMemo(() => {
-  //   if (step === 1) return formData.name.trim() !== '' && formData.gender !== '' && formData.dob !== '';
-    
-  //   // 根据当前 step 获取对应的动态问题配置
-  //   const currentQ = ONBOARDING_QUESTIONS[step - 2]; 
-  //   if (currentQ.type === 'text') {
-  //     return surveyData[currentQ.id].trim() !== '';
-  //   } else if (currentQ.type === 'tags') {
-  //     return surveyData[currentQ.id].length > 0;
-  //   }
-  //   return true;
-  // }, [formData, surveyData])
-
-  // 👑 1. 第一页强制必填，后面的页永远为 true (允许跳过)
+  // 👑 拦截按钮：如果输入了 handle 且被占用，或者正在 Loading，则禁用 Next 按钮
   const isStepValid = useMemo(() => {
-    if (step === 1) return formData.name.trim() !== '' && formData.gender !== '' && formData.dob !== '';
-    return true; // 后面的步骤全放行
-  }, [step, formData]);
+    if (step === 1) {
+      const basicValid = formData.name.trim() !== '' && formData.gender !== '' && formData.dob !== '';
+      const handleValid = formData.handle === '' || handleAvailable === true; // Handle 要么没填，要么必须可用
+      return basicValid && handleValid && !handleCheckLoading;
+    }
+    return true; 
+  }, [step, formData, handleAvailable, handleCheckLoading]);
 
-  // 👑 2. 新增：判断当前步骤用户是否输入了内容
   const hasInputForCurrentStep = useMemo(() => {
-    if (step === 1) return true; // 第一页必定有输入才让过
-    
+    if (step === 1) return true; 
     const currentQ = ONBOARDING_QUESTIONS[step - 2]; 
     if (currentQ.type === 'text') {
       return surveyData[currentQ.id].trim() !== '';
@@ -290,152 +328,228 @@ export const RegistrationScreen = () => {
   if (isProcessing) {
     return (
       <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.processingContainerFull}>
-        <View style={[styles.loginOrb, styles.loginOrbCenter]} />
         <BrainCircuit size={48} color={THEME.colors.accent} strokeWidth={1.5} style={{marginBottom: 24}} />
-        <Text style={styles.loginTitle}>Building Soul Map...</Text>
-        <Text style={styles.loginSubtitle}>Extracting entities & matching nodes</Text>
+        <Text style={{fontSize: 24, fontWeight: '900', color: THEME.colors.text_primary, marginBottom: 8}}>Sealing Identity...</Text>
+        <Text style={{fontSize: 14, color: THEME.colors.text_secondary}}>Initializing Echo Diplomat Protocols</Text>
       </Animated.View>
     );
   }
 
-  // 取出当前渲染的动态问题 (如果 step > 1)
   const currentQuestion = step > 1 ? ONBOARDING_QUESTIONS[step - 2] : null;
   const CurrentIcon = currentQuestion?.icon || Sparkles;
   
-    return (
-      <SafeAreaView style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
-        <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-          <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-            <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.onboardingContainer}>
-              
-              {/* Progress Indicator */}
-              <View style={styles.onboardingProgressHeader}>
-                <View style={{flexDirection: 'row', gap: 8}}>
-                  {Array.from({length: TOTAL_STEPS}).map((_, i) => {
-                    const displayIndex = i + 1;
-                    return (
-                      <View key={displayIndex} style={[styles.onboardingDot, displayIndex === step ? styles.onboardingDotActive : (displayIndex < step ? styles.onboardingDotPast : styles.onboardingDotFuture)]} />
-                    );
-                  })}
-                </View>
-                <Text style={styles.onboardingProgressText}>
-                  {step === 1 ? 'Identity' : step === 4 ? 'Vibe' : 'Soul Seed'}
-                </Text>
+  return (
+    <SafeAreaView style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
+      <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+          <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.onboardingContainer}>
+            
+            <View style={styles.onboardingProgressHeader}>
+              <View style={{flexDirection: 'row', gap: 8}}>
+                {Array.from({length: TOTAL_STEPS}).map((_, i) => {
+                  const displayIndex = i + 1;
+                  return (
+                    <View key={displayIndex} style={[styles.onboardingDot, displayIndex === step ? styles.onboardingDotActive : (displayIndex < step ? styles.onboardingDotPast : styles.onboardingDotFuture)]} />
+                  );
+                })}
               </View>
-    
-              <View style={styles.onboardingContent}>
-                {step === 1 && (
-                  <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainer}>
-                    <Text style={styles.stepTitle}>Who are you?</Text>
-                    <Text style={styles.stepSubtitle}>Let's establish your baseline.</Text>
-                    
-                    <View style={{marginTop: 32, gap: 24}}>
-                      <View>
-                        <Text style={styles.labelText}>Name</Text>
-                        <TextInput value={formData.name} onChangeText={t => setFormData({...formData, name: t})} placeholder="What should we call you?" placeholderTextColor={THEME.colors.text_disabled} style={styles.obInput} />
+              <Text style={styles.onboardingProgressText}>
+                {step === 1 ? 'Identity' : 'Calibration'}
+              </Text>
+            </View>
+  
+            <View style={styles.onboardingContent}>
+              {step === 1 && (
+                <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainer}>
+                  
+                  {/* 👑 Avatar Section */}
+                  <View style={styles.avatarSection}>
+                    <TouchableOpacity onPress={handlePickAvatar} style={styles.avatarWrapper} activeOpacity={0.8}>
+                      {formData.avatarUri ? (
+                        <Image source={{ uri: formData.avatarUri }} style={styles.avatarImage} />
+                      ) : (
+                        <Text style={styles.avatarPlaceholderText}>
+                          {formData.name ? formData.name.charAt(0).toUpperCase() : '?'}
+                        </Text>
+                      )}
+                      <View style={styles.cameraBadge}>
+                        <Camera size={14} color="#fff" />
                       </View>
-    
-                      <View>
-                        <Text style={styles.labelText}>Gender</Text>
-                        <View style={{flexDirection: 'row', gap: 12, marginTop: 8}}>
-                          {['Male', 'Female', 'Other'].map(g => (
-                            <TouchableOpacity key={g} onPress={() => setFormData({...formData, gender: g})} style={[styles.obGenderBtn, formData.gender === g ? styles.obGenderBtnActive : {}]}>
-                              <Text style={[styles.obGenderBtnText, formData.gender === g ? styles.obGenderBtnTextActive : {}]}>{g}</Text>
-                            </TouchableOpacity>
-                          ))}
-                        </View>
-                      </View>
-    
-                      <View>
-                        <Text style={styles.labelText}>Date of Birth</Text>
-                        <TextInput value={formData.dob} onChangeText={handleDobChange} placeholder="YYYY-MM-DD" placeholderTextColor={THEME.colors.text_disabled} keyboardType="numeric" maxLength={10} style={styles.obInput} />
-                      </View>
-                    </View>
-                  </Animated.View>
-                )}
-    
-                {step > 1 && currentQuestion && (
-                  <View style={styles.stepContainerCenter}>
-                    <View style={styles.labelRow}>
-                      <CurrentIcon size={16} color={THEME.colors.accent} />
-                      <Text style={[styles.labelText, {color: THEME.colors.accent}]}>{currentQuestion.label}</Text>
-                    </View>
-                    
-                    <View style={styles.chatBubble}>
-                      <Text style={styles.chatBubbleText}>{currentQuestion.question}</Text>
-                    </View>
-    
-                    {currentQuestion.type === 'text' ? (
-                      <TextInput 
-                        value={surveyData[currentQuestion.id]} 
-                        onChangeText={t => setSurveyData({...surveyData, [currentQuestion.id]: t})} 
-                        placeholder={currentQuestion.placeholder} 
-                        placeholderTextColor="rgba(156, 137, 128, 0.4)" 
-                        multiline 
-                        autoFocus 
-                        style={styles.obTextArea} 
-                      />
-                    ) : (
-                      <>
-                        <Text style={[styles.labelText, {marginBottom: 16, marginTop: -8}]}>Select up to 3 tags</Text>
-                        <View style={styles.tagsContainer}>
-                          {AVAILABLE_TAGS.map(tag => {
-                            const isSelected = surveyData.stateTags.includes(tag);
-                            return (
-                              <TouchableOpacity key={tag} onPress={() => handleTagToggle(tag)} style={[styles.obTagBtn, isSelected ? styles.obTagBtnActive : {}]}>
-                                <Text style={[styles.obTagBtnText, isSelected ? styles.obTagBtnTextActive : {}]}>{tag}</Text>
-                              </TouchableOpacity>
-                            )
-                          })}
-                        </View>
-                      </>
-                    )}
+                    </TouchableOpacity>
                   </View>
-                )}
-              </View>
-    
-              {/* Footer Actions */}
-              <View style={styles.onboardingFooter}>
-                {step > 1 ? (
-                  <TouchableOpacity onPress={() => setStep(step - 1)} style={styles.obBackBtn}>
-                    <Text style={styles.obBackBtnText}>Back</Text>
-                  </TouchableOpacity>
-                ) : <View />}
-                
-                <TouchableOpacity 
-                  onPress={nextStep} 
-                  disabled={!isStepValid} 
-                  style={[
-                    styles.obNextBtn, 
-                    !isStepValid && styles.disabledBtn,
-                    // 👑 如果是第2页及以后，且没输入任何东西，应用 Skip 的样式 (线框透明底)
-                    step > 1 && !hasInputForCurrentStep && styles.skipBtn
-                  ]}
-                >
-                  <Text style={[
-                    styles.obNextBtnText, 
-                    !isStepValid && styles.disabledBtnText,
-                    // 👑 如果是 Skip 状态，文字颜色变灰
-                    step > 1 && !hasInputForCurrentStep && styles.skipBtnText
-                  ]}>
-                    {step === 1 
-                      ? 'Continue' 
-                      : (!hasInputForCurrentStep 
-                          ? 'Skip' // 没输入：显示 Skip
-                          : (step === TOTAL_STEPS ? 'Complete' : 'Continue') // 有输入：显示 Continue / Complete
-                        )
-                    }
+
+                  <Text style={[styles.stepTitle, {textAlign: 'center'}]}>Establish Presence</Text>
+                  <Text style={[styles.stepSubtitle, {textAlign: 'center', marginBottom: 32}]}>
+                    Echo requires a clear identity to navigate your social network.
                   </Text>
-                  {/* 只有在非 Skip 且非最后一页时，才显示箭头图标 */}
-                  {step < TOTAL_STEPS && hasInputForCurrentStep && (
-                    <ArrowRight size={18} color={isStepValid ? '#fff' : THEME.colors.text_disabled} />
+                  
+                  <View style={{gap: 20}}>
+                    {/* Name Input */}
+                    <View>
+                      <Text style={styles.labelText}>Display Name</Text>
+                      <View style={[styles.obInputBox, formData.name ? styles.obInputBoxActive : {}]}>
+                        <TextInput 
+                          value={formData.name} 
+                          onChangeText={t => setFormData({...formData, name: t})} 
+                          placeholder="What do your friends call you?" 
+                          placeholderTextColor={THEME.colors.text_disabled} 
+                          style={styles.obInput} 
+                        />
+                      </View>
+                    </View>
+
+                    {/* 👑 Echo ID / Handle Input */}
+                    <View>
+                      <View style={[styles.labelRow, {justifyContent: 'space-between', marginBottom: 0}]}>
+                        <Text style={styles.labelText}>Echo ID</Text>
+                        <Text style={{fontSize: 10, color: THEME.colors.text_disabled}}>Optional</Text>
+                      </View>
+                      
+                      <View style={[
+                        styles.obInputBox, 
+                        formData.handle ? styles.obInputBoxActive : {},
+                        handleAvailable === false ? { borderColor: '#ef4444', backgroundColor: '#fef2f2' } : {} // 报错标红
+                      ]}>
+                        <Text style={styles.obInputPrefix}>@</Text>
+                        <TextInput 
+                          value={formData.handle} 
+                          onChangeText={t => setFormData({...formData, handle: t.replace(/\s/g, '')})} 
+                          placeholder="Unique identifier for discovery" 
+                          placeholderTextColor={THEME.colors.text_disabled} 
+                          autoCapitalize="none"
+                          style={styles.obInput} 
+                        />
+                        
+                        {/* 👑 实时状态 UI 反馈 */}
+                        {handleCheckLoading && (
+                          <ActivityIndicator size="small" color={THEME.colors.accent} style={{marginLeft: 8}} />
+                        )}
+                        {!handleCheckLoading && handleAvailable === true && (
+                          <CheckCircle size={20} color="#22c55e" style={{marginLeft: 8}} />
+                        )}
+                        {!handleCheckLoading && handleAvailable === false && (
+                          <X size={20} color="#ef4444" style={{marginLeft: 8}} />
+                        )}
+                      </View>
+
+                      {/* 错误提示文字 */}
+                      {!handleCheckLoading && handleAvailable === false && (
+                        <Text style={{color: '#ef4444', fontSize: 12, marginTop: 6, fontWeight: '500'}}>
+                          {formData.handle.length < 3 ? "Handle must be at least 3 characters." : "This Echo ID is already taken."}
+                        </Text>
+                      )}
+                    </View>
+  
+                    {/* Gender Selection */}
+                    <View>
+                      <Text style={styles.labelText}>Biological / Identified Gender</Text>
+                      <View style={{flexDirection: 'row', gap: 12, marginTop: 8}}>
+                        {['Male', 'Female', 'Other'].map(g => (
+                          <TouchableOpacity key={g} onPress={() => setFormData({...formData, gender: g})} style={[styles.obGenderBtn, formData.gender === g ? styles.obGenderBtnActive : {}]}>
+                            <Text style={[styles.obGenderBtnText, formData.gender === g ? styles.obGenderBtnTextActive : {}]}>{g}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+  
+                    {/* DOB Input */}
+                    <View>
+                      <Text style={styles.labelText}>Date of Birth</Text>
+                      <View style={[styles.obInputBox, formData.dob.length === 10 ? styles.obInputBoxActive : {}]}>
+                        <TextInput 
+                          value={formData.dob} 
+                          onChangeText={handleDobChange} 
+                          placeholder="YYYY-MM-DD" 
+                          placeholderTextColor={THEME.colors.text_disabled} 
+                          keyboardType="numeric" 
+                          maxLength={10} 
+                          style={styles.obInput} 
+                        />
+                      </View>
+                    </View>
+                  </View>
+                </Animated.View>
+              )}
+  
+              {step > 1 && currentQuestion && (
+                <View style={styles.stepContainerCenter}>
+                  <View style={styles.labelRow}>
+                    <CurrentIcon size={16} color={THEME.colors.accent} />
+                    <Text style={[styles.labelText, {color: THEME.colors.accent}]}>{currentQuestion.label}</Text>
+                  </View>
+                  
+                  <View style={styles.chatBubble}>
+                    <Text style={styles.chatBubbleText}>{currentQuestion.question}</Text>
+                  </View>
+  
+                  {currentQuestion.type === 'text' ? (
+                    <TextInput 
+                      value={surveyData[currentQuestion.id]} 
+                      onChangeText={t => setSurveyData({...surveyData, [currentQuestion.id]: t})} 
+                      placeholder={currentQuestion.placeholder} 
+                      placeholderTextColor="rgba(156, 137, 128, 0.4)" 
+                      multiline 
+                      autoFocus 
+                      style={styles.obTextArea} 
+                    />
+                  ) : (
+                    <>
+                      <Text style={[styles.labelText, {marginBottom: 16, marginTop: -8}]}>Select up to 3 tags</Text>
+                      <View style={styles.tagsContainer}>
+                        {AVAILABLE_TAGS.map(tag => {
+                          const isSelected = surveyData.stateTags.includes(tag);
+                          return (
+                            <TouchableOpacity key={tag} onPress={() => handleTagToggle(tag)} style={[styles.obTagBtn, isSelected ? styles.obTagBtnActive : {}]}>
+                              <Text style={[styles.obTagBtnText, isSelected ? styles.obTagBtnTextActive : {}]}>{tag}</Text>
+                            </TouchableOpacity>
+                          )
+                        })}
+                      </View>
+                    </>
                   )}
+                </View>
+              )}
+            </View>
+  
+            {/* Footer Actions */}
+            <View style={styles.onboardingFooter}>
+              {step > 1 ? (
+                <TouchableOpacity onPress={() => setStep(step - 1)} style={styles.obBackBtn}>
+                  <Text style={styles.obBackBtnText}>Back</Text>
                 </TouchableOpacity>
-              </View>
-    
-            </Animated.View>
-          </TouchableWithoutFeedback>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    );
-  };
+              ) : <View />}
+              
+              <TouchableOpacity 
+                onPress={nextStep} 
+                disabled={!isStepValid} 
+                style={[
+                  styles.obNextBtn, 
+                  !isStepValid && styles.disabledBtn,
+                  step > 1 && !hasInputForCurrentStep && styles.skipBtn
+                ]}
+              >
+                <Text style={[
+                  styles.obNextBtnText, 
+                  !isStepValid && styles.disabledBtnText,
+                  step > 1 && !hasInputForCurrentStep && styles.skipBtnText
+                ]}>
+                  {step === 1 
+                    ? 'Continue' 
+                    : (!hasInputForCurrentStep 
+                        ? 'Skip' 
+                        : (step === TOTAL_STEPS ? 'Complete' : 'Continue') 
+                      )
+                  }
+                </Text>
+                {step < TOTAL_STEPS && hasInputForCurrentStep && (
+                  <ArrowRight size={18} color={isStepValid ? '#fff' : THEME.colors.text_disabled} />
+                )}
+              </TouchableOpacity>
+            </View>
+  
+          </Animated.View>
+        </TouchableWithoutFeedback>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+};

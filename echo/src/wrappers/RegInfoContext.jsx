@@ -167,6 +167,12 @@ export const RegInfoContextProvider = (props) => {
     }
   }, [setGraphTags]);
 
+  const uploadAvatarImage = useCallback(async (localUri) => {
+    if (firebaseUser) {
+      await ProfileAPI.uploadAvatarImage(localUri);
+    }
+  }, [firebaseUser,]);
+
   const updateProfile = useCallback(async (_profile) => {
     if (firebaseUser) {
       await ProfileAPI.updateProfile(_profile);
@@ -261,11 +267,11 @@ export const RegInfoContextProvider = (props) => {
     profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, subscriptionMarked,
     createOrUpdateUserLink, markFreemiumSubscription, isPremium, isPhotoAnalyzing, photoAnalysisError,
     setPhotoAnalysisError, uploadPhotoForAnalysis, waitlistResults, deleteUserLink, isCompletenessLoaded,
-    isPersonalInfoComplete, openGlobalMendModal,
+    isPersonalInfoComplete, openGlobalMendModal, uploadAvatarImage,
   }), [profile, updateProfile, submitOnboardingSurvey, graphTags, socialLinks, subscriptionMarked,
     createOrUpdateUserLink,  markFreemiumSubscription, isPremium, isPhotoAnalyzing, photoAnalysisError,
     setPhotoAnalysisError, uploadPhotoForAnalysis, waitlistResults, deleteUserLink, isCompletenessLoaded,
-    isPersonalInfoComplete, openGlobalMendModal,
+    isPersonalInfoComplete, openGlobalMendModal, uploadAvatarImage,
   ]);
 
   return (

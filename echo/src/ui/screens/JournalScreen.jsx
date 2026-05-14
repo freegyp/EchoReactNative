@@ -2,13 +2,12 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
   TouchableOpacity, 
-  Platform, ActivityIndicator, Alert, Modal,
+  Platform, ActivityIndicator, Alert,
   Keyboard, TouchableWithoutFeedback
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
-  Lock, Unlock, Trash2, Crown, Moon, ChevronDown, Sparkles, Check, PenTool, Wand2, Clock
+  Lock, Unlock, Trash2, Crown, Sparkles, PenTool, Wand2, Clock
 } from 'lucide-react-native';
 import * as Location from 'expo-location';
 
@@ -21,11 +20,9 @@ import { CopilotStep, walkthroughable, useCopilot } from 'react-native-copilot';
 import { useJournalsContext } from '@/wrappers/JournalsContext';
 import { useSignalsContext } from '@/wrappers/SignalsContext'; 
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
-import { useOracleContext } from '@/wrappers/OracleContext';
 
 import Animated, { 
-  FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout,
-  useSharedValue, useAnimatedStyle, withSpring, withTiming, withRepeat, withSequence
+  FadeIn, FadeOut, FadeInDown, FadeOutDown, Layout
 } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 import { THEME } from '@/constants';
@@ -35,11 +32,10 @@ const WalkthroughableView = walkthroughable(View);
 const WalkthroughableTouchableOpacity = walkthroughable(TouchableOpacity);
 
 // ==========================================
-// 1. ALL STYLES (Combined) - 保持不变
+// 1. ALL STYLES (Cleaned up, Oracle removed)
 // ==========================================
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: THEME.colors.bg_paper },
-    fullScreenOverlay: { flex: 1, backgroundColor: THEME.colors.bg_paper, position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 100 },
     screenContainer: { flex: 1 },
     screenContent: { padding: 24, paddingBottom: 100 }, 
     section: { marginBottom: 32 },
@@ -47,7 +43,6 @@ const styles = StyleSheet.create({
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
     labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
     dateText: { fontSize: 10, color: THEME.colors.text_secondary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
-    monoText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: THEME.colors.text_secondary },
     
     // Journal Specific
     journalInput: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.border, borderRadius: 24, padding: 24, fontSize: 18, color: THEME.colors.text_primary, minHeight: 200, textAlignVertical: 'top', marginBottom: 16 },
@@ -95,259 +90,10 @@ const styles = StyleSheet.create({
     temporaryNextBtnActive: { backgroundColor: 'rgba(255, 255, 255, 0.6)', borderColor: 'rgba(255, 255, 255, 0.8)' },
     temporaryNextBtnText: { color: THEME.colors.text_disabled, fontWeight: '900', fontSize: 14 },
     temporaryNextBtnTextActive: { color: THEME.colors.accent },
-
-    // Oracle Game
-    oracleContainer: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', minHeight: 600, paddingHorizontal: 24, paddingTop: 40 },
-    oracleTitleBox: { alignItems: 'center', marginBottom: 24, height: 80, justifyContent: 'flex-end' },
-    oracleTitleText: { fontSize: 16, fontWeight: 'bold', color: THEME.colors.text_primary, textAlign: 'center', lineHeight: 24 },
-    oracleCardsArea: { height: 260, width: '100%', alignItems: 'center', justifyContent: 'center', zIndex: 10 },
-    cardWrapper: { position: 'absolute', width: 110, height: 160 },
-    cardFace: { ...StyleSheet.absoluteFillObject, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-    cardBack: { backgroundColor: THEME.colors.bg_card, borderWidth: 3, borderColor: THEME.colors.accent, gap: 12, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.2, shadowRadius: 16, elevation: 8 },
-    cardBackDivider: { width: 32, height: 2, backgroundColor: THEME.colors.accent, opacity: 0.3 },
-    cardFront: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.border, padding: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, shadowRadius: 24, elevation: 12 },
-    cardFrontText: { fontSize: 16, fontWeight: 'bold', color: THEME.colors.text_primary, textAlign: 'center', lineHeight: 22 },
-    tuningBadge: { backgroundColor: THEME.colors.bg_warm, paddingHorizontal: 16, paddingVertical: 6, borderRadius: 20 },
-    tuningBadgeText: { color: THEME.colors.accent, fontWeight: '900', fontSize: 10, textTransform: 'uppercase', letterSpacing: 2 },
-    oraclePanelsArea: { width: '100%', maxWidth: 340, marginTop: 16, minHeight: 300, zIndex: 20 },
-    oraclePanelContainer: { backgroundColor: THEME.colors.bg_card, borderRadius: 32, padding: 24, borderWidth: 1, borderColor: THEME.colors.border, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, shadowRadius: 24, elevation: 10, gap: 12 },
-    oracleBtn: { height: 52, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-    oracleBtnPrimary: { backgroundColor: THEME.colors.bg_contrast, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
-    oracleBtnPrimaryText: { color: THEME.colors.text_inverse, fontSize: 14, fontWeight: 'bold' },
-    oracleBtnOutline: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.accent },
-    oracleBtnOutlineText: { color: THEME.colors.accent, fontSize: 14, fontWeight: 'bold' },
-    oracleBtnReject: { backgroundColor: THEME.colors.bg_card, borderWidth: 2, borderColor: THEME.colors.border },
-    oracleBtnRejectText: { color: THEME.colors.text_secondary, fontSize: 14, fontWeight: 'bold' },
-    oracleBtnGhost: { height: 40, alignItems: 'center', justifyContent: 'center' },
-    oracleBtnGhostText: { color: THEME.colors.text_secondary, fontSize: 13, fontWeight: 'bold' },
-    oracleDivider: { height: 1, backgroundColor: THEME.colors.border, marginVertical: 4 },
-    oracleBtnComplex: { flexDirection: 'row', backgroundColor: '#eef2ff', borderWidth: 1, borderColor: '#e0e7ff', gap: 8 },
-    oracleBtnComplexText: { color: '#6366f1', fontSize: 14, fontWeight: 'bold' },
-    oracleComplexTitle: { fontSize: 20, fontWeight: '900', color: THEME.colors.text_primary, textAlign: 'center', marginBottom: 16 },
-    oracleTextArea: { height: 100, backgroundColor: THEME.colors.bg_paper, borderWidth: 2, borderColor: THEME.colors.border, borderRadius: 20, padding: 16, paddingTop: 16, fontSize: 14, color: THEME.colors.text_primary, textAlignVertical: 'top', marginBottom: 16 },
-    oracleComplexActionRow: { flexDirection: 'row', gap: 12 },
-    sealedContainer: { alignItems: 'center', justifyContent: 'center', paddingTop: 40 },
-    sealedIconBox: { width: 80, height: 80, borderRadius: 40, backgroundColor: THEME.colors.bg_warm, alignItems: 'center', justifyContent: 'center', marginBottom: 20, borderWidth: 1, borderColor: THEME.colors.border },
-    sealedTitle: { fontSize: 24, fontWeight: '900', color: THEME.colors.text_primary },
-    sealedSubtitle: { fontSize: 14, fontWeight: '500', color: THEME.colors.text_secondary, marginTop: 8 },
-    dismissHintBox: { alignItems: 'center', marginTop: 32 },
-    dismissHintText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 2, marginBottom: 8 },
-    badgeContainer: { position: 'absolute', top: -10, width: '100%', alignItems: 'center', zIndex: 20 },
-    badgeContent: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.8)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: THEME.colors.border },
-    badgeText: { fontSize: 10, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1.5 }
 });
 
 // ==========================================
-// 2. ORACLE FLIP COMPONENTS (保持不变)
-// ==========================================
-const AnimatedCard = ({ card, index, phase, selectedId, isFlipped, onPress }) => {
-  const isSelected = selectedId === card.id;
-  const isAlreadyPlayed = phase === 'sealed' && !selectedId;
-  const shouldShow = phase === 'draw' || isSelected || isAlreadyPlayed;
-
-  const tX = useSharedValue(0);
-  const tY = useSharedValue(0);
-  const tRot = useSharedValue(0);
-  const tScale = useSharedValue(1);
-  const tOpacity = useSharedValue(1);
-  const tFlip = useSharedValue(0);
-
-  useEffect(() => {
-    const xs = [-90, 0, 90];
-    const ys = [20, 0, 20];
-    const angles = [-15, 0, 15];
-    const isSpread = phase === 'draw' || isAlreadyPlayed;
-
-    const targetX = isSpread ? xs[index] : 0;
-    const targetY = isSpread ? ys[index] : 0;
-    const targetRot = isSpread ? angles[index] : 0;
-    const targetScale = isSpread ? 1 : 1.7;
-
-    tX.value = withSpring(targetX, { damping: 20, stiffness: 150 });
-    tY.value = withSpring(targetY, { damping: 20, stiffness: 150 });
-    tRot.value = withSpring(targetRot, { damping: 20, stiffness: 150 });
-    tScale.value = withSpring(isSelected ? targetScale : 1, { damping: 20, stiffness: 150 });
-    tOpacity.value = withTiming(shouldShow ? (isAlreadyPlayed ? 0.6 : 1) : 0, { duration: 300 });
-  }, [phase, isSelected, index, isAlreadyPlayed]);
-
-  useEffect(() => {
-    if (isSelected && isFlipped) {
-      tFlip.value = withSpring(180, { damping: 20, stiffness: 120 });
-    } else {
-      tFlip.value = withTiming(0, { duration: 300 });
-    }
-  }, [isFlipped, isSelected]);
-
-  const containerStyle = useAnimatedStyle(() => ({
-    opacity: tOpacity.value,
-    transform: [{ translateX: tX.value }, { translateY: tY.value }, { rotateZ: `${tRot.value}deg` }, { scale: tScale.value }],
-    zIndex: isSelected ? 20 : 10 - Math.abs(index - 1),
-  }));
-
-  const backStyle = useAnimatedStyle(() => ({
-    transform: [{ perspective: 1000 }, { rotateY: `${tFlip.value}deg` }],
-    backfaceVisibility: 'hidden',
-  }));
-
-  const frontStyle = useAnimatedStyle(() => ({
-    transform: [{ perspective: 1000 }, { rotateY: `${tFlip.value + 180}deg` }],
-    backfaceVisibility: 'hidden',
-  }));
-
-  return (
-    <Animated.View style={[styles.cardWrapper, containerStyle]}>
-      <TouchableOpacity activeOpacity={0.9} onPress={() => onPress(card.id)} disabled={phase !== 'draw'} style={{ flex: 1 }}>
-        <Animated.View style={[styles.cardFace, styles.cardBack, backStyle]}>
-          <Moon color={THEME.colors.accent} size={28} strokeWidth={2.5} />
-          <View style={styles.cardBackDivider} />
-        </Animated.View>
-        <Animated.View style={[styles.cardFace, styles.cardFront, frontStyle]}>
-          <Text style={styles.cardFrontText} numberOfLines={3} adjustsFontSizeToFit>{card.word}</Text>
-        </Animated.View>
-      </TouchableOpacity>
-    </Animated.View>
-  );
-};
-
-const OracleFlipMVP = ({ onComplete, isLoading, hasPlayedToday }) => {
-  const { 
-    cards: ORACLE_CARDS = [], oracleDepth, isAnalyzing, 
-    sealOracleResonance, selectedId, setSelectedId
-  } = useOracleContext();
-
-  const [phase, setPhase] = useState(hasPlayedToday ? 'sealed' : 'draw');
-  const [isFlipped, setIsFlipped] = useState(false);
-  const [complexText, setComplexText] = useState('');
-
-  const { popUpRoastModal } = useJournalsContext();
-
-  const selectedConcept = useMemo(() => {
-    for (const card of ORACLE_CARDS) {
-      if (card.id === selectedId) return card;
-    }
-    return { word: "" };
-  }, [ORACLE_CARDS, selectedId]);
-
-  useEffect(() => {
-    if (hasPlayedToday) {
-      setPhase('sealed');
-      setSelectedId(null); 
-    }
-  }, [hasPlayedToday, setSelectedId]);
-
-  const handleCardClick = (id) => {
-    if (phase !== 'draw') return;
-    setSelectedId(id);
-    setPhase('reveal');
-    setTimeout(() => setIsFlipped(true), 500);
-    setTimeout(() => setPhase('tuning'), 1200);
-  };
-
-  const finishAndReset = useCallback(() => {
-    setTimeout(() => { onComplete(); }, 2000);
-  }, [onComplete]);
-
-  const rollDiceShowShare = useCallback((attitude, probability = 0.05) => {
-    const roll = Math.random(); 
-    const isHit = roll < probability;
-    if (isHit) { popUpRoastModal(selectedConcept.word, attitude); }
-  }, [selectedConcept, popUpRoastModal,]);
-
-  const handleSimpleAction = useCallback(async (attitude) => {
-    if (sealOracleResonance) {
-      await sealOracleResonance({ concept: selectedConcept.word, dynamic_anchor: selectedConcept.dynamic_anchor, attitude: attitude, });
-    }
-    setPhase('sealed');
-    finishAndReset();
-    rollDiceShowShare(attitude, 1.0);
-  }, [sealOracleResonance, selectedConcept, finishAndReset, rollDiceShowShare]);
-
-  const handleComplexAction = useCallback(async () => {
-    if (!complexText.trim()) return;
-    if (sealOracleResonance) {
-      await sealOracleResonance({ concept: selectedConcept.word, dynamic_anchor: selectedConcept.dynamic_anchor, attitude: "It's complicated", explanation: complexText.trim() });
-    }
-    setPhase('sealed');
-    finishAndReset();
-    rollDiceShowShare('complicated', 1.0);
-  }, [complexText, sealOracleResonance, selectedConcept, finishAndReset, rollDiceShowShare]);
-
-  return (
-    <ScrollView contentContainerStyle={styles.oracleContainer} style={{flex: 1}}>
-      {isLoading ? (
-        <Animated.View entering={FadeIn} exiting={FadeOut} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 400 }}>
-          <ActivityIndicator size="large" color={THEME.colors.accent} style={{ marginBottom: 24 }} />
-          <Text style={{ fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 2 }}>Synchronizing Nodes...</Text>
-        </Animated.View>
-      ) : (
-        <Animated.View entering={FadeIn} exiting={FadeOut} style={{ width: '100%', alignItems: 'center' }}>
-          <View style={styles.badgeContainer}>
-            <View style={styles.badgeContent}>
-              <Sparkles size={12} color={THEME.colors.accent} />
-              <Text style={styles.badgeText}>{ `${oracleDepth} Echoes Gathered` }</Text>
-            </View>
-          </View>
-          <View style={styles.oracleTitleBox}>
-            {(phase === 'draw' || (phase === 'sealed' && !selectedId)) && (
-              <Animated.View entering={FadeInDown} exiting={FadeOutDown}>
-                {phase === 'sealed' ? (
-                  <Text style={styles.oracleTitleText}>The Oracle is resting.{'\n'}<Text style={{ color: THEME.colors.accent }}>Come back tomorrow.</Text></Text>
-                ) : (
-                  <Text style={styles.oracleTitleText}>Three frequencies detected in the deep.{'\n'}<Text style={{ color: THEME.colors.accent }}>Draw one.</Text></Text>
-                )}
-              </Animated.View>
-            )}
-            {(phase === 'tuning' || phase === 'complex') && (
-              <Animated.View entering={FadeInDown} exiting={FadeOutDown} style={styles.tuningBadge}>
-                <Text style={styles.tuningBadgeText}>Resonance Tuner</Text>
-              </Animated.View>
-            )}
-          </View>
-          <View style={styles.oracleCardsArea}>
-            {ORACLE_CARDS?.map((card, index) => (
-              <AnimatedCard key={card.id} card={card} index={index} phase={phase} selectedId={selectedId} isFlipped={isFlipped} onPress={handleCardClick} />
-            ))}
-          </View>
-          <View style={styles.oraclePanelsArea}>
-            {phase === 'tuning' && (
-              <Animated.View entering={FadeInDown.springify()} exiting={FadeOutDown} style={styles.oraclePanelContainer}>
-                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnPrimary]} onPress={() => handleSimpleAction("supply")} activeOpacity={0.8}><Text style={styles.oracleBtnPrimaryText}>This is me / I do this</Text></TouchableOpacity>
-                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnOutline]} onPress={() => handleSimpleAction("demand")} activeOpacity={0.8}><Text style={styles.oracleBtnOutlineText}>I seek this in others</Text></TouchableOpacity>
-                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnReject]} onPress={() => handleSimpleAction("reject")} activeOpacity={0.8}><Text style={styles.oracleBtnRejectText}>I reject it</Text></TouchableOpacity>
-                <TouchableOpacity style={styles.oracleBtnGhost} onPress={() => handleSimpleAction("I don't know")} activeOpacity={0.6}><Text style={styles.oracleBtnGhostText}>I don't know</Text></TouchableOpacity>
-                <View style={styles.oracleDivider} />
-                <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnComplex]} onPress={() => setPhase('complex')} activeOpacity={0.8}><Sparkles size={16} color={THEME.colors.indigo_500} /><Text style={styles.oracleBtnComplexText}>It's complicated...</Text></TouchableOpacity>
-              </Animated.View>
-            )}
-            {phase === 'complex' && (
-              <Animated.View entering={FadeInRight.springify()} exiting={FadeOutDown} style={styles.oraclePanelContainer}>
-                <Text style={styles.oracleComplexTitle}>"{selectedConcept?.word}"</Text>
-                <TextInput style={styles.oracleTextArea} multiline autoFocus placeholder="Tell Echo how you really feel..." placeholderTextColor={THEME.colors.text_disabled} value={complexText} onChangeText={setComplexText} />
-                <View style={styles.oracleComplexActionRow}>
-                  <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnReject, { flex: 1, height: 50 }]} onPress={() => setPhase('tuning')} disabled={isAnalyzing}><Text style={styles.oracleBtnRejectText}>Cancel</Text></TouchableOpacity>
-                  <TouchableOpacity style={[styles.oracleBtn, styles.oracleBtnPrimary, { flex: 2, height: 50, flexDirection: 'row', gap: 8 }, (!complexText.trim() || isAnalyzing) && { opacity: 0.6 }]} onPress={handleComplexAction} disabled={!complexText.trim() || isAnalyzing}>
-                    {isAnalyzing ? <ActivityIndicator color="#fff" size="small" /> : <Sparkles size={16} color="#fff" />}
-                    <Text style={styles.oracleBtnPrimaryText}>{isAnalyzing ? 'Translating...' : 'Let AI Analyze'}</Text>
-                  </TouchableOpacity>
-                </View>
-              </Animated.View>
-            )}
-            {phase === 'sealed' && selectedId && (
-              <Animated.View entering={FadeIn.duration(400)} exiting={FadeOut} style={styles.sealedContainer}>
-                <Animated.View entering={FadeInDown.springify().delay(100)} style={styles.sealedIconBox}><Check size={40} color={THEME.colors.accent} strokeWidth={3} /></Animated.View>
-                <Text style={styles.sealedTitle}>Resonance Sealed</Text>
-                <Text style={styles.sealedSubtitle}>Sealed for today.</Text>
-              </Animated.View>
-            )}
-          </View>
-        </Animated.View>
-      )}
-    </ScrollView>
-  );
-};
-
-// ==========================================
-// 3. ORIGINAL JOURNAL CONTENT (保持不变)
+// 2. TEMPORARY DRAFT MODAL (保持不变)
 // ==========================================
 const TemporaryDraftModal = ({ isVisible, onClose, onSeal, questions = [], onSubmitAnswers, isGenerating, finalDraft }) => {
     const [step, setStep] = useState(0);
@@ -395,7 +141,7 @@ const TemporaryDraftModal = ({ isVisible, onClose, onSeal, questions = [], onSub
 };
 
 // ==========================================
-// 👑 将 Copilot 逻辑植入 JournalContent 
+// 3. JOURNAL CONTENT (Cleaned up Oracle checks)
 // ==========================================
 const JournalContent = () => {
   const [entry, setEntry] = useState('');
@@ -424,12 +170,11 @@ const JournalContent = () => {
   const entriesToday = useMemo(() => profile?.journal_posts_today ?? 0, [profile]);
   const isLocked = useMemo(() => !editingId && entriesToday >= MAX_ENTRIES, [editingId, entriesToday, MAX_ENTRIES]);
 
-  // 👑 引入 Copilot 钩子和状态
+  // 👑 Copilot 逻辑保持完全不变
   const { start, copilotEvents } = useCopilot();
   const [tourPhase, setTourPhase] = useState(0);
   const hasStartedPhaseRef = useRef(0);
 
-  // 1. 监听结束和跳过事件
   useEffect(() => {
     const handleStop = () => {
       setTourPhase(0);
@@ -443,10 +188,8 @@ const JournalContent = () => {
     };
   }, [copilotEvents]);
 
-  // 2. 组件加载时检查缓存，如果没看过就触发 phase 1
   useEffect(() => {
     const checkTour = async () => {
-      // 💡 测试时，您可以改一下这里的 key (例如加 _test1)
       const hasSeen = await AsyncStorage.getItem('hasSeenJournalTour_v1');
       if (!hasSeen) {
         setTourPhase(1);
@@ -456,7 +199,6 @@ const JournalContent = () => {
     checkTour();
   }, []);
 
-  // 3. 终极发令枪：防谋杀版
   useEffect(() => {
     if (tourPhase === 1 && hasStartedPhaseRef.current !== tourPhase) {
       const timer = setTimeout(() => {
@@ -547,7 +289,6 @@ const JournalContent = () => {
                 <Text style={styles.dateText}>{new Date().toLocaleDateString()}</Text>
               </View>
               
-              {/* 🎯 [2a] Copilot 靶点: 输入框 */}
               <CopilotStep active={tourPhase === 1} order={1} name="entryField" text="Leave a fragment of your mind here.">
                 <WalkthroughableView style={{ position: 'relative' }}>
                   <TextInput 
@@ -598,7 +339,6 @@ const JournalContent = () => {
               <View style={{ flexDirection: 'column', gap: 12, marginTop: 8  }}>
                 <View style={{ flexDirection: 'row', gap: 12 }}>
                   
-                  {/* 🎯 [2b] Copilot 靶点: 魔法按钮 */}
                   <CopilotStep active={tourPhase === 1} order={2} name="magicBtn" text="Not sure what to write? Answer a few questions and let Echo weave your thoughts into a draft.">
                     <WalkthroughableTouchableOpacity 
                       onPress={handleOpenDraft} 
@@ -677,8 +417,6 @@ const JournalContent = () => {
                       
                       <View style={styles.entryActions}>
                         {isEditable && !isCurrentlyEditing && (
-                           // 🎯 [2c] Copilot 靶点: Edit Button 
-                           // 只有第一条可编辑的日记才会被挂上引导环，防止多重绑定
                            index === 0 ? (
                             <CopilotStep active={tourPhase === 1} order={3} name="editBtn" text="You can always rewrite your past.">
                               <WalkthroughableTouchableOpacity onPress={() => handleEdit(item)} style={styles.editBtn}>
@@ -723,36 +461,9 @@ const JournalContent = () => {
 // 4. MAIN DASHBOARD EXPORT
 // ==========================================
 export const JournalScreen = () => {
-  const { hasPlayedOracle, isDismissed, setIsDismissed, isOracleLoading } = useOracleContext();
-  const isOracleVisible = !isDismissed; 
-
-  const bounceY = useSharedValue(0);
-  useEffect(() => {
-    bounceY.value = withRepeat(withSequence(withTiming(5, { duration: 1000 }), withTiming(0, { duration: 1000 })), -1, true);
-  }, []);
-  
-  const bounceStyle = useAnimatedStyle(() => ({ transform: [{ translateY: bounceY.value }] }));
-
-  const handleDismissOracle = () => { setIsDismissed(true); };
-  const handleOracleComplete = () => { setIsDismissed(true); };
-
   return (
     <View style={styles.container}>
-      <View style={{ flex: 1, position: 'relative' }}>
-        {isOracleVisible ? (
-          <Animated.View entering={FadeIn.duration(300)} exiting={FadeOutDown.duration(300)} style={{ flex: 1, zIndex: 10 }}>
-            <OracleFlipMVP onComplete={handleOracleComplete} isLoading={isOracleLoading} hasPlayedToday={hasPlayedOracle} />
-            <TouchableOpacity onPress={handleDismissOracle} style={styles.dismissHintBox} activeOpacity={0.8}>
-              <Text style={styles.dismissHintText}>Swipe down to dive deeper</Text>
-              <Animated.View style={bounceStyle}><ChevronDown size={20} color={THEME.colors.border} /></Animated.View>
-            </TouchableOpacity>
-          </Animated.View>
-        ) : (
-          <Animated.View entering={FadeInDown.duration(400)} style={{ flex: 1 }}>
-             <JournalContent />
-          </Animated.View>
-        )}
-      </View>
+      <JournalContent />
     </View>
   );
 };

@@ -17,14 +17,17 @@
       "echo"
     ],
     "ios": {
-      "buildNumber": "21",
+      "buildNumber": "23",
       "supportsTablet": true,
       "bundleIdentifier": "com.Pepster.echo",
       "googleServicesFile": "./GoogleService-Info.plist",
       "appleTeamId": "GYX2A4CSX7",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "associatedDomains": [
+        "applinks:followecho.com"
+      ]
     },
     "android": {
       "versionCode": 1,
@@ -60,10 +63,18 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Echo accesses your camera to let you share them with Scout AI Agent to evaluate your assets.",
+          "cameraPermission": "Echo needs camera access to scan Echo Codes and let you share visual assets with Scout AI.",
           "microphonePermission": "Echo accesses your microphone to let you share them with Scout AI Agent to evaluate your assets.",
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Echo requires access to your photo gallery to establish your visual identity and avatar.",
+          "cameraPermission": "Echo requires camera access to capture your live visual identity.",
+          "microphonePermission": "Echo requires microphone access."
         }
       ],
       "expo-notifications",

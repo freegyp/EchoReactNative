@@ -19,7 +19,7 @@ export const SeekContext = createContext(null);
 export const SeekContextProvider = (props) => {
     const { firebaseUser } = useFirebaseAuthContext();
     const { waitForSignal } = useSignalsContext();
-    const { sparkContact } = useContactsContext();
+    const { createSeekSpark } = useContactsContext();
 
     // 👑 暴露给 UI 的状态
     const [step, setStep] = useState('idle'); // 'idle' | 'parsing' | 'confirming' | 'searching' | 'results'
@@ -32,13 +32,13 @@ export const SeekContextProvider = (props) => {
     const [stackedSoftIntents, setStackedSoftIntents] = useState([]);
     const [extractError, setExtractError] = useState("");
 
-    const sendSparkToContact = useCallback(async (target_uid, ui_payload) => {
+    const sendSparkToContact = useCallback(async (target_uid, wingman_intro, ui_payload) => {
         if (firebaseUser) {
             try {
                 if (isSparking) return;
                 setIsSparking(true);
 
-                await sparkContact(target_uid, ui_payload);
+                await createSeekSpark(target_uid, wingman_intro, ui_payload);
 
                 setSearchedCandidates(prev => prev.filter(candidate => candidate.id !== target_uid));
             } catch (error) {
@@ -47,7 +47,7 @@ export const SeekContextProvider = (props) => {
                 setIsSparking(false);
             }
         }
-    }, [firebaseUser, sparkContact, setSearchedCandidates, isSparking, setIsSparking]);
+    }, [firebaseUser, createSeekSpark, setSearchedCandidates, isSparking, setIsSparking]);
 
     const initiateSearchIntentConfirmation = useCallback(async () => {
         if (firebaseUser) {

@@ -70,7 +70,7 @@ export const SignalsContextProvider = (props) => {
 
             setLatestSignal(signalData);
 
-            const reqId = signalData.payload?.request_id;
+            const reqId = signalData.payload?.request_id || signalData.payload?.task_id;
             
             if (reqId && pendingCallbacksRef.current.has(reqId)) {
                 const targetCallback = pendingCallbacksRef.current.get(reqId);

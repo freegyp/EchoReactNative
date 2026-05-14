@@ -25,7 +25,6 @@ import MainStack from '@/ui/navigators/MainStack';
 import { FirebaseAuthContextProvider } from '@/wrappers/FirebaseAuthContext';
 import { SignalsContextProvider } from '@/wrappers/SignalsContext';
 import { RegInfoContextProvider } from '@/wrappers/RegInfoContext';
-import { CoachContextProvider } from '@/wrappers/CoachContext';
 import { SeekContextProvider } from '@/wrappers/SeekContext';
 import { JournalsContextProvider } from '@/wrappers/JournalsContext';
 import { ContactsContextProvider } from '@/wrappers/ContactsContext'
@@ -153,6 +152,21 @@ export default function App() {
     }
   }, []);
 
+  // 👑 新增：定义 Deep Linking 配置
+  const linking = {
+    prefixes: ['https://followecho.com', 'echo://'],
+    config: {
+      screens: {
+        // 核心魔法：匹配 /inapp/profiles/@yupeng
+        // 这里的 @:handle 意味着它会匹配 @ 符号，并把后面的内容提取为 route.params.handle
+        SearchHandleScreen: 'inapp/profiles/@:handle',
+        
+        // 你可以随时在这里补充其他的路由映射
+        // MainTabs: 'inapp/home',
+      },
+    },
+  };
+
   return (
     <KeyboardProvider>
       <SafeAreaProvider>
@@ -180,15 +194,13 @@ export default function App() {
                   <SignalsContextProvider>
                     <RegInfoContextProvider>
                       <ContactsContextProvider>
-                        <CoachContextProvider>
-                          <SeekContextProvider>
-                            <JournalsContextProvider>
-                              <NavigationContainer>
-                                <MainStack />
-                              </NavigationContainer>
-                            </JournalsContextProvider>
-                          </SeekContextProvider>
-                        </CoachContextProvider>
+                        <SeekContextProvider>
+                          <JournalsContextProvider>
+                            <NavigationContainer linking={linking}>
+                              <MainStack />
+                            </NavigationContainer>
+                          </JournalsContextProvider>
+                        </SeekContextProvider>
                       </ContactsContextProvider>
                     </RegInfoContextProvider>
                   </SignalsContextProvider>

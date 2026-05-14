@@ -51,6 +51,13 @@ const styles = StyleSheet.create({
     labelText: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_secondary, textTransform: 'uppercase', letterSpacing: 1 },
     dateText: { fontSize: 10, color: THEME.colors.text_secondary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
     monoText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: THEME.colors.text_secondary },
+
+    // 👑 新增：Header 专属样式
+    headerSafeArea: { backgroundColor: 'rgba(250, 249, 246, 0.95)', borderBottomWidth: 1, borderBottomColor: THEME.colors.border, zIndex: 10 },
+    headerContainer: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24 },
+    headerTitle: { fontSize: 18, fontWeight: 'bold', color: THEME.colors.text_primary },
+    iconBtn: { padding: 8, borderRadius: 20, backgroundColor: THEME.colors.bg_card, borderWidth: 1, borderColor: THEME.colors.border },
+    headerPlaceholder: { width: 38 }, // 占位符，宽度与 iconBtn 保持一致以居中标题
     
     // --- Seek Screen Specifics ---
     searchBoxContainer: { position: 'relative' },
@@ -407,10 +414,12 @@ export const SeekScreen = () => {
     const handleConfirmSearch = useCallback(async () => await initiateSearchIntentConfirmation(), [initiateSearchIntentConfirmation]);
     const handleReset = useCallback(() => { resetSeek(); setQuery(''); }, [resetSeek]);
 
+    // 👑 核心缝合：追加传递 query
     const executeSpark = useCallback((id, ui_payload) => {
-      sendSparkToContact(id, ui_payload);
+      // 把当前用户的搜索词 (query) 作为 wingman_intro 传给上下文
+      sendSparkToContact(id, query, ui_payload);
       setSparkedIds(prev => [...prev, id]);
-    }, [sendSparkToContact, setSparkedIds]);
+    }, [sendSparkToContact, query]); // 👈 记得把 query 加入依赖数组
 
     const handleSparkClick = useCallback((id, ui_payload) => {
       if (!isCompletenessLoaded) return; 
@@ -475,6 +484,25 @@ export const SeekScreen = () => {
 
     return (
       <View style={styles.container}>
+        
+        {/* 👑 新增：顶部导航栏 (Top Bar) */}
+        <SafeAreaView style={styles.headerSafeArea} edges={['top']}>
+          <View style={styles.headerContainer}>
+            <TouchableOpacity 
+              style={styles.iconBtn} 
+              activeOpacity={0.7} 
+              onPress={() => navigation.goBack()}
+            >
+              <ArrowLeft size={20} color={THEME.colors.text_primary} />
+            </TouchableOpacity>
+            
+            <Text style={styles.headerTitle}>AI Soul Seek</Text>
+            
+            {/* 右侧占位，确保标题完美居中 */}
+            <View style={styles.headerPlaceholder} />
+          </View>
+        </SafeAreaView>
+
         {!isCompletenessLoaded && (
           <View style={[styles.blockOverlay, { backgroundColor: THEME.colors.bg_paper }]}>
             <ActivityIndicator size="large" color={THEME.colors.accent} />
