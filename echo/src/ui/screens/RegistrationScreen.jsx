@@ -78,52 +78,30 @@ const styles = StyleSheet.create({
   skipBtnText: { color: THEME.colors.text_secondary },
 });
 
+// 👑 极简版冷启动：不装逼，不考验文学素养，只问最核心的
 const ONBOARDING_QUESTIONS = [
-  {
-    id: 'locationInfo',
-    type: 'text',
-    icon: MapPin,
-    label: 'Extracting: Social Footprint',
-    question: '"To help the AI calibrate your social radar: Which city and circles are you currently haunting?"',
-    placeholder: 'e.g. SF Bay Area, mostly hanging around the tech/startup scene...',
-  },
-  {
-    id: 'sundayInfo',
-    type: 'text',
-    icon: BatteryCharging,
-    label: 'Extracting: Energy Baseline',
-    question: '"When no one is watching on a Sunday afternoon, what is your default state?"',
-    placeholder: 'e.g. Recharging alone with a book, or finding a local hackathon...',
-  },
-  {
-    id: 'ickInfo',
-    type: 'text',
-    icon: ShieldAlert,
-    label: 'Extracting: Hard Constraints',
-    question: '"What’s an absolute dealbreaker for you in any relationship or partnership?"',
-    placeholder: 'e.g. Arrogance, unreliability, or forced small talk...',
-  },
   {
     id: 'intentInfo',
     type: 'text',
     icon: Compass,
-    label: 'Extracting: Core Intent',
-    question: '"If Echo’s blind probe works today, what kind of connection are you secretly hoping for?"',
-    placeholder: 'e.g. A solid co-founder, a gym buddy, or maybe something romantic...',
+    label: 'Current Objective', // 极其直白
+    question: 'What are you actually looking for right now?', 
+    placeholder: 'e.g., Co-founder, gym buddy, dating, or just bored...',
   },
   {
     id: 'stateTags',
     type: 'tags',
     icon: Cpu,
-    label: 'Extracting: Vibe Nodes',
-    question: '"Pick up to three tags that define your current operational mode."',
+    label: 'Cold Start Tags',
+    question: 'Pick up to 3 tags to tune your initial radar.',
   }
 ];
 
+// 标签也改得更加直白和视觉化，方便直接喂给 Feed API 搜图片
 const AVAILABLE_TAGS = [
   '#Building', '#Exploring', '#HermitMode', 
-  '#SociallyExhausted', '#OpenToWork', '#LookingForTrouble', 
-  '#Romantic', '#StrictlyBusiness', '#Nomad'
+  '#SociallyExhausted', '#LookingForTrouble', 
+  '#Romantic', '#StrictlyBusiness', '#Aesthetics', '#NightOwl'
 ];
 
 export const RegistrationScreen = () => {

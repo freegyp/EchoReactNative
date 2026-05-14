@@ -48,21 +48,21 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function MainStack() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { subscriptionMarked } = useRegInfoContext();
+  // const { subscriptionMarked } = useRegInfoContext();
 
-  useEffect(() => {
-    if (subscriptionMarked) {
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'MainTabs' }],
-      });
-    } else {
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'Subscription' }],
-      });
-    }
-  }, [subscriptionMarked]);
+  // useEffect(() => {
+  //   if (subscriptionMarked) {
+  //     navigation.reset({
+  //       index: 0,
+  //       routes: [{ name: 'MainTabs' }],
+  //     });
+  //   } else {
+  //     navigation.reset({
+  //       index: 0,
+  //       routes: [{ name: 'Subscription' }],
+  //     });
+  //   }
+  // }, [subscriptionMarked]);
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME.colors.bg_paper } }}>

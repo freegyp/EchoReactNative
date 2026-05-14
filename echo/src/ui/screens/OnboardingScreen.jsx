@@ -1,26 +1,14 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import { 
-  StyleSheet, Text, View, ScrollView, TextInput, 
-  TouchableOpacity, KeyboardAvoidingView, 
-  Platform, ActivityIndicator, Alert, Modal
+  StyleSheet, Text, View, TouchableOpacity, 
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
-  MessageSquare, MessageCircle, Users, UserCircle, Send, Lock, Unlock,
-  Copy, Zap, Camera, Clock, ArrowLeft, Phone, Mail, Plus,
-  CheckCircle, PenTool, Heart, Sun, ArrowRight as ArrowRightIcon, X, Link as LinkIcon, 
-  Search, Sparkles, LogOut, Compass, BrainCircuit, Activity, BookOpen, Cpu, Wand2, Trash2,
-  Shield, Layers
+  Shield, Images, Zap, Eye, Search
 } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
 
-// --- React Navigation Imports ---
-import { NavigationContainer } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-
-// --- Reanimated & BlurView Imports ---
-import Animated, { FadeIn, FadeOut, FadeInDown, FadeOutDown, FadeInRight, FadeOutLeft, Layout, useSharedValue, useAnimatedStyle, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { BlurView } from 'expo-blur';
+// --- Reanimated Imports ---
+import Animated, { FadeInDown, FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 
 import { THEME } from '@/constants';
 
@@ -57,29 +45,11 @@ const styles = StyleSheet.create({
     introNextBtnText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
 });
 
-// const ONBOARDING_STEPS = [
-//     {
-//       icon: Sparkles,
-//       title: "Not Another Swiping App.",
-//       subtitle: "Meet Echo. We don't do endless feeds. You are backed by two elite AI agents working for you: 'Shadow' and 'The Broker'."
-//     },
-//     {
-//       icon: Fingerprint,
-//       title: "Meet Your 'Shadow'.",
-//       subtitle: "If you share your thoughts and goals, our 'Shadow' agent listens. It maps your psychological depth and visual assets to understand exactly who you are."
-//     },
-//     {
-//       icon: Zap,
-//       title: "Command 'The Broker'.",
-//       subtitle: "If you tell us who to find, the Broker scouts the network. Spend a 'Credit' only when a highly curated, mutual introduction is secured."
-//     }
-// ];
-
-export function OnboardingScreen({ finishOnboarding, }) {
+export function OnboardingScreen({ finishOnboarding }) {
   const [step, setStep] = useState(0);
   const [selectedVibe, setSelectedVibe] = useState(null);
 
-  const VIBES = ["Urban Loneliness", "Seeking Deep Talks", "Existential Wanderlust", "Quiet Contentment"];
+  const VIBES = ["Neon Isolation", "Craving Chaos", "Existential Wanderlust", "Strictly Business", "Looking For Trouble"];
 
   const handleNext = () => {
     if (step < 3) setStep(step + 1);
@@ -100,38 +70,58 @@ export function OnboardingScreen({ finishOnboarding, }) {
         </View>
 
         <View style={styles.introContent}>
+          
+          {/* Step 0: The Hook */}
           {step === 0 && (
             <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.introStep}>
               <View style={styles.introIconBox}>
-                <Sparkles size={48} color={THEME.colors.accent} strokeWidth={1.5} />
+                <Eye size={48} color={THEME.colors.accent} strokeWidth={1.5} />
               </View>
-              <Text style={styles.introTitle}>Beyond the Surface.</Text>
+              <Text style={styles.introTitle}>Enter The Void.</Text>
               <Text style={styles.introDesc}>
-                Echo is not a dating app for faces. It is a sanctuary for minds. No photo grids, only subconscious resonance.
+                Echo doesn't ask who you want to date. It watches what your subconscious craves. No faces, no swiping, just pure aesthetic resonance.
               </Text>
             </Animated.View>
           )}
 
+          {/* 👑 Step 1: Core Mechanics (Updated with Direct Action & AI Broker) */}
           {step === 1 && (
             <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.introStep}>
-              <Text style={[styles.introTitle, { marginBottom: 32 }]}>How Echo Works</Text>
+              <Text style={[styles.introTitle, { marginBottom: 32 }]}>The Protocol</Text>
               <View style={{ gap: 24, paddingHorizontal: 16 }}>
+                
+                {/* 1. 更直白的 Visual Radar */}
                 <View style={styles.introFeatureRow}>
-                  <View style={styles.introFeatureIcon}><PenTool size={20} color={THEME.colors.accent} /></View>
-                  <Text style={styles.introFeatureText}><Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Record & Encrypt:</Text> Share your daily highs, lows, and hidden wishes. Zero-trust encrypted. Blank page anxiety? Answer a simple prompt, and we’ll write it for you.</Text>
+                  <View style={styles.introFeatureIcon}><Images size={20} color={THEME.colors.accent} /></View>
+                  <Text style={styles.introFeatureText}>
+                    <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Visual Radar: </Text> 
+                    React to a stream of images. Echo translates your aesthetic instincts into a deep psychological map.
+                  </Text>
                 </View>
+                
+                {/* 2. 高级且有用的 AI Broker */}
                 <View style={styles.introFeatureRow}>
-                  <View style={styles.introFeatureIcon}><Layers size={20} color={THEME.colors.accent} /></View>
-                  <Text style={styles.introFeatureText}><Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Target & Resonate:</Text> Tell us who you seek. We locate them in the graph, then calculate deep psychological compatibility to surface your truest match.</Text>
+                  <View style={styles.introFeatureIcon}><Search size={20} color={THEME.colors.accent} /></View>
+                  <Text style={styles.introFeatureText}>
+                    <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>The AI Broker: </Text> 
+                    Whisper your ideal connection to the AI—a co-founder, a gym buddy, or a date. It will scour the hidden graph to find your exact match.
+                  </Text>
                 </View>
+
+                {/* 3. 悬案试探 */}
                 <View style={styles.introFeatureRow}>
-                  <View style={styles.introFeatureIcon}><MessageCircle size={20} color={THEME.colors.accent} /></View>
-                  <Text style={styles.introFeatureText}><Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Your Private Coach:</Text> Navigating connections can be complex. Whenever you feel lost or unsure, your personal AI Coach is here to guide you.</Text>
+                  <View style={styles.introFeatureIcon}><Zap size={20} color={THEME.colors.accent} /></View>
+                  <Text style={styles.introFeatureText}>
+                    <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Phantom Probes: </Text> 
+                    Test the waters with someone in your circle using camouflaged AI questions. Plausible deniability is strictly guaranteed.
+                  </Text>
                 </View>
+
               </View>
             </Animated.View>
           )}
 
+          {/* Step 2: Interaction / Hook */}
           {step === 2 && (
             <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.introStep}>
               <Text style={[styles.introTitle, { marginBottom: 32, paddingHorizontal: 16 }]}>What resonates with you tonight?</Text>
@@ -153,13 +143,14 @@ export function OnboardingScreen({ finishOnboarding, }) {
               <View style={{ height: 80, justifyContent: 'center', marginTop: 16, paddingHorizontal: 16 }}>
                 {selectedVibe && (
                   <Animated.Text entering={FadeInDown} style={styles.introVibeFeedback}>
-                    Echo senses your frequency. There are thousands of minds waiting for this exact resonance.
+                    Signal captured. The Void is calibrating to your frequency...
                   </Animated.Text>
                 )}
               </View>
             </Animated.View>
           )}
 
+          {/* Step 3: Privacy & Entry */}
           {step === 3 && (
             <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.introStep}>
               <View style={[styles.introIconBox, { borderRadius: 24, padding: 20 }]}>
@@ -167,10 +158,10 @@ export function OnboardingScreen({ finishOnboarding, }) {
               </View>
               <Text style={styles.introTitle}>Zero-Trust Privacy</Text>
               <Text style={[styles.introDesc, { marginBottom: 48 }]}>
-                Your thoughts are KMS encrypted. You remain completely anonymous behind a pseudonym until you choose to reveal yourself.
+                Your subconscious is locked behind KMS encryption. You are a ghost in the machine until you choose to materialize.
               </Text>
               <TouchableOpacity onPress={finishOnboarding} style={styles.introEnterBtn} activeOpacity={0.8}>
-                <Text style={styles.introEnterBtnText}>Enter Echo</Text>
+                <Text style={styles.introEnterBtnText}>Initiate Sequence</Text>
               </TouchableOpacity>
             </Animated.View>
           )}

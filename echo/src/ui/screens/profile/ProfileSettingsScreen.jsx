@@ -325,7 +325,7 @@ export const ProfileSettingsScreen = () => {
               <ChevronRight size={24} color={THEME.colors.text_disabled} />
             </TouchableOpacity>
 
-            {!isPremium ? (
+            {/* {!isPremium ? (
               <TouchableOpacity onPress={onOpenPremium} style={styles.premiumBanner} activeOpacity={0.9}>
                 <View style={styles.premiumBannerOrb} />
                 <View style={{flexDirection: 'row', alignItems: 'flex-start', gap: 16}}>
@@ -353,7 +353,7 @@ export const ProfileSettingsScreen = () => {
                   <Text style={styles.managePremiumBtnText}>Manage</Text>
                 </TouchableOpacity>
               </View>
-            )}
+            )} */}
       
             <View style={styles.section}>
               <View style={[styles.labelRow, { marginBottom: 16 }]}>
