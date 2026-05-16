@@ -16,6 +16,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
 import { useSignalsContext } from '@/wrappers/SignalsContext';
+import { useVoiceContext } from '@/wrappers/VoiceContext'; // 👑 新增：引入全局语音钩子
 import { ContactsAPI } from '@/api/Contacts';
 import { THEME } from '@/constants';
 
@@ -83,8 +84,10 @@ export const SyncImpressionScreen = () => {
   const route = useRoute();
   const { firebaseUser } = useFirebaseAuthContext();
   const { waitForSignal } = useSignalsContext();
+  
+  // 👑 获取全局语音引擎
+  const { requestVoiceInput } = useVoiceContext();
 
-  // user.id 已经是绝对唯一的 contactId 复合字符串了
   const user = route.params?.user || { name: 'Target', id: null };
 
   const [step, setStep] = useState('input');
@@ -106,7 +109,7 @@ export const SyncImpressionScreen = () => {
     setStep('processing');
 
     try {
-      const contactId = user.id; // 👑 直接使用已有的复合 ID
+      const contactId = user.id;
 
       // 1. 发送文本，获取 Task ID
       const syncRes = await ContactsAPI.syncImpression(contactId, inputText);
@@ -126,7 +129,6 @@ export const SyncImpressionScreen = () => {
 
             console.log('rawPayload', rawPayload);
             
-            // 👑 核心修复：如果后端传来的是 JSON 字符串，必须先解析成对象！
             const finalData = typeof rawPayload === 'string' ? JSON.parse(rawPayload) : rawPayload;
 
             if (finalData.is_garbage) {
@@ -160,7 +162,6 @@ export const SyncImpressionScreen = () => {
     }
   }, [firebaseUser, user, waitForSignal, inputText]);
 
-  // 👑 修正：适配 traits_added 嵌套结构的删除逻辑
   const removeTrait = (category, indexToRemove) => {
     setParsedData((prev) => ({
       ...prev,
@@ -185,7 +186,6 @@ export const SyncImpressionScreen = () => {
     try {
       const contactId = user.id;
       
-      // 👑 修正：直接发送结构化的明文数据 (Raw Data)
       const payload = {
         raw_impression_payload: {
            raw_text: inputText,
@@ -199,9 +199,8 @@ export const SyncImpressionScreen = () => {
         raw_perspective_snapshot: {
            dimensions: parsedData.updated_dimensions,
            public_traits: parsedData.traits_added?.public || [],
-           private_traits: parsedData.traits_added?.private || [] // 👈 直接发明文数组
+           private_traits: parsedData.traits_added?.private || [] 
         },
-        // 👑 优雅地把要算向量的态度抽出来
         attitudes_to_embed: [
           ...(parsedData.sender_preferences?.likes || []).map(item => ({...item, type: 'like'})),
           ...(parsedData.sender_preferences?.dislikes || []).map(item => ({...item, type: 'dislike'}))
@@ -210,7 +209,6 @@ export const SyncImpressionScreen = () => {
       
       await ContactsAPI.commitImpression(contactId, payload);
       
-      // 提交完瞬间关闭页面，不让用户等
       navigation.goBack();
     } catch (error) {
       Alert.alert("Commit Failed", "Could not commit to void.");
@@ -244,9 +242,24 @@ export const SyncImpressionScreen = () => {
                 multiline autoFocus value={inputText} onChangeText={setInputText}
               />
               <View style={styles.inputToolbar}>
-                <TouchableOpacity style={styles.micBtn} onPress={() => alert('Trigger Global Voice')}>
+                
+                {/* 👑 修改点：调用全局语音工作站，并将结果智能追加到文本框 */}
+                <TouchableOpacity 
+                  style={styles.micBtn} 
+                  onPress={() => {
+                    Keyboard.dismiss(); // 1. 先强制收起软键盘
+                    
+                    // 2. 稍微等 100 毫秒，让键盘收起的动画走完，再弹 Modal 会极其丝滑
+                    setTimeout(() => {
+                      requestVoiceInput((text) => {
+                        setInputText(prev => prev ? `${prev} ${text}` : text);
+                      });
+                    }, 100);
+                  }}
+                >
                   <Mic size={20} color={THEME.colors.text_secondary} />
                 </TouchableOpacity>
+                
                 <TouchableOpacity style={[styles.submitBtn, !inputText.trim() && styles.submitBtnDisabled]} onPress={handleSubmit} disabled={!inputText.trim()}>
                   <Send size={18} color="#fff" style={{ marginLeft: -2 }} />
                 </TouchableOpacity>
@@ -286,7 +299,6 @@ export const SyncImpressionScreen = () => {
               ))}
             </View>
 
-            {/* 👑 修正点：读取 parsedData.traits_added.public */}
             {(parsedData.traits_added?.public ?? []).length > 0 && (
               <View style={styles.dataSection}>
                 <View style={styles.dataTitleRow}><Eye size={14} color={THEME.colors.text_disabled}/><Text style={styles.dataTitle}>Public Surface Traits</Text></View>
@@ -303,7 +315,6 @@ export const SyncImpressionScreen = () => {
               </View>
             )}
 
-            {/* 👑 修正点：读取 parsedData.traits_added.private */}
             {(parsedData.traits_added?.private ?? []).length > 0 && (
               <View style={styles.dataSection}>
                 <View style={styles.dataTitleRow}><EyeOff size={14} color={THEME.colors.text_disabled}/><Text style={styles.dataTitle}>Confidential Deep Traits</Text></View>
@@ -320,7 +331,6 @@ export const SyncImpressionScreen = () => {
               </View>
             )}
 
-            {/* Preferences 依然在根目录下，没有变 */}
             {((parsedData.sender_preferences?.likes ?? []).length > 0 || (parsedData.sender_preferences?.dislikes ?? []).length > 0) && (
               <View style={styles.dataSection}>
                 <View style={styles.dataTitleRow}>

@@ -24,6 +24,7 @@ import { CopilotProvider, useCopilot } from 'react-native-copilot';
 import MainStack from '@/ui/navigators/MainStack';
 import { FirebaseAuthContextProvider } from '@/wrappers/FirebaseAuthContext';
 import { SignalsContextProvider } from '@/wrappers/SignalsContext';
+import { VoiceContextProvider } from '@/wrappers/VoiceContext';
 import { RegInfoContextProvider } from '@/wrappers/RegInfoContext';
 import { SeekContextProvider } from '@/wrappers/SeekContext';
 import { JournalsContextProvider } from '@/wrappers/JournalsContext';
@@ -191,19 +192,21 @@ export default function App() {
             <OnboardingHelper>
               <NotificationContextProvider>
                 <FirebaseAuthContextProvider>
-                  <SignalsContextProvider>
-                    <RegInfoContextProvider>
-                      <ContactsContextProvider>
-                        <SeekContextProvider>
-                          <JournalsContextProvider>
-                            <NavigationContainer linking={linking}>
-                              <MainStack />
-                            </NavigationContainer>
-                          </JournalsContextProvider>
-                        </SeekContextProvider>
-                      </ContactsContextProvider>
-                    </RegInfoContextProvider>
-                  </SignalsContextProvider>
+                  <VoiceContextProvider>
+                    <SignalsContextProvider>
+                      <RegInfoContextProvider>
+                        <ContactsContextProvider>
+                          <SeekContextProvider>
+                            <JournalsContextProvider>
+                              <NavigationContainer linking={linking}>
+                                <MainStack />
+                              </NavigationContainer>
+                            </JournalsContextProvider>
+                          </SeekContextProvider>
+                        </ContactsContextProvider>
+                      </RegInfoContextProvider>
+                    </SignalsContextProvider>
+                  </VoiceContextProvider>
                 </FirebaseAuthContextProvider>
               </NotificationContextProvider>
             </OnboardingHelper>

@@ -9,7 +9,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
   ArrowRight, Cpu, Compass, BrainCircuit, Sparkles, MapPin, BatteryCharging, ShieldAlert,
-  Camera, UserPlus, AtSign, CheckCircle, X, Loader2,
+  Camera, UserPlus, AtSign, CheckCircle, X, Loader2, Mic,
 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker'; 
 
@@ -18,6 +18,7 @@ import Animated, { FadeIn, FadeOut, FadeInDown, FadeInRight, FadeOutLeft } from 
 
 import { ProfileAPI } from '@/api';
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
+import { useVoiceContext } from '@/wrappers/VoiceContext';
 import { THEME } from '@/constants';
 
 const styles = StyleSheet.create({
@@ -107,6 +108,8 @@ const AVAILABLE_TAGS = [
 export const RegistrationScreen = () => {
   const { updateProfile, uploadAvatarImage, submitOnboardingSurvey, waitlistResults } = useRegInfoContext();
     
+  const { requestVoiceInput } = useVoiceContext();
+
   const [step, setStep] = useState(1);
   const [isProcessing, setIsProcessing] = useState(false);
   
@@ -461,15 +464,52 @@ export const RegistrationScreen = () => {
                   </View>
   
                   {currentQuestion.type === 'text' ? (
-                    <TextInput 
-                      value={surveyData[currentQuestion.id]} 
-                      onChangeText={t => setSurveyData({...surveyData, [currentQuestion.id]: t})} 
-                      placeholder={currentQuestion.placeholder} 
-                      placeholderTextColor="rgba(156, 137, 128, 0.4)" 
-                      multiline 
-                      autoFocus 
-                      style={styles.obTextArea} 
-                    />
+                    // 👑 改进后的带麦克风输入区
+                    <View style={{ position: 'relative' }}>
+                      <TextInput 
+                        value={surveyData[currentQuestion.id]} 
+                        onChangeText={t => setSurveyData({...surveyData, [currentQuestion.id]: t})} 
+                        placeholder={currentQuestion.placeholder} 
+                        placeholderTextColor="rgba(156, 137, 128, 0.4)" 
+                        multiline 
+                        autoFocus 
+                        style={[styles.obTextArea, { paddingRight: 50 }]} // 给右边留出按钮空间
+                      />
+                      
+                      <TouchableOpacity 
+                        style={{
+                          position: 'absolute',
+                          right: 8,
+                          bottom: 16, // 对齐底部下划线
+                          backgroundColor: '#fff',
+                          padding: 10,
+                          borderRadius: 20,
+                          shadowColor: '#000',
+                          shadowOffset: { width: 0, height: 2 },
+                          shadowOpacity: 0.05,
+                          shadowRadius: 4,
+                          elevation: 2,
+                        }}
+                        onPress={() => {
+                          Keyboard.dismiss(); // 1. 先收起软键盘
+                          setTimeout(() => {
+                            requestVoiceInput((text) => {
+                              // 2. 将语音识别结果追加到当前输入框
+                              setSurveyData(prev => {
+                                const oldText = prev[currentQuestion.id] || '';
+                                return {
+                                  ...prev,
+                                  [currentQuestion.id]: oldText ? `${oldText} ${text}` : text
+                                };
+                              });
+                            });
+                          }, 100);
+                        }}
+                      >
+                        <Mic size={20} color={THEME.colors.accent} />
+                      </TouchableOpacity>
+                    </View>
+
                   ) : (
                     <>
                       <Text style={[styles.labelText, {marginBottom: 16, marginTop: -8}]}>Select up to 3 tags</Text>

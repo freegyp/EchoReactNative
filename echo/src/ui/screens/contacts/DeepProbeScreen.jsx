@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
-  ArrowLeft, Flame, Briefcase, Users, ScanFace, 
+  ArrowLeft, Flame, Briefcase, Users, ScanFace, Mic,
   Compass, Send, AlertTriangle, Fingerprint, CheckCircle2,
   Shield, UserCircle, Crown, Zap, RefreshCw, Unlock,
 } from 'lucide-react-native';
@@ -18,6 +18,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 // 👑 新增：引入必要的 API 和 Context
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
 import { useSignalsContext } from '@/wrappers/SignalsContext';
+import { useVoiceContext } from '@/wrappers/VoiceContext';
 import { ContactsAPI } from '@/api/Contacts';
 import { THEME } from '@/constants';
 
@@ -112,6 +113,8 @@ export const DeepProbeScreen = () => {
   // 👑 新增：提取 Context
   const { firebaseUser } = useFirebaseAuthContext();
   const { waitForSignal } = useSignalsContext();
+
+  const { requestVoiceInput } = useVoiceContext();
   
   const user = route.params?.user || { name: 'Target', id: null };
 
@@ -364,10 +367,15 @@ export const DeepProbeScreen = () => {
 
             <View style={styles.inputArea}>
               <TextInput
-                style={styles.textInput} placeholder="E.g., I'm not sure if..." placeholderTextColor={THEME.colors.text_disabled}
-                multiline autoFocus value={inputText} onChangeText={setInputText}
+                style={styles.textInput} 
+                placeholder="E.g., I'm not sure if..." 
+                placeholderTextColor={THEME.colors.text_disabled}
+                multiline 
+                autoFocus 
+                value={inputText} 
+                onChangeText={setInputText}
               />
-              {/* 👑 新增：免责声明与防刷额度 */}
+              {/* 👑 免责声明与防刷额度 */}
                 <View style={{ marginTop: 12, paddingHorizontal: 4, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <Text style={{ flex: 1, fontSize: 11, color: THEME.colors.text_disabled, lineHeight: 16 }}>
                         * Identifiers will be cryptographically stripped. The extracted topology may enter the public Resonance Pool.
@@ -376,11 +384,27 @@ export const DeepProbeScreen = () => {
                         <Text style={{ fontSize: 11, fontWeight: 'bold', color: THEME.colors.accent, textTransform: 'uppercase' }}>
                             Calibrations
                         </Text>
-                        {/* 这里的数字未来从后端拉取 */}
                         <Text style={{ fontSize: 12, color: THEME.colors.text_secondary, fontVariant: ['tabular-nums'] }}>2 / 3</Text>
                     </View>
                 </View>
-              <View style={styles.inputToolbar}>
+                
+              <View style={[styles.inputToolbar, { justifyContent: 'space-between' }]}>
+                {/* 👑 新增：语音唤起按钮，极度契合倾诉场景 */}
+                <TouchableOpacity 
+                  style={{ padding: 12, backgroundColor: '#f3f4f6', borderRadius: 24 }}
+                  onPress={() => {
+                    Keyboard.dismiss(); // 强制收起键盘
+                    setTimeout(() => {
+                      requestVoiceInput((text) => {
+                        // 智能文本追加
+                        setInputText(prev => prev ? `${prev} ${text}` : text);
+                      });
+                    }, 100);
+                  }}
+                >
+                  <Mic size={20} color={THEME.colors.text_secondary} />
+                </TouchableOpacity>
+
                 <TouchableOpacity style={[styles.submitBtn, !inputText.trim() && styles.submitBtnDisabled]} onPress={submitProbe} disabled={!inputText.trim()}>
                   <Send size={18} color="#fff" style={{ marginLeft: -2 }} />
                 </TouchableOpacity>

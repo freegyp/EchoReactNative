@@ -84,9 +84,9 @@ export default function MainStack() {
       <Stack.Screen 
         name="SyncImpressionScreen" 
         component={SyncImpressionScreen} 
-        options={{ presentation: 'formSheet' }} // 👑 iOS 上会自动变成优雅的卡片式弹窗抽屉
+        // options={{ presentation: 'formSheet' }} // 👑 iOS 上会自动变成优雅的卡片式弹窗抽屉
       />
-      <Stack.Screen name="DeepProbeScreen" component={DeepProbeScreen} options={{ presentation: 'formSheet' }} />
+      <Stack.Screen name="DeepProbeScreen" component={DeepProbeScreen} />
     </Stack.Navigator>
   );
 }

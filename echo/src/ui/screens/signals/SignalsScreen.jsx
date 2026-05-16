@@ -17,6 +17,8 @@ import { BubbleAPI, ContactsAPI, FeedsAPI } from '@/api';
 import { useSignalsContext } from '@/wrappers/SignalsContext';
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
 
+import { useVoiceContext } from '@/wrappers/VoiceContext'; // 👑 引入语音工作站
+
 import { THEME } from '@/constants';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -97,28 +99,47 @@ const REACTION_POOLS = [
 ];
 
 // =====================================================================
-// 2. The Void (FeedItem) - 带锁定机制
+// 2. The Void (FeedItem) - 带常驻 "I wanna say" 和语音接入
 // =====================================================================
 const FeedItem = ({ data }) => {
+    const { requestVoiceInput } = useVoiceContext(); // 👑 唤醒全局耳朵
+
     const [selectedReaction, setSelectedReaction] = useState(null);
     const [currentImageIdx, setCurrentImageIdx] = useState(0);
     const [poolIndex, setPoolIndex] = useState(() => Math.floor(Math.random() * REACTION_POOLS.length));
   
+    // 👑 新增：控制自定义输入的 UI 状态
+    const [showCustomInput, setShowCustomInput] = useState(false);
+    const [customText, setCustomText] = useState('');
+
     const handleSwapReactions = () => {
       setPoolIndex(prev => (prev + 1) % REACTION_POOLS.length);
     };
 
-    const handleReactionPress = (idx, reactionText) => {
-        if (selectedReaction !== null) return; // 锁定拦截
-        
-        setSelectedReaction(idx);
-        
+    // 统一下发数据的底层方法
+    const submitReactionToVoid = (text, isCustom = false) => {
         // 悄悄投递给后端，触发蓄水池逻辑
         FeedsAPI.reactToFeed({
             image_id: data.id,
-            reaction: reactionText,
-            context: data.subreddit // Pexels 的全量描述词
+            reaction: text,
+            is_custom: isCustom, // 可以给后端一个标识，说明这是用户原话
+            context: data.subreddit 
         }).catch(err => console.log("Feed reaction silently failed", err));
+    };
+
+    // 点击预设标签
+    const handleReactionPress = (idx, reactionText) => {
+        if (selectedReaction !== null) return; 
+        setSelectedReaction(idx);
+        submitReactionToVoid(reactionText, false);
+    };
+    
+    // 提交 "I wanna say" 的内容
+    const handleCustomSubmit = () => {
+        if (!customText.trim() || selectedReaction !== null) return;
+        setSelectedReaction('custom'); // 用特殊标识符占位
+        setShowCustomInput(false); // 收起输入框
+        submitReactionToVoid(customText.trim(), true);
     };
   
     const renderMedia = ({ item }) => (
@@ -157,43 +178,99 @@ const FeedItem = ({ data }) => {
           </View>
           
           <View style={styles.feedFooter}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-              <View style={styles.reactionsRow}>
-                {REACTION_POOLS[poolIndex].map((reaction, idx) => {
-                  const isSelected = selectedReaction === idx;
-                  const hasReacted = selectedReaction !== null;
-                  const isDimmed = hasReacted && !isSelected; 
-
-                  return (
+            
+            {/* 👑 状态 A：如果处于自定义输入模式 */}
+            {showCustomInput && selectedReaction === null ? (
+                <Animated.View entering={FadeInDown.duration(200)} style={styles.customInputWrapper}>
+                    <TextInput
+                        style={styles.customInput}
+                        placeholder="Speak your mind..."
+                        placeholderTextColor="rgba(255,255,255,0.4)"
+                        value={customText}
+                        onChangeText={setCustomText}
+                        autoFocus
+                    />
+                    
+                    {/* 唤起赛博耳朵 */}
                     <TouchableOpacity 
-                      key={idx} 
-                      activeOpacity={0.6} 
-                      disabled={hasReacted} 
-                      onPress={() => handleReactionPress(idx, reaction)}
-                      style={[
-                          styles.reactionBtn, 
-                          isSelected && styles.reactionBtnActive,
-                          isDimmed && { opacity: 0.3, borderColor: 'transparent' }
-                      ]}
+                        style={styles.customMicBtn}
+                        onPress={() => {
+                            requestVoiceInput((text) => {
+                                setCustomText(prev => prev ? `${prev} ${text}` : text);
+                            });
+                        }}
                     >
-                      <Text style={[styles.reactionText, isSelected && styles.reactionTextActive]}>
-                        {reaction}
-                      </Text>
+                        <Mic size={18} color="#fff" />
                     </TouchableOpacity>
-                  );
-                })}
-              </View>
-  
-              {selectedReaction === null && (
-                <TouchableOpacity 
-                    activeOpacity={0.6}
-                    onPress={handleSwapReactions}
-                    style={styles.refreshBtn}
-                >
-                    <RefreshCw size={18} color="rgba(255,255,255,0.7)" />
-                </TouchableOpacity>
-              )}
-            </View>
+
+                    {/* 提交按钮 */}
+                    <TouchableOpacity 
+                        style={[styles.customSubmitBtn, !customText.trim() && { opacity: 0.5 }]}
+                        disabled={!customText.trim()}
+                        onPress={handleCustomSubmit}
+                    >
+                        <Send size={16} color="#000" />
+                    </TouchableOpacity>
+
+                    {/* 取消按钮 */}
+                    <TouchableOpacity style={styles.customCancelBtn} onPress={() => setShowCustomInput(false)}>
+                        <X size={18} color="rgba(255,255,255,0.6)" />
+                    </TouchableOpacity>
+                </Animated.View>
+            ) : (
+                // 👑 状态 B：常规的标签池 + 刷新按钮
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                  <View style={styles.reactionsRow}>
+                    {/* 渲染抽换的预设标签 */}
+                    {REACTION_POOLS[poolIndex].map((reaction, idx) => {
+                      const isSelected = selectedReaction === idx;
+                      const hasReacted = selectedReaction !== null;
+                      const isDimmed = hasReacted && !isSelected; 
+
+                      return (
+                        <TouchableOpacity 
+                          key={idx} 
+                          activeOpacity={0.6} 
+                          disabled={hasReacted} 
+                          onPress={() => handleReactionPress(idx, reaction)}
+                          style={[
+                              styles.reactionBtn, 
+                              isSelected && styles.reactionBtnActive,
+                              isDimmed && { opacity: 0.3, borderColor: 'transparent' }
+                          ]}
+                        >
+                          <Text style={[styles.reactionText, isSelected && styles.reactionTextActive]}>
+                            {reaction}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+
+                    {/* 👑 常驻的 "I wanna say..." 按钮 */}
+                    <TouchableOpacity 
+                        activeOpacity={0.6} 
+                        disabled={selectedReaction !== null} 
+                        onPress={() => setShowCustomInput(true)}
+                        style={[
+                            styles.reactionBtn, 
+                            { backgroundColor: 'rgba(255,255,255,0.05)', borderStyle: 'dashed' }, // 特殊外观
+                            selectedReaction === 'custom' && styles.reactionBtnActive,
+                            (selectedReaction !== null && selectedReaction !== 'custom') && { opacity: 0.3, borderColor: 'transparent' }
+                        ]}
+                    >
+                        <Text style={[styles.reactionText, selectedReaction === 'custom' && styles.reactionTextActive]}>
+                            {selectedReaction === 'custom' ? `"${customText}"` : "✍️ I wanna say..."}
+                        </Text>
+                    </TouchableOpacity>
+                  </View>
+      
+                  {selectedReaction === null && (
+                    <TouchableOpacity activeOpacity={0.6} onPress={handleSwapReactions} style={styles.refreshBtn}>
+                        <RefreshCw size={18} color="rgba(255,255,255,0.7)" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+            )}
             
             <View style={styles.feedbackContainer}>
               {selectedReaction !== null ? (
@@ -214,7 +291,7 @@ const FeedItem = ({ data }) => {
         </View>
       </View>
     );
-  };
+};
 
 // =====================================================================
 // 3. 主屏幕
@@ -224,6 +301,8 @@ export const SignalsScreen = () => {
 //   const { currentUser } = useAuth(); 
   const { firebaseUser: currentUser } = useFirebaseAuthContext();
   const { waitForSignal } = useSignalsContext();
+  
+  const { requestVoiceInput } = useVoiceContext();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchKeywords, setSearchKeywords] = useState([]); 
@@ -411,13 +490,37 @@ export const SignalsScreen = () => {
 
       <View style={[styles.searchBarContainer, (isTranslating || isDiscovering) && { borderColor: THEME.colors.accent, backgroundColor: THEME.colors.bg_warm }]}>
         {(isTranslating || isDiscovering) ? <Sparkles size={18} color={THEME.colors.accent} /> : <Search size={18} color={THEME.colors.text_disabled} />}
+        
         <TextInput 
           style={[styles.searchInput, (isTranslating || isDiscovering) && { color: THEME.colors.accent }]}
-          placeholder={isDiscovering ? "Echo is probing your soul..." : isTranslating ? "Translating intent..." : "输入场景或心情..."}
+          // 👑 修复点 1：极致契合应用调性的全英文占位符
+          placeholder={isDiscovering ? "Echo is probing your soul..." : isTranslating ? "Translating intent..." : "Whisper your intent to the Void..."}
           placeholderTextColor={(isTranslating || isDiscovering) ? THEME.colors.accent : THEME.colors.text_disabled}
-          value={searchQuery} onChangeText={setSearchQuery} onSubmitEditing={handleSearchSubmit} returnKeyType="search"
+          value={searchQuery} 
+          onChangeText={setSearchQuery} 
+          onSubmitEditing={handleSearchSubmit} 
+          returnKeyType="search"
           editable={!isTranslating && !isDiscovering}
         />
+
+        {/* 👑 修复点 2：无缝嵌入的搜索栏麦克风 */}
+        {!(isTranslating || isDiscovering) && (
+          <TouchableOpacity 
+            style={{ padding: 4, marginLeft: 8 }}
+            onPress={() => {
+              Keyboard.dismiss(); // 老规矩：防键盘冲突
+              setTimeout(() => {
+                requestVoiceInput((text) => {
+                  // 把语音识别出来的词直接填进搜索框
+                  setSearchQuery(prev => prev ? `${prev} ${text}` : text);
+                });
+              }, 100);
+            }}
+          >
+            <Mic size={18} color={THEME.colors.text_disabled} />
+          </TouchableOpacity>
+        )}
+
         {(isTranslating || isDiscovering) && <ActivityIndicator size="small" color={THEME.colors.accent} style={{ marginLeft: 10 }} />}
       </View>
 
@@ -531,9 +634,25 @@ export const SignalsScreen = () => {
                       onChangeText={setInputText}
                       autoFocus
                     />
-                    <TouchableOpacity style={styles.micBtn}>
+                    
+                    {/* 👑 修改点：接入赛博耳朵，并增加防冲突的键盘收起逻辑 */}
+                    <TouchableOpacity 
+                      style={styles.micBtn}
+                      onPress={() => {
+                        Keyboard.dismiss(); // 1. 先强制收起当前输入框的软键盘
+                        
+                        // 2. 稍微等 100 毫秒，让键盘收起的动画走完，再弹起语音 Modal
+                        setTimeout(() => {
+                          requestVoiceInput((text) => {
+                            // 3. 智能追加：如果之前有字，就空格隔开追加，没有就直接替换
+                            setInputText(prev => prev ? `${prev} ${text}` : text);
+                          });
+                        }, 100);
+                      }}
+                    >
                       <Mic size={20} color={THEME.colors.text_secondary} />
                     </TouchableOpacity>
+                    
                   </View>
                   <TouchableOpacity 
                     style={[styles.submitBtn, !inputText.trim() && styles.submitBtnDisabled]}
@@ -717,5 +836,44 @@ const styles = StyleSheet.create({
   },
   vibeDismissText: {
     color: 'rgba(255,255,255,0.3)', fontSize: 13, fontWeight: '600'
-  }
+  },
+
+    // --- 👑 新增：The Void 自定义输入框样式 ---
+    customInputWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: 'rgba(0,0,0,0.7)', // 深色毛玻璃感
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.2)',
+        borderRadius: 24,
+        paddingLeft: 16,
+        paddingRight: 8,
+        paddingVertical: 6,
+        marginBottom: 16,
+        width: '100%'
+    },
+    customInput: {
+        flex: 1,
+        color: '#fff',
+        fontSize: 15,
+        minHeight: 36,
+    },
+    customMicBtn: {
+        padding: 8,
+        marginRight: 6
+    },
+    customSubmitBtn: {
+        backgroundColor: THEME.colors.accent,
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 8
+    },
+    customCancelBtn: {
+        padding: 6,
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        borderRadius: 16
+    },
 });

@@ -78,7 +78,11 @@ const getProbeConfig = (probe) => {
       return { color: '#64748b', bg: '#f1f5f9', border: '#cbd5e1', icon: XOctagon, title: 'SYSTEM DISMISSED', canProceed: false, text: probe.dismissal_reason || "Oracle refused to process this knot." };
     
     case 'auto_resolved': 
-      return { color: '#0ea5e9', bg: '#f0f9ff', border: '#bae6fd', icon: Sparkles, title: 'ORACLE INTERVENED', canProceed: false };
+      if (probe.recommendation_level === 'no_go') return { color: '#ef4444', bg: '#fef2f2', border: '#fecaca', icon: ShieldAlert, title: 'ORACLE INTERVENED: ABORT', canProceed: false };
+      if (probe.recommendation_level === 'unfavorable') return { color: '#f59e0b', bg: '#fffbeb', border: '#fde68a', icon: AlertTriangle, title: 'ORACLE INTERVENED: HIGH RISK', canProceed: true };
+      if (probe.recommendation_level === 'neutral') return { color: '#0ea5e9', bg: '#f0f9ff', border: '#bae6fd', icon: Sparkles, title: 'ORACLE INTERVENED', canProceed: true };
+      if (probe.recommendation_level === 'recommend') return { color: '#10b981', bg: '#ecfdf5', border: '#a7f3d0', icon: Sparkles, title: 'ORACLE INTERVENED: PROCEED', canProceed: true };
+      return { color: '#0ea5e9', bg: '#f0f9ff', border: '#bae6fd', icon: Sparkles, title: 'ORACLE INTERVENED', canProceed: true };
 
     case 'resolved_answered': 
       if (probe.recommendation_level === 'no_go') return { color: '#ef4444', bg: '#fef2f2', border: '#fecaca', icon: ShieldAlert, title: 'ORACLE: ABORT', canProceed: false };
@@ -310,8 +314,8 @@ export const MatchedProfileScreen = () => {
 
                   {/* --- 底部：操作按钮区 --- */}
                   
-                  {/* 👑 绿/黄/灰灯：双选操作区 */}
-                  {config.canProceed && probe.status === 'resolved_answered' && (
+                  {/* 👑 绿/黄/蓝灯：双选操作区 (兼容普通答复与自动破案) */}
+                  {config.canProceed && (probe.status === 'resolved_answered' || probe.status === 'auto_resolved') && (
                     <View style={{ marginTop: 20, gap: 12 }}>
                       <TouchableOpacity 
                         style={[styles.revealBtn, { backgroundColor: config.color, justifyContent: 'center' }]}
@@ -330,8 +334,8 @@ export const MatchedProfileScreen = () => {
                     </View>
                   )}
                   
-                  {/* 红灯 (no_go) 的强制销案按钮 */}
-                  {probe.status === 'resolved_answered' && probe.recommendation_level === 'no_go' && (
+                  {/* 👑 红灯 (no_go) 的强制销案按钮 (兼容普通答复与自动破案) */}
+                  {(probe.status === 'resolved_answered' || probe.status === 'auto_resolved') && probe.recommendation_level === 'no_go' && (
                     <TouchableOpacity 
                       style={[styles.revealBtn, { marginTop: 20, backgroundColor: '#fca5a5', justifyContent: 'center' }]}
                       onPress={() => handleInitiatorDecision(probeId, 'cancel')}

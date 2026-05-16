@@ -259,6 +259,39 @@ export const uploadImageToGCS = async (localUri, signedUrl) => {
   }
 };
 
+/**
+ * 🚀 封装好的 FormData 上传请求 (专门用于发送文件/录音给 FastAPI 的 UploadFile)
+ * @param {string} endpoint - 比如 '/voice/transcribe'
+ * @param {FormData} formData - 组装好的 FormData 对象
+ */
+export const apiPostMultipart = async (endpoint, formData) => {
+  try {
+    const token = await getAuthToken();
+    
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      method: 'POST',
+      headers: {
+        // ⚠️ 极其致命的细节：千万不要在这里手动写 'Content-Type': 'multipart/form-data' !!!
+        // 当 React Native (或浏览器) 发现 body 是 FormData 时，
+        // 会自动帮你加上 Content-Type，并且自动生成一个 Boundary (边界) 字符串。
+        // 手动加会导致没有 Boundary，后端直接报 400 错误。
+        'Authorization': `Bearer ${token}`, 
+      },
+      body: formData, 
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.detail || `HTTP Error ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error(`[POST MULTIPART ${endpoint}] 请求失败:`, error);
+    throw error;
+  }
+};
+
 // 👇 3. 改造 Firestore 监听逻辑 (纯 JS 风格)
 export function subscribeToFirestoreDoc(docPath, { onData, onUpdated } = {}) {
   const db = getFirestore();

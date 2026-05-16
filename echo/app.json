@@ -17,7 +17,7 @@
       "echo"
     ],
     "ios": {
-      "buildNumber": "23",
+      "buildNumber": "25",
       "supportsTablet": true,
       "bundleIdentifier": "com.Pepster.echo",
       "googleServicesFile": "./GoogleService-Info.plist",
@@ -39,7 +39,6 @@
       "googleServicesFile": "./google-services.json",
       "package": "com.Pepster.echo",
       "permissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.RECORD_AUDIO"
       ]
     },
@@ -58,6 +57,12 @@
         {
           "locationAlwaysAndWhenInUsePermission": "Allow Echo to track your aura footprint even when the app is closed.",
           "isAndroidBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Echo requires microphone access so you can speak directly to the Void."
         }
       ],
       [
