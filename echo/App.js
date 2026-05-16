@@ -27,7 +27,6 @@ import { SignalsContextProvider } from '@/wrappers/SignalsContext';
 import { VoiceContextProvider } from '@/wrappers/VoiceContext';
 import { RegInfoContextProvider } from '@/wrappers/RegInfoContext';
 import { SeekContextProvider } from '@/wrappers/SeekContext';
-import { JournalsContextProvider } from '@/wrappers/JournalsContext';
 import { ContactsContextProvider } from '@/wrappers/ContactsContext'
 import { UpdateCheckHelper } from '@/wrappers/UpdateCheckHelper';
 import { OnboardingHelper } from '@/wrappers/OnboardingHelper';
@@ -197,11 +196,9 @@ export default function App() {
                       <RegInfoContextProvider>
                         <ContactsContextProvider>
                           <SeekContextProvider>
-                            <JournalsContextProvider>
-                              <NavigationContainer linking={linking}>
-                                <MainStack />
-                              </NavigationContainer>
-                            </JournalsContextProvider>
+                            <NavigationContainer linking={linking}>
+                              <MainStack />
+                            </NavigationContainer>
                           </SeekContextProvider>
                         </ContactsContextProvider>
                       </RegInfoContextProvider>

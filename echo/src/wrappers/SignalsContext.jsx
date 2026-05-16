@@ -8,7 +8,6 @@ import React, {
     useRef,
 } from "react";
 
-// import { JournalsAPI } from '@/api';
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
 
 // 👇 唯一的改动：去掉了 '@react-native-firebase/database'，换成了纯 JS 的 'firebase/database'

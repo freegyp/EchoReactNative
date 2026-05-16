@@ -221,7 +221,10 @@ export const MatchedProfileScreen = () => {
           <View style={styles.sectionHeaderRow}>
              <Text style={styles.sectionTitle}>Oracle Logs</Text>
              {probes.length > 3 && (
-              <TouchableOpacity onPress={() => navigation.navigate('OracleLogsScreen', { user })}>
+              // <TouchableOpacity onPress={() => navigation.navigate('OracleLogsScreen', { user })}>
+              //   <Text style={styles.viewAllText}>View All</Text>
+              // </TouchableOpacity>
+              <TouchableOpacity onPress={() => {}}>
                 <Text style={styles.viewAllText}>View All</Text>
               </TouchableOpacity>
              )}
@@ -349,15 +352,50 @@ export const MatchedProfileScreen = () => {
           )}
         </Animated.View>
 
-        {/* 4. 底层现实档案 (保持不变) */}
+        {/* 4. 底层现实档案 (Surface Archive) */}
         <Animated.View entering={FadeInDown.delay(400)}>
           <View style={styles.sectionHeaderRow}><Text style={styles.sectionTitle}>Surface Archive</Text></View>
           <View style={styles.archiveContainer}>
-            <TouchableOpacity style={styles.linkItem} activeOpacity={0.6}>
-              <View style={styles.linkIconBox}><LinkIcon size={18} color="#64748b" /></View>
-              <Text style={styles.linkText}>Instagram (@serena_vibes)</Text>
-              <ExternalLink size={16} color="#cbd5e1" />
-            </TouchableOpacity>
+            
+            {/* 👑 动态渲染用户的真实社交账号 */}
+            {user.links && user.links.length > 0 ? (
+              user.links.map((link) => {
+                // 简单的平台名字首字母大写处理
+                const platformName = link.platform.charAt(0).toUpperCase() + link.platform.slice(1);
+                
+                return (
+                  <TouchableOpacity 
+                    key={link.id} 
+                    style={styles.linkItem} 
+                    activeOpacity={0.6}
+                    onPress={() => {
+                      // 💡 这里可以根据不同平台拼接对应的 URL 方案
+                      let url = '';
+                      const plat = link.platform.toLowerCase();
+                      if (plat === 'instagram' || plat === 'ig') url = `https://instagram.com/${link.handle}`;
+                      else if (plat === 'twitter' || plat === 'x') url = `https://twitter.com/${link.handle}`;
+                      else if (plat === 'linkedin') url = `https://linkedin.com/in/${link.handle}`;
+                      else url = `https://${link.handle}`; // 兜底
+                      
+                      Linking.openURL(url).catch(() => Alert.alert("Error", "Unable to open this link."));
+                    }}
+                  >
+                    <View style={styles.linkIconBox}>
+                      <LinkIcon size={18} color="#64748b" />
+                    </View>
+                    <Text style={styles.linkText}>{platformName} (@{link.handle})</Text>
+                    <ExternalLink size={16} color="#cbd5e1" />
+                  </TouchableOpacity>
+                );
+              })
+            ) : (
+              // 兜底状态：如果对方还没绑定任何社交账号
+              <View style={{ paddingVertical: 24, alignItems: 'center', backgroundColor: '#f8fafc', borderRadius: 16, borderWidth: 1, borderColor: '#e2e8f0', marginTop: 8 }}>
+                 <LinkIcon size={24} color="#cbd5e1" style={{ marginBottom: 8 }} />
+                 <Text style={{ fontSize: 13, color: THEME.colors.text_disabled, fontWeight: '500' }}>No surface archives unlocked yet.</Text>
+              </View>
+            )}
+
           </View>
         </Animated.View>
 
