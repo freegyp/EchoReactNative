@@ -163,12 +163,6 @@ export const ContactsAPI = {
         // 直接复用你封装好的集合监听器
         return subscribeToFirestoreCollection(inboxPath, {
             onData: (inboxItems) => {
-                // 💡 前端业务提示：
-                // 收到 inboxItems 数组后，前端可以算出总的未读数 (Total Unread)
-                // const unreadCount = inboxItems.filter(
-                //     item => item.latest_event_update_time > (item.latest_check_time || 0)
-                // ).length;
-                
                 if (typeof onData === 'function') {
                     onData(inboxItems);
                 }
@@ -177,7 +171,24 @@ export const ContactsAPI = {
         });
     },
 
-    // 👑 18. 清除未读红点 (前端对应的完整修正)
+    // 👑 18. 监听特定联系人的收件箱状态 (挂载在具体的聊天室内)
+    subscribeToContactInbox: (userId, contact_id, { onData, onUpdated }) => {
+        // 路径：Profiles/{userId}/inbox/{contact_id}
+        const docPath = `Profiles/${userId}/inbox/${contact_id}`;
+        
+        // 直接复用你封装好的单文档监听器
+        return subscribeToFirestoreDoc(docPath, {
+            onData: (contactInboxData) => {
+                // contactInboxData 包含: latest_event_update_time, latest_check_time, last_event_type 等
+                if (typeof onData === 'function') {
+                    onData(contactInboxData);
+                }
+            },
+            onUpdated: onUpdated
+        });
+    },
+
+    // 👑 19. 清除未读红点 (前端对应的完整修正)
     markInboxAsRead: async (contact_id) => {
         // 确保中间带有 /probes/，与后端的 prefix 保持绝对一致
         return await apiPost(`/contacts/${contact_id}/probes/inbox/read`);
