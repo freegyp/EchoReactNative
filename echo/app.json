@@ -95,7 +95,9 @@
       "@react-native-google-signin/google-signin",
       "expo-web-browser"
     ],
-    "runtimeVersion": "echo-may-refactor",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "updates": {
       "url": "https://u.expo.dev/35609626-8959-4709-8743-04ee01d00e42"
     }

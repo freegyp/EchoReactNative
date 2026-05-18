@@ -57,37 +57,78 @@ export const ContactsAPI = {
 
     // 👑 8. 凭证提取并销毁 (阅后即焚)
     claimImpression: async (contact_id, task_id) => {
-        // GET 请求通常把参数放在 URL 里
         return await apiGet(`/contacts/${contact_id}/impressions/claim/${task_id}`);
     },
 
     // 👑 9. 最终确认提交入库
     commitImpression: async (contact_id, payload) => {
-        // payload 就是那个包含 encrypted_impression_payload 和 updated_perspective_snapshot 的大对象
         return await apiPost(`/contacts/${contact_id}/impressions/commit`, payload);
     },
 
     // ==========================================
-    // 👑 Phantom Probes (幽灵试探) 相关的 API
+    // 👑 V2 Session Stream (非对称时间线)
     // ==========================================
 
-    // 👑 10. 提交试探意图生成草案 (推入队列，获得 task_id)
-    draftProbe: async (contact_id, payload) => {
-        // payload 包含: category, camouflage_mode, raw_tension, 以及 Premium 专用的 directive 和 previous_tactics
-        return await apiPost(`/contacts/${contact_id}/probes/draft`, payload);
+    // 👑 10. 获取专属时间线 (支持时间戳游标分页)
+    getTimeline: async (contact_id, limit = 20, cursor = null) => {
+        let url = `/contacts/${contact_id}/probes/timeline?limit=${limit}`;
+        if (cursor) {
+            url += `&cursor=${cursor}`;
+        }
+        return await apiGet(url);
     },
 
-    // 👑 11. 提取试探草案结果并销毁 (阅后即焚，获得分析报告与战术选项 A/B)
-    claimProbeDraft: async (contact_id, task_id) => {
-        return await apiGet(`/contacts/${contact_id}/probes/draft/${task_id}`);
+    // ==========================================
+    // 👑 Direct Message (实名直球与安检)
+    // ==========================================
+
+    // 👑 11. 发起直球 (触发安检)
+    initiateDirectMessage: async (contact_id, raw_text) => {
+        return await apiPost(`/contacts/${contact_id}/probes/direct/initiate`, {
+            raw_text: raw_text
+        });
+    },
+
+    // 👑 12. 获取拦截警告详情
+    fetchDMEvaluation: async (contact_id, dm_request_id) => {
+        return await apiGet(`/contacts/${contact_id}/probes/direct/${dm_request_id}/evaluation`);
+    },
+
+    // 👑 13. 确认发送或取消 (Proceed or Cancel)
+    confirmDM: async (contact_id, dm_request_id, decision) => {
+        // decision: "proceed" | "cancel"
+        return await apiPost(`/contacts/${contact_id}/probes/direct/${dm_request_id}/confirm`, {
+            decision: decision
+        });
+    },
+
+    // ==========================================
+    // 👑 V2 Phantom Probes (神谕告解与匿名试探)
+    // ==========================================
+
+    // 👑 14. [V2] 提交试探意图生成草案 (推入队列，获得 task_id)
+    draftProbeV2: async (contact_id, payload) => {
+        // payload 包含: raw_tension, directive(可选), previous_tactics(可选), previous_analysis(可选)
+        return await apiPost(`/contacts/${contact_id}/probes/v2/draft`, payload);
+    },
+
+    // 👑 15. [V2] 提取草案结果并销毁 (阅后即焚，获得 inferred_category 与战术选项)
+    claimProbeDraftV2: async (contact_id, task_id) => {
+        return await apiGet(`/contacts/${contact_id}/probes/v2/draft/${task_id}`);
     },
     
-    // (预留) 👑 12. 正式部署幽灵雷达 (Execute Probe)
-    deployProbe: async (contact_id, payload) => {
-        return await apiPost(`/contacts/${contact_id}/probes`, payload);
+    // 👑 16. [V2] 正式发牌部署 (Execute Probe)
+    deployProbeV2: async (contact_id, draft_task_id, selected_tactic_id) => {
+        return await apiPost(`/contacts/${contact_id}/probes/v2/deploy`, {
+            draft_task_id: draft_task_id,
+            selected_tactic_id: selected_tactic_id
+        });
     },
 
-    // 👑 13. 获取针对某个联系人已部署的试探列表 (支持翻页)
+    // ==========================================
+    // 👑 V1 遗留接口 (兼容老代码，后续视情况废弃)
+    // ==========================================
+
     listProbes: async (contact_id, limit = 20, last_doc_id = null) => {
         let url = `/contacts/${contact_id}/probes?limit=${limit}`;
         if (last_doc_id) {
@@ -96,16 +137,6 @@ export const ContactsAPI = {
         return await apiGet(url);
     },
 
-    // 👑 14. (可选) 获取当前用户全局的所有活跃试探 (用于类似 "My Active Probes" 面板)
-    listAllActiveProbes: async (limit = 20, last_doc_id = null) => {
-        let url = `/probes/active?limit=${limit}`;
-        if (last_doc_id) {
-            url += `&last_doc_id=${last_doc_id}`;
-        }
-        return await apiGet(url);
-    },
-
-    // 👑 15. 提交发起者决策 (揭盲或继续潜伏)
     submitInitiatorDecision: async (contact_id, probe_id, decision) => {
         return await apiPost(
             `/contacts/${contact_id}/probes/${probe_id}/unmask_decision`, 
@@ -113,11 +144,42 @@ export const ContactsAPI = {
         );
     },
 
-    // 👑 16. 提交目标决策 (同意或拒绝揭盲)
     submitTargetVerdict: async (contact_id, probe_id, payload) => {
         return await apiPost(
             `/contacts/${contact_id}/probes/${probe_id}/verdict`, 
             payload
         );
+    },
+
+    // ==========================================
+    // 👑 收件箱与红点监听 (Inbox & Notification)
+    // ==========================================
+
+    // 👑 17. 监听全局收件箱 (挂载在全局状态或消息列表首页)
+    subscribeToInbox: (userId, { onData, onUpdated }) => {
+        // 路径：Profiles/{userId}/inbox
+        const inboxPath = `Profiles/${userId}/inbox`;
+        
+        // 直接复用你封装好的集合监听器
+        return subscribeToFirestoreCollection(inboxPath, {
+            onData: (inboxItems) => {
+                // 💡 前端业务提示：
+                // 收到 inboxItems 数组后，前端可以算出总的未读数 (Total Unread)
+                // const unreadCount = inboxItems.filter(
+                //     item => item.latest_event_update_time > (item.latest_check_time || 0)
+                // ).length;
+                
+                if (typeof onData === 'function') {
+                    onData(inboxItems);
+                }
+            },
+            onUpdated: onUpdated
+        });
+    },
+
+    // 👑 18. 清除未读红点 (前端对应的完整修正)
+    markInboxAsRead: async (contact_id) => {
+        // 确保中间带有 /probes/，与后端的 prefix 保持绝对一致
+        return await apiPost(`/contacts/${contact_id}/probes/inbox/read`);
     },
 };

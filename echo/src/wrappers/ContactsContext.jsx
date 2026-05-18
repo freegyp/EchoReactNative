@@ -23,7 +23,10 @@ export const ContactsContextProvider = (props) => {
     const [hasMoreMatched, setHasMoreMatched] = useState(true);
     const [isLoadingMatched, setIsLoadingMatched] = useState(false);
 
-    
+    // 👑 新增：全局收件箱状态
+    const [inboxItems, setInboxItems] = useState([]);
+    const [totalUnread, setTotalUnread] = useState(0);
+
     const fetchPendingSparks = useCallback(async () => {
         if (!firebaseUser) return;
         try {
@@ -52,21 +55,52 @@ export const ContactsContextProvider = (props) => {
         } finally {
             setIsLoadingMatched(false);
         }
-    }, [firebaseUser]);
+    }, [firebaseUser, hasMoreMatched, isLoadingMatched, matchedCursor]);
 
-
+    // 👑 基础数据的拉取 (只跑一次)
     useEffect(() => {
         if (firebaseUser) {
             fetchPendingSparks();
             fetchMatchedConnections(false);
         }
-    }, [firebaseUser]);
+    }, [firebaseUser, fetchPendingSparks, fetchMatchedConnections]);
     
+    // 👑 新增：收件箱实时监听 (WebSocket / onSnapshot)
+    useEffect(() => {
+        let unsubscribe = null;
+
+        if (firebaseUser?.uid) {
+            // 开启 Firestore 全局监听
+            unsubscribe = ContactsAPI.subscribeToInbox(firebaseUser.uid, {
+                onData: (items) => {
+                    setInboxItems(items);
+                    
+                    // 实时计算总的未读消息数
+                    const unreadCount = items.filter(
+                        item => item.latest_event_update_time > (item.latest_check_time || 0)
+                    ).length;
+                    
+                    setTotalUnread(unreadCount);
+                }
+            });
+        } else {
+            // 用户登出时清空状态
+            setInboxItems([]);
+            setTotalUnread(0);
+        }
+
+        // 组件卸载或用户切换时，务必销毁监听器，防止内存泄漏和幽灵计费
+        return () => {
+            if (unsubscribe) {
+                unsubscribe();
+            }
+        };
+    }, [firebaseUser]);
+
     const acceptContact = useCallback(async (target_uid) => {
         if (!firebaseUser) return;
         try {
             await ContactsAPI.acceptContact(target_uid);
-            // 接受成功后，同时刷新两端的数据
             fetchPendingSparks();
             fetchMatchedConnections(false);
         } catch (error) {
@@ -78,7 +112,7 @@ export const ContactsContextProvider = (props) => {
         if (!firebaseUser) return;
         try {
             await ContactsAPI.createSeekSpark(target_uid, wingman_intro, ui_payload);
-            fetchPendingSparks(); // 发送完毕后刷新 pending_sent 列表
+            fetchPendingSparks();
         } catch (error) {
             Alert.alert("Error", "Failed to send spark.");
         }
@@ -88,15 +122,13 @@ export const ContactsContextProvider = (props) => {
         if (!firebaseUser) return;
         try {
             await ContactsAPI.createDirectSpark(target_uid, custom_intro);
-            fetchPendingSparks(); // 直加完毕也刷新
+            fetchPendingSparks(); 
         } catch (error) {
             Alert.alert("Error", "Failed to add connection.");
-            throw error; // 抛出异常让 UI 层处理（比如关闭 loading）
+            throw error; 
         }
     }, [firebaseUser, fetchPendingSparks]);
 
-    // 👑 优雅后向兼容：缝合一个旧格式的 contacts 对象
-    // 这样你的 ConnectionsScreen 不用改任何代码，依然能用 contacts.pending_sent 读到数据
     const legacyContactsShape = useMemo(() => ({
         pending_sent: pendingContacts.pending_sent,
         pending_received: pendingContacts.pending_received,
@@ -106,7 +138,7 @@ export const ContactsContextProvider = (props) => {
     const contextValue = useMemo(() => ({
         // 兼容旧 UI
         contacts: legacyContactsShape, 
-        listContacts: fetchPendingSparks, // 临时指向 pending，以免旧代码调用报错
+        listContacts: fetchPendingSparks, 
         
         // 新数据与翻页状态
         fetchPendingSparks,
@@ -114,13 +146,18 @@ export const ContactsContextProvider = (props) => {
         hasMoreMatched,
         isLoadingMatched,
         
+        // 👑 暴露收件箱状态供全局使用
+        inboxItems,
+        totalUnread,
+        
         // 交互动作
         acceptContact, 
         createSeekSpark, 
         createDirectSpark,
     }), [
         legacyContactsShape, fetchPendingSparks, fetchMatchedConnections, 
-        hasMoreMatched, isLoadingMatched, acceptContact, createSeekSpark, createDirectSpark
+        hasMoreMatched, isLoadingMatched, inboxItems, totalUnread,
+        acceptContact, createSeekSpark, createDirectSpark
     ]);
 
     return (
