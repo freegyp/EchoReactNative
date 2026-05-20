@@ -17,7 +17,7 @@
       "echo"
     ],
     "ios": {
-      "buildNumber": "25",
+      "buildNumber": "27",
       "supportsTablet": true,
       "bundleIdentifier": "com.Pepster.echo",
       "googleServicesFile": "./GoogleService-Info.plist",

@@ -219,11 +219,17 @@ export const RegistrationScreen = () => {
       return true; // 👑 运行到这里说明全部成功
       
     } catch (error) {
+      // 👑 尝试提取后端 FastAPI 抛出的 specific detail
+      // 兼容 Axios 结构 (error.response.data.detail) 或自定义 Fetch 抛出的错误结构
+      const backendMessage = error.response?.data?.detail || error.detail || error.message;
+
       // 👑 拦截 Handle 被占用的 409 报错
-      if (error.message && error.message.includes("409")) {
-        Alert.alert("Echo ID Taken", `The handle @${formData.handle} is already in use. Please choose another one.`);
+      if (error.response?.status === 409 || (error.message && error.message.includes("409"))) {
+        // 使用后端传来的确切提示词，如果没有则 fallback 到默认提示
+        Alert.alert("Echo ID Taken", backendMessage || `The handle @${formData.handle} is already in use.`);
       } else {
-        Alert.alert("Registration Error", "Something went wrong while sealing your identity. Please try again.");
+        // 其他 500 或网络错误
+        Alert.alert("Registration Error", backendMessage || "Something went wrong while sealing your identity. Please try again.");
       }
       return false; // 👑 返回失败状态
     }
