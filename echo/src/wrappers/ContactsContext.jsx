@@ -63,7 +63,7 @@ export const ContactsContextProvider = (props) => {
             fetchPendingSparks();
             fetchMatchedConnections(false);
         }
-    }, [firebaseUser, fetchPendingSparks, fetchMatchedConnections]);
+    }, [firebaseUser,]);
     
     // 👑 新增：收件箱实时监听 (WebSocket / onSnapshot)
     useEffect(() => {

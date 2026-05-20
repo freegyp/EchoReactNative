@@ -125,25 +125,6 @@ export const ContactsAPI = {
         });
     },
 
-    // ==========================================
-    // 👑 V1 遗留接口 (兼容老代码，后续视情况废弃)
-    // ==========================================
-
-    listProbes: async (contact_id, limit = 20, last_doc_id = null) => {
-        let url = `/contacts/${contact_id}/probes?limit=${limit}`;
-        if (last_doc_id) {
-            url += `&last_doc_id=${last_doc_id}`;
-        }
-        return await apiGet(url);
-    },
-
-    submitInitiatorDecision: async (contact_id, probe_id, decision) => {
-        return await apiPost(
-            `/contacts/${contact_id}/probes/${probe_id}/unmask_decision`, 
-            { decision: decision }
-        );
-    },
-
     submitTargetVerdict: async (contact_id, probe_id, payload) => {
         return await apiPost(
             `/contacts/${contact_id}/probes/${probe_id}/verdict`, 

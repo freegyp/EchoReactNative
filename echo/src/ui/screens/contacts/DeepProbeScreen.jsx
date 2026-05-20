@@ -5,9 +5,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
-  ArrowLeft, Flame, Briefcase, Users, ScanFace, Mic,
-  Compass, Send, AlertTriangle, Fingerprint, CheckCircle2,
-  Shield, UserCircle, Crown, Zap, RefreshCw, Unlock,
+  ArrowLeft, Mic, Compass, Send, AlertTriangle, Fingerprint, 
+  CheckCircle2, Crown, Zap, RefreshCw, MessageCircle
 } from 'lucide-react-native';
 import Animated, { 
   FadeIn, FadeInDown, FadeOut, useSharedValue, 
@@ -15,11 +14,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useNavigation, useRoute } from '@react-navigation/native';
 
-// 👑 新增：引入必要的 API 和 Context
+// 👑 引入 V2 的 API 和 Context
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
 import { useSignalsContext } from '@/wrappers/SignalsContext';
 import { useVoiceContext } from '@/wrappers/VoiceContext';
-import { ContactsAPI } from '@/api/Contacts';
+import { ContactsAPI } from '@/api';
 import { THEME } from '@/constants';
 
 const styles = StyleSheet.create({
@@ -31,29 +30,12 @@ const styles = StyleSheet.create({
   iconBtn: { padding: 8, borderRadius: 20, backgroundColor: THEME.colors.bg_card, borderWidth: 1, borderColor: THEME.colors.border },
   headerTitle: { fontSize: 16, fontWeight: 'bold', color: THEME.colors.text_primary, letterSpacing: 1, textTransform: 'uppercase' },
   
-  scrollContent: { paddingHorizontal: 24, paddingTop: 64, paddingBottom: Platform.OS === 'ios' ? 40 : 24 },
+  scrollContent: { paddingHorizontal: 24, paddingTop: 40, paddingBottom: Platform.OS === 'ios' ? 40 : 24 },
 
   title: { fontSize: 28, fontWeight: '900', color: THEME.colors.text_primary, marginBottom: 12, lineHeight: 34 },
   subtitle: { fontSize: 15, color: THEME.colors.text_secondary, marginBottom: 32, lineHeight: 22 },
 
-  catTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  catSectionTitle: { fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_disabled, textTransform: 'uppercase', letterSpacing: 1.5 },
-  
-  catCard: { flexDirection: 'row', alignItems: 'center', padding: 20, backgroundColor: '#fff', borderRadius: 24, borderWidth: 1, borderColor: THEME.colors.border, marginBottom: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.02, shadowRadius: 8, elevation: 2 },
-  catIconBox: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
-  catTextContent: { flex: 1 },
-  catName: { fontSize: 16, fontWeight: 'bold', color: THEME.colors.text_primary, marginBottom: 4 },
-  catDesc: { fontSize: 13, color: THEME.colors.text_secondary, lineHeight: 18 },
-
-  camouflageSection: { marginBottom: 24 },
-  segmentedControl: { flexDirection: 'row', backgroundColor: '#f1f5f9', borderRadius: 16, padding: 4 },
-  segmentBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 12 },
-  segmentBtnActive: { backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2 },
-  segmentText: { fontSize: 14, fontWeight: '600', color: THEME.colors.text_disabled },
-  segmentTextActive: { color: THEME.colors.text_primary },
-  camouflageHint: { fontSize: 12, color: THEME.colors.text_secondary, marginTop: 8, fontStyle: 'italic', paddingHorizontal: 4 },
-
-  inputArea: { backgroundColor: '#fff', borderRadius: 24, padding: 20, borderWidth: 1, borderColor: THEME.colors.border, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.03, shadowRadius: 8, elevation: 2, marginBottom: 24, minHeight: 200 },
+  inputArea: { backgroundColor: '#fff', borderRadius: 24, padding: 20, borderWidth: 1, borderColor: THEME.colors.border, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.03, shadowRadius: 8, elevation: 2, marginBottom: 24, minHeight: 220 },
   textInput: { flex: 1, fontSize: 16, color: THEME.colors.text_primary, lineHeight: 24, textAlignVertical: 'top' },
   inputToolbar: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingTop: 16, borderTopWidth: 1, borderTopColor: '#f5f5f4' },
   submitBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: THEME.colors.bg_contrast, alignItems: 'center', justifyContent: 'center' },
@@ -71,7 +53,7 @@ const styles = StyleSheet.create({
   tacticCardActive: { borderColor: THEME.colors.accent, backgroundColor: '#f5f3ff' },
   tacticHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   tacticLabel: { fontSize: 12, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1 },
-  tacticText: { fontSize: 14, color: THEME.colors.text_secondary, lineHeight: 22 },
+  tacticText: { fontSize: 15, color: THEME.colors.text_primary, lineHeight: 22, fontWeight: '500' },
 
   directiveContainer: { marginTop: 12, marginBottom: 24, padding: 16, backgroundColor: '#fefce8', borderRadius: 16, borderWidth: 1, borderColor: '#fef08a' },
   directiveHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
@@ -98,22 +80,12 @@ const styles = StyleSheet.create({
   upsellText: { fontSize: 15, color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 24, marginBottom: 32 },
 });
 
-const CATEGORIES = [
-  { id: 'attraction', name: 'Hormones & Attraction', desc: 'Unspoken tension, romantic boundaries, or physical attraction.', icon: Flame, color: '#ec4899', bg: '#fdf2f8' },
-  { id: 'professional', name: 'Professional & Academic', desc: 'Startup equity, credit sharing, or career alliances.', icon: Briefcase, color: '#3b82f6', bg: '#eff6ff' },
-  { id: 'social', name: 'Social & Allegiance', desc: 'In-group dynamics, trust tests, or social currency.', icon: Users, color: '#10b981', bg: '#ecfdf5' },
-];
-
-const ALT_CATEGORY = { id: 'repair', name: 'Conflict & Truth Mirror', desc: 'Repairing a rift or addressing the elephant in the room.', icon: ScanFace, color: '#8b5cf6', bg: '#f5f3ff' };
-
 export const DeepProbeScreen = () => {
   const navigation = useNavigation();
   const route = useRoute();
   
-  // 👑 新增：提取 Context
   const { firebaseUser } = useFirebaseAuthContext();
   const { waitForSignal } = useSignalsContext();
-
   const { requestVoiceInput } = useVoiceContext();
   
   const user = route.params?.user || { name: 'Target', id: null };
@@ -121,18 +93,18 @@ export const DeepProbeScreen = () => {
   const [isPremium, setIsPremium] = useState(true);
   const [showUpsell, setShowUpsell] = useState(false);
 
-  // 'category' | 'input' | 'processing' | 'mismatch' | 'audit' | 'submitted'
-  const [step, setStep] = useState('category');
-  const [selectedCat, setSelectedCat] = useState(null);
-  const [camouflage, setCamouflage] = useState('suspects');
-  const [inputText, setInputText] = useState('');
+  // 👑 V2 极简状态流: 'input' | 'processing' | 'mismatch' | 'audit' | 'submitted'
+  const [step, setStep] = useState('input');
   
+  const [inputText, setInputText] = useState('');
+  const [draftTaskId, setDraftTaskId] = useState(null); // 存储供 deploy 使用的提货码
   const [parsedData, setParsedData] = useState(null);
   const [selectedTactic, setSelectedTactic] = useState(null);
 
   const [directiveText, setDirectiveText] = useState('');
   const [isRegenerating, setIsRegenerating] = useState(false);
 
+  // 呼吸灯动画
   const pulseOpacity = useSharedValue(1);
   useEffect(() => {
     if (step === 'processing' || isRegenerating) {
@@ -146,22 +118,13 @@ export const DeepProbeScreen = () => {
   const handleBack = useCallback(() => {
     Keyboard.dismiss();
     if (showUpsell) { setShowUpsell(false); return; }
-    if (step === 'input') { setStep('category'); setSelectedCat(null); }
+    if (step === 'input') { navigation.goBack(); }
     else if (step === 'audit' || step === 'mismatch') { setStep('input'); setSelectedTactic(null); setDirectiveText(''); }
-    else navigation.goBack();
+    else navigation.goBack(); // submitted 状态下直接返回
   }, [step, navigation, showUpsell]);
 
-  const handleSelectCategory = useCallback((cat) => {
-    setSelectedCat(cat);
-    if (cat.id === 'repair') {
-      setCamouflage('phantom');
-    } else {
-      setCamouflage('suspects');
-    }
-    setStep('input');
-  }, []);
 
-  // 👑 真实接口联调：初次提交生成草图
+  // 👑 V2: 提交倾诉，生成神谕草案
   const submitProbe = useCallback(async () => {
     if (!inputText.trim() || !firebaseUser || !user.id) return;
     Keyboard.dismiss();
@@ -169,50 +132,49 @@ export const DeepProbeScreen = () => {
 
     try {
       const contactId = user.id;
-      const payload = {
-        category: selectedCat.id,
-        camouflage_mode: camouflage,
-        raw_tension: inputText
-      };
+      // V2 payload 极简，AI 自动判定一切
+      const payload = { raw_tension: inputText };
 
-      // 1. 发送明文，获取 Task ID
-      const draftRes = await ContactsAPI.draftProbe(contactId, payload);
+      // 1. 发送异步请求
+      const draftRes = await ContactsAPI.draftProbeV2(contactId, payload);
       const taskId = draftRes.task_id;
+      setDraftTaskId(taskId); // 保存 ID 用于最终发牌
 
-      // 2. 挂起监听，等待 RTDB 风铃
+      // 2. 挂起监听 V2 风铃
       waitForSignal(taskId, async (signalPayload, eventType) => {
-        if (eventType === "probe_draft_ready") {
-          try {
-            // 3. 提取阅后即焚数据
-            const claimRes = await ContactsAPI.claimProbeDraft(contactId, taskId);
-            
-            if (claimRes.status === 'reject') {
-              setParsedData(claimRes);
-              setStep('mismatch');
-            } else {
-              setParsedData(claimRes);
-              setStep('audit');
+        if (eventType === "v2_probe_draft_ready") {
+          // 👑 引入 150ms 优雅缓冲，给后端的分布式 Firestore 写入多一丁点扩散时间，防止 404 Race Condition
+          setTimeout(async () => {
+            try {
+              // 3. 去保险箱安全提货（只读不删）
+              const claimRes = await ContactsAPI.claimProbeDraftV2(contactId, taskId);
+              
+              if (claimRes.status === 'reject') {
+                setParsedData(claimRes);
+                setStep('mismatch');
+              } else {
+                setParsedData(claimRes);
+                setStep('audit');
+              }
+            } catch (error) {
+              Alert.alert("Oracle Error", "Failed to retrieve the draft. It may have faded.");
+              setStep('input');
             }
-          } catch (claimError) {
-            console.error("提取草稿失败:", claimError);
-            Alert.alert("Oracle Error", "Failed to retrieve the draft. It may have faded.");
-            setStep('input');
-          }
+          }, 150);
         } 
-        else if (eventType === "probe_draft_error") {
+        else if (eventType === "v2_probe_draft_error") {
           Alert.alert("Interference", signalPayload.message || "Oracle interference detected. Please try adjusting your knot.");
           setStep('input');
         }
       });
 
     } catch (error) {
-      console.error("提交试探失败:", error);
       Alert.alert("Sync Failed", error.message);
       setStep('input');
     }
-  }, [firebaseUser, user, inputText, selectedCat, camouflage, waitForSignal]);
+  }, [firebaseUser, user, inputText, waitForSignal]);
 
-  // 👑 真实接口联调：使用指令强制 Regenerate
+  // 👑 V2: 携带过往上下文重新生成
   const handleRegenerate = useCallback(async () => {
     if (!directiveText.trim() || !firebaseUser || !user.id) return;
     Keyboard.dismiss();
@@ -222,35 +184,38 @@ export const DeepProbeScreen = () => {
     try {
       const contactId = user.id;
       const payload = {
-        category: selectedCat.id,
-        camouflage_mode: camouflage,
         raw_tension: inputText,
-        // Premium 专属参数
         directive: directiveText,
-        previous_tactics: parsedData?.tactics || []
+        previous_tactics: parsedData?.tactics || [],
+        previous_analysis: parsedData?.analysis
       };
 
-      const draftRes = await ContactsAPI.draftProbe(contactId, payload);
+      const draftRes = await ContactsAPI.draftProbeV2(contactId, payload);
       const taskId = draftRes.task_id;
+      setDraftTaskId(taskId); // 更新提货码
 
       waitForSignal(taskId, async (signalPayload, eventType) => {
-        setIsRegenerating(false);
-        setDirectiveText(''); // 执行完清空输入框
-
-        if (eventType === "probe_draft_ready") {
-          try {
-            const claimRes = await ContactsAPI.claimProbeDraft(contactId, taskId);
-            
-            if (claimRes.status === 'reject') {
-              Alert.alert("Oracle Refusal", claimRes.reject_reason || "Invalid tactical directive.");
-            } else {
-              // 更新数据，UI 自动无缝渲染新的战术选项
-              setParsedData(claimRes);
+        if (eventType === "v2_probe_draft_ready") {
+          // 👑 重新生成同样引入 150ms 优雅防抖缓冲，彻底降服延迟竞态
+          setTimeout(async () => {
+            try {
+              const claimRes = await ContactsAPI.claimProbeDraftV2(contactId, taskId);
+              setIsRegenerating(false);
+              setDirectiveText(''); 
+              
+              if (claimRes.status === 'reject') {
+                Alert.alert("Oracle Refusal", claimRes.reject_reason || "Invalid tactical directive.");
+              } else {
+                setParsedData(claimRes);
+              }
+            } catch (error) {
+              setIsRegenerating(false);
+              Alert.alert("Oracle Error", "Failed to retrieve the regenerated tactics.");
             }
-          } catch (error) {
-            Alert.alert("Oracle Error", "Failed to retrieve the regenerated tactics.");
-          }
-        } else if (eventType === "probe_draft_error") {
+          }, 150);
+        } else if (eventType === "v2_probe_draft_error") {
+          setIsRegenerating(false);
+          setDirectiveText(''); 
           Alert.alert("Interference", signalPayload.message || "Oracle interference detected.");
         }
       });
@@ -259,39 +224,25 @@ export const DeepProbeScreen = () => {
       setIsRegenerating(false);
       Alert.alert("Regeneration Failed", error.message);
     }
-  }, [firebaseUser, user, inputText, selectedCat, camouflage, directiveText, parsedData, waitForSignal]);
+  }, [firebaseUser, user, inputText, directiveText, parsedData, waitForSignal]);
 
-  // 👑 真实接口联调：最终入库部署雷达
+  // 👑 V2: 拍板！正式部署雷达到非对称时间线
   const confirmFinalSubmit = async () => {
-    if (!selectedTactic || !firebaseUser || !user.id) return;
+    if (!selectedTactic || !draftTaskId || !firebaseUser || !user.id) return;
     setStep('processing');
     
     try {
-      const contactId = user.id;
-      // 找出用户选中的完整战术对象
-      const tacticObj = parsedData.tactics.find(t => t.id === selectedTactic);
+      // API 请求：只需要联系人 ID、提货码 和 选中的 Tactic ID 
+      await ContactsAPI.deployProbeV2(user.id, draftTaskId, selectedTactic);
       
-      const payload = {
-        category: selectedCat.id,
-        camouflage_mode: camouflage,
-        raw_tension: inputText,
-        // 👑 补上这个缺失的必填字段！
-        probe_title: parsedData.probe_title || "Unknown Knot", 
-        analysis: parsedData.analysis,
-        tracking_signals: parsedData.tracking_signals,
-        selected_tactic: tacticObj
-      };
-      
-      await ContactsAPI.deployProbe(contactId, payload);
-      
-      // 部署成功进入最后环节
+      // 不阻塞等待结果，发牌动作瞬间返回并提示成功
       setStep('submitted');
     } catch (error) {
-      console.error("部署雷达失败:", error);
       Alert.alert("Deployment Failed", error.message);
       setStep('audit');
     }
   };
+
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -301,104 +252,48 @@ export const DeepProbeScreen = () => {
         <TouchableOpacity style={styles.iconBtn} onPress={handleBack} disabled={step === 'processing' || isRegenerating}>
           <ArrowLeft size={20} color={THEME.colors.text_primary} />
         </TouchableOpacity>
-        {step !== 'category' && <Text style={styles.headerTitle}>Deep Probe</Text>}
+        <Text style={styles.headerTitle}>Anonymous Probe</Text>
         <View style={{ width: 38 }} />
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         
-        {/* ================= 1. CATEGORY SELECTION ================= */}
-        {step === 'category' && (
+        {/* ================= 1. INPUT (完全接管起点) ================= */}
+        {step === 'input' && (
           <Animated.View entering={FadeInDown} exiting={FadeOut}>
-            <Text style={styles.title}>Define the Knot.</Text>
-            <Text style={styles.subtitle}>Select the dimension of the unspoken frequency you want to probe with {user.name}.</Text>
-
-            <View style={styles.catTitleRow}><Text style={styles.catSectionTitle}>Standard Vectors</Text></View>
-            {CATEGORIES.map((cat) => (
-              <TouchableOpacity key={cat.id} style={styles.catCard} activeOpacity={0.7} onPress={() => handleSelectCategory(cat)}>
-                <View style={[styles.catIconBox, { backgroundColor: cat.bg }]}><cat.icon size={24} color={cat.color} /></View>
-                <View style={styles.catTextContent}>
-                  <Text style={styles.catName}>{cat.name}</Text>
-                  <Text style={styles.catDesc}>{cat.desc}</Text>
-                </View>
-              </TouchableOpacity>
-            ))}
-
-            <View style={[styles.catTitleRow, { marginTop: 16 }]}><Text style={styles.catSectionTitle}>Alternative Vector</Text></View>
-            <TouchableOpacity style={styles.catCard} activeOpacity={0.7} onPress={() => handleSelectCategory(ALT_CATEGORY)}>
-              <View style={[styles.catIconBox, { backgroundColor: ALT_CATEGORY.bg }]}><ALT_CATEGORY.icon size={24} color={ALT_CATEGORY.color} /></View>
-              <View style={styles.catTextContent}>
-                <Text style={styles.catName}>{ALT_CATEGORY.name}</Text>
-                <Text style={styles.catDesc}>{ALT_CATEGORY.desc}</Text>
-              </View>
-            </TouchableOpacity>
-          </Animated.View>
-        )}
-
-        {/* ================= 2. INPUT ================= */}
-        {step === 'input' && selectedCat && (
-          <Animated.View entering={FadeInDown} exiting={FadeOut}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 24 }}>
-               <selectedCat.icon size={20} color={selectedCat.color} />
-               <Text style={[styles.catSectionTitle, { color: selectedCat.color }]}>{selectedCat.name}</Text>
-            </View>
-
-            {selectedCat.id !== 'repair' && (
-              <View style={styles.camouflageSection}>
-                <View style={styles.catTitleRow}><Shield size={14} color={THEME.colors.text_disabled}/><Text style={styles.catSectionTitle}>Camouflage Protocol</Text></View>
-                <View style={styles.segmentedControl}>
-                  <TouchableOpacity style={[styles.segmentBtn, camouflage === 'suspects' && styles.segmentBtnActive]} onPress={() => setCamouflage('suspects')}>
-                    <Users size={16} color={camouflage === 'suspects' ? THEME.colors.text_primary : THEME.colors.text_disabled}/>
-                    <Text style={[styles.segmentText, camouflage === 'suspects' && styles.segmentTextActive]}>Mutual Suspects</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={[styles.segmentBtn, camouflage === 'phantom' && styles.segmentBtnActive]} onPress={() => setCamouflage('phantom')}>
-                    <UserCircle size={16} color={camouflage === 'phantom' ? THEME.colors.text_primary : THEME.colors.text_disabled}/>
-                    <Text style={[styles.segmentText, camouflage === 'phantom' && styles.segmentTextActive]}>The Phantom</Text>
-                  </TouchableOpacity>
-                </View>
-                <Text style={styles.camouflageHint}>
-                  {camouflage === 'suspects' ? "Echo will mask your identity among 3-4 mutual connections." : "Echo will frame this as a general hypothetical scenario."}
-                </Text>
-              </View>
-            )}
-
             <Text style={styles.title}>What's the tension?</Text>
-            <Text style={styles.subtitle}>Describe the exact uncertainty or knot you want Echo to decode. Be as raw as needed.</Text>
+            <Text style={styles.subtitle}>Describe the exact uncertainty you want Echo to decode. The Oracle will generate a completely anonymous hypothetical scenario for {user.name} to answer.</Text>
 
             <View style={styles.inputArea}>
               <TextInput
                 style={styles.textInput} 
-                placeholder="E.g., I'm not sure if..." 
+                placeholder="E.g., They didn't reply to my message yesterday, did I say something wrong?" 
                 placeholderTextColor={THEME.colors.text_disabled}
                 multiline 
                 autoFocus 
                 value={inputText} 
                 onChangeText={setInputText}
               />
-              {/* 👑 免责声明与防刷额度 */}
-                <View style={{ marginTop: 12, paddingHorizontal: 4, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <Text style={{ flex: 1, fontSize: 11, color: THEME.colors.text_disabled, lineHeight: 16 }}>
-                        * Identifiers will be cryptographically stripped. The extracted topology may enter the public Resonance Pool.
-                    </Text>
-                    <View style={{ marginLeft: 16, alignItems: 'flex-end' }}>
-                        <Text style={{ fontSize: 11, fontWeight: 'bold', color: THEME.colors.accent, textTransform: 'uppercase' }}>
-                            Calibrations
-                        </Text>
-                        <Text style={{ fontSize: 12, color: THEME.colors.text_secondary, fontVariant: ['tabular-nums'] }}>2 / 3</Text>
-                    </View>
-                </View>
+              
+              <View style={{ marginTop: 12, paddingHorizontal: 4, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <Text style={{ flex: 1, fontSize: 11, color: THEME.colors.text_disabled, lineHeight: 16 }}>
+                      * Identifiers will be cryptographically stripped.
+                  </Text>
+                  <View style={{ marginLeft: 16, alignItems: 'flex-end' }}>
+                      <Text style={{ fontSize: 11, fontWeight: 'bold', color: THEME.colors.accent, textTransform: 'uppercase' }}>
+                          Calibrations
+                      </Text>
+                      <Text style={{ fontSize: 12, color: THEME.colors.text_secondary, fontVariant: ['tabular-nums'] }}>2 / 3</Text>
+                  </View>
+              </View>
                 
               <View style={[styles.inputToolbar, { justifyContent: 'space-between' }]}>
-                {/* 👑 新增：语音唤起按钮，极度契合倾诉场景 */}
                 <TouchableOpacity 
                   style={{ padding: 12, backgroundColor: '#f3f4f6', borderRadius: 24 }}
                   onPress={() => {
-                    Keyboard.dismiss(); // 强制收起键盘
+                    Keyboard.dismiss(); 
                     setTimeout(() => {
-                      requestVoiceInput((text) => {
-                        // 智能文本追加
-                        setInputText(prev => prev ? `${prev} ${text}` : text);
-                      });
+                      requestVoiceInput((text) => setInputText(prev => prev ? `${prev} ${text}` : text));
                     }, 100);
                   }}
                 >
@@ -413,7 +308,7 @@ export const DeepProbeScreen = () => {
           </Animated.View>
         )}
 
-        {/* ================= 3. PROCESSING ================= */}
+        {/* ================= 2. PROCESSING ================= */}
         {step === 'processing' && (
           <Animated.View style={styles.centerContainer} entering={FadeIn} exiting={FadeOut}>
             <Animated.View style={animatedPulse}><Compass size={64} color={THEME.colors.accent} /></Animated.View>
@@ -421,7 +316,7 @@ export const DeepProbeScreen = () => {
           </Animated.View>
         )}
 
-        {/* ================= 4. MISMATCH WARNING ================= */}
+        {/* ================= 3. MISMATCH WARNING ================= */}
         {step === 'mismatch' && parsedData && (
           <Animated.View entering={FadeInDown} exiting={FadeOut}>
             <View style={[styles.cardBox, { borderColor: '#fde68a', backgroundColor: '#fffbeb' }]}>
@@ -429,32 +324,32 @@ export const DeepProbeScreen = () => {
                 <AlertTriangle size={24} color="#f59e0b" />
                 <Text style={[styles.cardTitle, { color: '#b45309' }]}>Signal Intercepted</Text>
               </View>
-              {/* 👑 修正了这里的字段名，匹配后端的 reject_reason */}
               <Text style={[styles.cardText, { color: '#92400e' }]}>{parsedData.reject_reason || "Unable to extract a valid knot."}</Text>
             </View>
-            <Text style={styles.subtitle}>To proceed safely, please modify your input or change the target vector category.</Text>
+            <Text style={styles.subtitle}>To proceed safely, please modify your input.</Text>
             
             <View style={styles.actionRow}>
-              <TouchableOpacity style={styles.btnSecondary} onPress={() => setStep('input')}><Text style={styles.btnSecondaryText}>Edit Text</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.btnPrimary} onPress={() => { setStep('category'); setSelectedCat(null); }}><Text style={styles.btnPrimaryText}>Change Category</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.btnPrimary} onPress={() => setStep('input')}>
+                <Text style={styles.btnPrimaryText}>Edit Text</Text>
+              </TouchableOpacity>
             </View>
           </Animated.View>
         )}
 
-        {/* ================= 5. ECHO AUDIT & TACTICAL OPTIONS ================= */}
+        {/* ================= 4. ECHO AUDIT & TACTICAL OPTIONS ================= */}
         {step === 'audit' && parsedData && (
           <Animated.View entering={FadeInDown} exiting={FadeOut} style={isRegenerating ? { opacity: 0.5 } : {}}>
             <View style={styles.cardBox}>
               <View style={styles.cardHeaderRow}>
-                <ScanFace size={20} color="#475569" />
+                <Compass size={20} color="#475569" />
                 <Text style={styles.cardTitle}>Oracle's Pre-Audit</Text>
               </View>
               
-              {/* 👑 新增：像档案袋标签一样展示大模型提炼的标题 */}
-              {parsedData.probe_title && (
+              {/* 👑 显示自动推断出的核心话题 */}
+              {(parsedData.probe_title || parsedData.inferred_category) && (
                 <View style={{ backgroundColor: '#e2e8f0', alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, marginBottom: 12 }}>
                   <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    File: {parsedData.probe_title}
+                    File: {parsedData.probe_title || parsedData.inferred_category}
                   </Text>
                 </View>
               )}
@@ -462,15 +357,16 @@ export const DeepProbeScreen = () => {
               <Text style={styles.cardText}>{parsedData.analysis}</Text>
             </View>
 
-            <View style={styles.catTitleRow}><Text style={styles.catSectionTitle}>Select Tactical Approach</Text></View>
+            <View style={{ marginBottom: 12 }}><Text style={{ fontSize: 12, fontWeight: 'bold', color: THEME.colors.text_disabled, textTransform: 'uppercase', letterSpacing: 1.5 }}>Select Camouflaged Question</Text></View>
             
+            {/* 👑 V2 极简：只有无痕伪装的纯文本 */}
             {parsedData.tactics?.map((tactic) => (
               <TouchableOpacity 
                 key={tactic.id} style={[styles.tacticCard, selectedTactic === tactic.id && styles.tacticCardActive]} 
                 activeOpacity={0.7} onPress={() => !isRegenerating && setSelectedTactic(tactic.id)}
               >
                 <View style={styles.tacticHeader}>
-                  <Text style={[styles.tacticLabel, { color: THEME.colors.accent }]}>Option {tactic.id}: {tactic.label}</Text>
+                  <Text style={[styles.tacticLabel, { color: THEME.colors.accent }]}>Option {tactic.id}</Text>
                   {selectedTactic === tactic.id && <CheckCircle2 size={18} color={THEME.colors.accent} />}
                 </View>
                 <Text style={styles.tacticText}>"{tactic.text}"</Text>
@@ -485,13 +381,13 @@ export const DeepProbeScreen = () => {
               
               {!isPremium ? (
                 <TouchableOpacity activeOpacity={0.8} onPress={() => setShowUpsell(true)} style={styles.directiveFakeInput}>
-                  <Text style={styles.directivePlaceholder}>E.g., "Make it sound more casual..."</Text>
+                  <Text style={styles.directivePlaceholder}>E.g., "Make the scenario more abstract..."</Text>
                   <Zap size={18} color="#ca8a04" />
                 </TouchableOpacity>
               ) : (
                 <View style={styles.directiveInputWrapper}>
                   <TextInput 
-                    style={styles.directiveTextInput} placeholder="E.g., Focus specifically on the dinner..."
+                    style={styles.directiveTextInput} placeholder="E.g., Make it sound more casual..."
                     placeholderTextColor="#ca8a04" value={directiveText} onChangeText={setDirectiveText}
                   />
                   <TouchableOpacity style={[styles.regenerateBtn, !directiveText.trim() && { opacity: 0.5 }]} disabled={!directiveText.trim() || isRegenerating} onPress={handleRegenerate}>
@@ -511,24 +407,24 @@ export const DeepProbeScreen = () => {
           </Animated.View>
         )}
 
-        {/* ================= 6. SUBMITTED ================= */}
+        {/* ================= 5. SUBMITTED ================= */}
         {step === 'submitted' && (
           <Animated.View style={styles.centerContainer} entering={FadeIn}>
             <CheckCircle2 size={72} color="#10b981" />
             <Text style={styles.finalTitle}>Probe Deployed</Text>
             
             <Text style={styles.finalText}>
-              The meteorological balloon has been released into the void. Echo will notify you once a resonance is detected.
+              The probe has been placed into your Session Stream. Echo will notify you once a resonance is detected.
             </Text>
 
-            {/* 👑 新增：揭盲预告，给用户极强的控制感预期 */}
-            <View style={{ marginTop: 24, padding: 16, backgroundColor: '#fff1f2', borderRadius: 16, borderWidth: 1, borderColor: '#ffe4e6', width: '85%' }}>
+            {/* 👑 V2 文案适配：结合 Timeline 和 DM 解释接下来的流程 */}
+            <View style={{ marginTop: 24, padding: 16, backgroundColor: '#eff6ff', borderRadius: 16, borderWidth: 1, borderColor: '#bfdbfe', width: '85%' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <Unlock size={16} color="#e11d48" />
-                <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#e11d48', textTransform: 'uppercase' }}>What happens next?</Text>
+                <MessageCircle size={16} color="#3b82f6" />
+                <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2563eb', textTransform: 'uppercase' }}>What happens next?</Text>
               </View>
-              <Text style={{ fontSize: 13, color: '#be123c', lineHeight: 20 }}>
-                When {user.name || 'the target'} answers the anonymous bubble, you will review their response. Only if you feel safe, you may choose to trigger a <Text style={{fontWeight: 'bold'}}>Direct Reveal</Text> to unmask yourself.
+              <Text style={{ fontSize: 13, color: '#1e40af', lineHeight: 20 }}>
+                If {user.name || 'they'} answer this anonymous question, the Oracle's Verdict will appear directly in your Chat Room stream. If you feel comfortable with the result, you can instantly break the mask and follow up with a Direct Message.
               </Text>
             </View>
             

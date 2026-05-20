@@ -12,6 +12,7 @@ import Animated, {
   FadeIn, FadeOut, FadeInDown, FadeOutUp, FadeInUp, FadeOutDown, 
   Layout, useSharedValue, useAnimatedStyle, withTiming, Easing, ZoomIn
 } from 'react-native-reanimated';
+import { useNavigation } from '@react-navigation/native';
 
 import { BubbleAPI, ContactsAPI, FeedsAPI } from '@/api';
 import { useSignalsContext } from '@/wrappers/SignalsContext';
@@ -57,7 +58,10 @@ const BubbleItem = ({ data, onExpire, onRespond }) => {
   const config = useMemo(() => {
     switch (data.type) {
       case 'System Probe': return { color: THEME.colors.accent, icon: Flame };
+      case 'Phantom Probe V2': 
       case 'Phantom Probe': return { color: '#8b5cf6', icon: Zap }; 
+      case 'Direct Message': return { color: '#3b82f6', icon: MessageCircle }; // 👑 直球样式
+      case 'Probe Reply': return { color: '#f59e0b', icon: Sparkles }; // 👑 神谕回复样式
       default: return { color: THEME.colors.text_primary, icon: Flame };
     }
   }, [data.type]);
@@ -72,9 +76,12 @@ const BubbleItem = ({ data, onExpire, onRespond }) => {
             <IconComponent size={16} color={config.color} />
           </View>
           <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.bubbleTitle} numberOfLines={1}>"{data.prompt}"</Text>
+            {/* DM 或 Reply 显示名字，试探显示 Prompt */}
+            <Text style={styles.bubbleTitle} numberOfLines={1}>
+                {data.type === 'Direct Message' ? `Message from ${data.sender_name}` : `"${data.prompt}"`}
+            </Text>
             <Text style={styles.compactContextText}>
-              {data.type === 'System Probe' ? 'Initial Anchor' : `Encrypted Signal`}
+              {data.type === 'Direct Message' ? 'Encrypted Direct Link' : 'Echo Resonance'}
             </Text>
           </View>
         </View>
@@ -297,8 +304,7 @@ const FeedItem = ({ data }) => {
 // 3. 主屏幕
 // =====================================================================
 export const SignalsScreen = () => {
-
-//   const { currentUser } = useAuth(); 
+  const navigation = useNavigation();
   const { firebaseUser: currentUser } = useFirebaseAuthContext();
   const { waitForSignal } = useSignalsContext();
   
@@ -315,6 +321,10 @@ export const SignalsScreen = () => {
   const [isLoadingBubbles, setIsLoadingBubbles] = useState(true);
   const [activeSignal, setActiveSignal] = useState(null);
 
+  // 👑 V2 专属状态：表层话术与底层潜台词
+  const [surfaceText, setSurfaceText] = useState('');
+  const [subtextText, setSubtextText] = useState('');
+  
   // 👑 状态：潜意识弹窗
   const [vibeAlert, setVibeAlert] = useState(null);
 
@@ -359,31 +369,59 @@ export const SignalsScreen = () => {
       setIsLoadingBubbles(true);
       const response = await BubbleAPI.getBubbles();
       if (response && response.bubbles) setBubbles(response.bubbles);
-    } catch (error) {
-      console.error("Fetch bubbles failed", error);
-    } finally {
-      setIsLoadingBubbles(false);
-    }
+    } catch (error) {} finally { setIsLoadingBubbles(false); }
   };
 
-  const handleBubbleAnswer = async (bubbleId, answer) => {
-    const signalToProcess = activeSignal; 
-    setActiveSignal(null);
-    setBubbles(prev => prev.filter(b => b.id !== bubbleId));
-
-    try {
-      if (signalToProcess.type === 'Direct Request') {
-        const verdict = answer.toLowerCase().includes('yes') ? 'accept' : 'decline';
-        await ContactsAPI.submitTargetVerdict(signalToProcess.contact_id, signalToProcess.probe_id, {
-           verdict: verdict, target_raw_reply: answer 
+  // 👑 智能路由拦截：点击气泡的瞬间判断去哪
+  const handleBubblePress = (bubble) => {
+    // 1. 如果是私信 (DM) 或者神谕已经解析完的回复 (Probe Reply)
+    if (bubble.type === 'Direct Message' || bubble.type === 'Probe Reply') {
+        // 在本地 UI 抹除
+        setBubbles(prev => prev.filter(b => b.id !== bubble.id));
+        // 通知后端标记已读销毁 (不阻塞跳转)
+        if (BubbleAPI.dismissBubble) {
+            BubbleAPI.dismissBubble(bubble.id).catch(e => console.log("Dismiss failed"));
+        }
+        // 瞬间跳入 ChatRoom
+        navigation.navigate('ChatRoomScreen', { 
+            user: { id: bubble.sender_uid, name: bubble.sender_name || 'Connection' },
+            autoFocus: bubble.type === 'Direct Message' 
         });
-      } else {
-        await BubbleAPI.submitBubbleAnswer(bubbleId, answer);
-      }
-    } catch (error) {
-      console.error("Answer submission failed", error);
+    } 
+    // 2. 如果是 V2 幽灵试探或系统题，弹出本地弹窗
+    else {
+        setActiveSignal(bubble);
+        setSurfaceText('');
+        setSubtextText('');
     }
-  };
+};
+
+// 👑 处理弹窗的最终提交
+const handleBubbleSubmit = async () => {
+  const signalToProcess = activeSignal; 
+  setActiveSignal(null);
+  setBubbles(prev => prev.filter(b => b.id !== signalToProcess.id));
+
+  try {
+    if (signalToProcess.type === 'Direct Request') {
+      const verdict = surfaceText.toLowerCase().includes('yes') ? 'accept' : 'decline';
+      await ContactsAPI.submitTargetVerdict(signalToProcess.contact_id, signalToProcess.probe_id, {
+         verdict: verdict, target_raw_reply: surfaceText 
+      });
+    } else {
+      // 👑 V2 核心：拼接两段话发给后端
+      let finalAnswerText = surfaceText.trim();
+      if (subtextText.trim()) {
+          // 用特定格式组装，大模型一看就懂！
+          finalAnswerText = `[What I said]: ${surfaceText.trim()}\n[What I actually thought but hid]: ${subtextText.trim()}`;
+      }
+      
+      await BubbleAPI.submitBubbleAnswer(signalToProcess.id, finalAnswerText);
+    }
+  } catch (error) {
+    console.error("Answer submission failed", error);
+  }
+};
 
   const handleVibeAlertAnswer = async (answer) => {
       const alertId = vibeAlert.id;
@@ -473,12 +511,10 @@ export const SignalsScreen = () => {
       </View>
       
       {isLoadingBubbles ? (
-        <View style={styles.emptyBubbles}>
-          <ActivityIndicator size="small" color={THEME.colors.accent} />
-        </View>
+        <View style={styles.emptyBubbles}><ActivityIndicator size="small" color={THEME.colors.accent} /></View>
       ) : bubbles.length > 0 ? (
         bubbles.map(b => (
-          <BubbleItem key={b.id} data={b} onExpire={(id) => setBubbles(p => p.filter(x => x.id !== id))} onRespond={setActiveSignal} />
+          <BubbleItem key={b.id} data={b} onExpire={(id) => setBubbles(p => p.filter(x => x.id !== id))} onRespond={handleBubblePress} />
         ))
       ) : (
         <View style={styles.emptyBubbles}><Text style={styles.emptyBubblesText}>Clear.</Text></View>
@@ -591,83 +627,70 @@ export const SignalsScreen = () => {
         windowSize={5}
       />
 
-      {/* 👑 1. 常规气泡答复 Modal */}
+      {/* 👑 1. V2 赛博告解室 Modal */}
       {activeSignal && (
         <>
           <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={styles.modalBackdrop}>
             <TouchableOpacity style={{ flex: 1 }} onPress={() => setActiveSignal(null)} />
           </Animated.View>
+          
           <Animated.View entering={FadeInUp.springify().damping(20).stiffness(200)} exiting={FadeOutDown.duration(200)} style={styles.modalContainer}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: THEME.colors.text_primary }]}>Action Required</Text>
+              <Text style={[styles.modalTitle, { color: THEME.colors.text_primary }]}>Anonymous Probe</Text>
               <TouchableOpacity style={styles.closeBtn} onPress={() => setActiveSignal(null)}>
                 <X size={20} color={THEME.colors.text_secondary} />
               </TouchableOpacity>
             </View>
-            <View style={styles.modalContent}>
+
+            <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
               <Text style={styles.modalPrompt}>"{activeSignal.prompt}"</Text>
               
+              {/* V1 兼容：如果有单选 Options */}
               {activeSignal.options && activeSignal.options.length > 0 ? (
-                <View style={styles.optionsWrapper}>
-                  {activeSignal.options.map((opt, idx) => {
-                    const isDirectYes = activeSignal.type === 'Direct Request' && idx === 0;
-                    return (
-                      <TouchableOpacity 
-                        key={idx} 
-                        style={[styles.seedOptionBtn, isDirectYes && { borderColor: '#ec4899', backgroundColor: '#fdf2f8' }]} 
-                        onPress={() => handleBubbleAnswer(activeSignal.id, opt)}
-                      >
-                        <Text style={[styles.seedOptionText, isDirectYes && { color: '#ec4899' }]}>{opt}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              ) : (
-                <View style={styles.openEndedWrapper}>
-                  <View style={styles.inputRow}>
-                    <TextInput 
-                      style={styles.openEndedInput}
-                      placeholder="Tell the void..."
-                      placeholderTextColor={THEME.colors.text_disabled}
-                      multiline
-                      value={inputText}
-                      onChangeText={setInputText}
-                      autoFocus
-                    />
-                    
-                    {/* 👑 修改点：接入赛博耳朵，并增加防冲突的键盘收起逻辑 */}
-                    <TouchableOpacity 
-                      style={styles.micBtn}
-                      onPress={() => {
-                        Keyboard.dismiss(); // 1. 先强制收起当前输入框的软键盘
-                        
-                        // 2. 稍微等 100 毫秒，让键盘收起的动画走完，再弹起语音 Modal
-                        setTimeout(() => {
-                          requestVoiceInput((text) => {
-                            // 3. 智能追加：如果之前有字，就空格隔开追加，没有就直接替换
-                            setInputText(prev => prev ? `${prev} ${text}` : text);
-                          });
-                        }, 100);
-                      }}
-                    >
-                      <Mic size={20} color={THEME.colors.text_secondary} />
-                    </TouchableOpacity>
-                    
+                  <View style={styles.optionsWrapper}>
+                      {activeSignal.options.map((opt, idx) => (
+                          <TouchableOpacity key={idx} style={styles.seedOptionBtn} onPress={() => { setSurfaceText(opt); handleBubbleSubmit(); }}>
+                              <Text style={styles.seedOptionText}>{opt}</Text>
+                          </TouchableOpacity>
+                      ))}
                   </View>
-                  <TouchableOpacity 
-                    style={[styles.submitBtn, !inputText.trim() && styles.submitBtnDisabled]}
-                    disabled={!inputText.trim()}
-                    onPress={() => {
-                      handleBubbleAnswer(activeSignal.id, inputText.trim());
-                      setInputText('');
-                    }}
-                  >
-                    <Text style={styles.submitBtnText}>Send</Text>
-                    <Send size={16} color="#fff" style={{ marginLeft: 8 }} />
-                  </TouchableOpacity>
-                </View>
+              ) : (
+                  /* 👑 V2 告解室双输入框 */
+                  <View style={styles.openEndedWrapper}>
+                      
+                      {/* 第一层：表面回复 */}
+                      <Text style={styles.inputLabel}>What you would say:</Text>
+                      <View style={[styles.inputRow, { minHeight: 80, marginBottom: 16 }]}>
+                          <TextInput 
+                              style={styles.openEndedInput} placeholder="Type your response..."
+                              placeholderTextColor={THEME.colors.text_disabled} multiline
+                              value={surfaceText} onChangeText={setSurfaceText} autoFocus
+                          />
+                      </View>
+
+                      {/* 第二层：隐藏的潜台词 (视觉上做成幽灵/日记风格) */}
+                      <Text style={[styles.inputLabel, { color: '#8b5cf6' }]}>What you really thought (Hidden):</Text>
+                      <View style={[styles.inputRow, { minHeight: 80, backgroundColor: '#f5f3ff', borderColor: '#ddd6fe' }]}>
+                          <TextInput 
+                              style={[styles.openEndedInput, { color: '#6d28d9' }]} placeholder="Confess to the void..."
+                              placeholderTextColor="#c4b5fd" multiline
+                              value={subtextText} onChangeText={setSubtextText}
+                          />
+                      </View>
+                      
+                      <Text style={styles.confessionHint}>* Echo will use your hidden thoughts to build a more profound resonance map. The asker will NOT see this text directly.</Text>
+
+                      <TouchableOpacity 
+                          style={[styles.submitBtn, !surfaceText.trim() && styles.submitBtnDisabled]}
+                          disabled={!surfaceText.trim()}
+                          onPress={handleBubbleSubmit}
+                      >
+                          <Text style={styles.submitBtnText}>Submit to Oracle</Text>
+                          <Send size={16} color="#fff" style={{ marginLeft: 8 }} />
+                      </TouchableOpacity>
+                  </View>
               )}
-            </View>
+            </ScrollView>
           </Animated.View>
         </>
       )}
@@ -876,4 +899,7 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(255,255,255,0.1)',
         borderRadius: 16
     },
+
+  inputLabel: { fontSize: 13, fontWeight: '800', color: THEME.colors.text_secondary, textTransform: 'uppercase', marginBottom: 8, letterSpacing: 0.5 },
+  confessionHint: { fontSize: 11, color: THEME.colors.text_disabled, fontStyle: 'italic', marginTop: 12, lineHeight: 16 },
 });

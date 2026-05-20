@@ -17,7 +17,7 @@ import { SearchHandleScreen } from '@/ui/screens/contacts/SearchHandleScreen';
 import { ScanEchoCodeScreen } from '@/ui/screens/contacts/ScanEchoCodeScreen';
 import { PendingSparksScreen } from '@/ui/screens/contacts/PendingSparksScreen';
 import { MatchedProfileScreen } from '@/ui/screens/contacts/MatchedProfileScreen';
-import { OracleLogsScreen } from '@/ui/screens/contacts/OracleLogsScreen';
+import { ChatRoomScreen } from '@/ui/screens/contacts/ChatRoomScreen';
 import { SyncImpressionScreen } from '@/ui/screens/contacts/SyncImpressionScreen';
 import { DeepProbeScreen } from '@/ui/screens/contacts/DeepProbeScreen';
 
@@ -39,7 +39,7 @@ type RootStackParamList = {
   ScanEchoCode: undefined;
   PendingSparks: undefined;
   MatchedProfileScreen: { user: any };
-  OracleLogsScreen: { user: any };
+  ChatRoomScreen: { user: any, autoFocus?: boolean };
   SyncImpressionScreen: { user: any };
   DeepProbeScreen: { user: any };
 };
@@ -80,7 +80,7 @@ export default function MainStack() {
       <Stack.Screen name="ScanEchoCode" component={ScanEchoCodeScreen} />
       <Stack.Screen name="PendingSparks" component={PendingSparksScreen} />
       <Stack.Screen name="MatchedProfileScreen" component={MatchedProfileScreen} />
-      <Stack.Screen name="OracleLogsScreen" component={OracleLogsScreen} />
+      <Stack.Screen name="ChatRoomScreen" component={ChatRoomScreen} />
       <Stack.Screen 
         name="SyncImpressionScreen" 
         component={SyncImpressionScreen} 

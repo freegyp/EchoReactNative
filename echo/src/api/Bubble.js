@@ -4,6 +4,7 @@ import {
     fetchFirestoreDoc,
     apiGet,
     apiPost,
+    apiDelete
 } from './base';
 
 export const BubbleAPI = {
@@ -12,5 +13,8 @@ export const BubbleAPI = {
     },
     submitBubbleAnswer: async (bubbleId, answer) => {
         return await apiPost(`/bubbles/${bubbleId}/answer`, { selected_option: answer });
+    },
+    dismissBubble: async (bubbleId) => {
+        return await apiDelete(`/bubbles/${bubbleId}`);
     },
 };
