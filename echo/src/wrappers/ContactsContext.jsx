@@ -97,6 +97,19 @@ export const ContactsContextProvider = (props) => {
         };
     }, [firebaseUser]);
 
+    // 👑 新增：实时计算哪些联系人有未读消息，返回一个字典 (快速查询)
+    // 格式例如: { "contact_123": true, "contact_456": true }
+    const unreadContactsMap = useMemo(() => {
+        const map = {};
+        inboxItems.forEach(item => {
+            // 如果事件更新时间 > 上次检查时间，说明有未读新动态
+            if (item.latest_event_update_time > (item.latest_check_time || 0)) {
+                map[item.contact_id] = true;
+            }
+        });
+        return map;
+    }, [inboxItems]);
+
     const acceptContact = useCallback(async (target_uid) => {
         if (!firebaseUser) return;
         try {
@@ -149,6 +162,7 @@ export const ContactsContextProvider = (props) => {
         // 👑 暴露收件箱状态供全局使用
         inboxItems,
         totalUnread,
+        unreadContactsMap, // <--- 👑 把这个暴露出去
         
         // 交互动作
         acceptContact, 
@@ -156,7 +170,7 @@ export const ContactsContextProvider = (props) => {
         createDirectSpark,
     }), [
         legacyContactsShape, fetchPendingSparks, fetchMatchedConnections, 
-        hasMoreMatched, isLoadingMatched, inboxItems, totalUnread,
+        hasMoreMatched, isLoadingMatched, inboxItems, totalUnread, unreadContactsMap, // <--- 记得加进依赖数组
         acceptContact, createSeekSpark, createDirectSpark
     ]);
 

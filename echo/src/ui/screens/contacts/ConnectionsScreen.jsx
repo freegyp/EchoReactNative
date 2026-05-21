@@ -61,9 +61,24 @@ const styles = StyleSheet.create({
     shadowRadius: 8, 
     elevation: 1 
   },
+  avatarContainer: { position: 'relative' },
   avatarBox: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarText: { fontSize: 28, fontWeight: 'bold', color: '#78716c' },
   
+  // 👑 新增：联系人未读小红点样式
+  unreadDot: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#ef4444',
+    borderWidth: 2,
+    borderColor: '#fff',
+    zIndex: 10,
+  },
+
   cardInfo: { flex: 1 },
   cardTitle: { fontSize: 18, fontWeight: 'bold', color: THEME.colors.text_primary, marginBottom: 4 },
   cardRoleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -93,37 +108,17 @@ const AuraSphere = ({ seedText, size }) => {
   );
 };
 
-// // 👑 假数据：用于 UI 调试
-// const DEBUG_DUMMY_MATCHES = [
-//   {
-//     id: 'debug_1',
-//     name: 'Serena',
-//     handle: 'serena_vibes',
-//     role: 'Adventurer • Deep Thinker',
-//     avatar_url: 'https://i.pravatar.cc/150?img=47',
-//     source: 'direct'
-//   },
-//   {
-//     id: 'debug_2',
-//     name: 'Mysterious Soul',
-//     handle: 'unknown',
-//     role: 'Quiet Observer • Art Lover',
-//     avatar_url: null, // 没有真实头像，将触发 AuraSphere 或实色字母
-//     source: 'seek'
-//   }
-// ];
 
 export const ConnectionsScreen = () => {
   const navigation = useNavigation();
-  const { contacts } = useContactsContext();
+  const { contacts, unreadContactsMap } = useContactsContext(); // 👑 引入 unreadContactsMap
   const [isAddMenuVisible, setIsAddMenuVisible] = useState(false);
 
   // 👑 数据组装逻辑
   const matchedConnections = useMemo(() => {
     const realMatched = contacts?.matched || [];
     
-    // 如果真实数据为空，为了调试 UI，直接返回假数据
-    const listToRender = realMatched; //realMatched.length > 0 ? realMatched : DEBUG_DUMMY_MATCHES;
+    const listToRender = realMatched; 
 
     return listToRender.map(c => ({
       ...c,
@@ -162,37 +157,46 @@ export const ConnectionsScreen = () => {
         {/* 👑 Matched 列表渲染 */}
         <Text style={styles.sectionTitle}>Active Links ({matchedConnections.length})</Text>
         
-        {matchedConnections.map((c) => (
-          <TouchableOpacity 
-            key={c.id} 
-            style={styles.connectionCard} 
-            activeOpacity={0.7}
-            // 👑 核心跳转：把整个用户对象塞进 route params 里，传给 MatchedProfileScreen
-            onPress={() => navigation.navigate('MatchedProfileScreen', { user: c })}
-          >
-            <View style={[styles.avatarBox, !c.avatar_url && c.source !== 'seek' && { backgroundColor: '#e7e5e4' }]}>
-              {c.source === 'seek' ? (
-                <AuraSphere seedText={c.name} size={64} />
-              ) : c.avatar_url ? (
-                <Image source={{ uri: c.avatar_url }} style={{ width: 64, height: 64 }} />
-              ) : (
-                <Text style={styles.avatarText}>{c.name.substring(0, 1).toUpperCase()}</Text>
-              )}
-            </View>
+        {matchedConnections.map((c) => {
+          // 👑 极速查询当前联系人是否有未读新动态
+          const hasUnread = unreadContactsMap?.[c.id];
 
-            <View style={styles.cardInfo}>
-              <Text style={styles.cardTitle}>{c.name}</Text>
-              <View style={styles.cardRoleRow}>
-                <Activity size={12} color={THEME.colors.accent} />
-                <Text style={styles.cardRole} numberOfLines={1}>{c.roleDisplay}</Text>
+          return (
+            <TouchableOpacity 
+              key={c.id} 
+              style={styles.connectionCard} 
+              activeOpacity={0.7}
+              onPress={() => navigation.navigate('MatchedProfileScreen', { user: c })}
+            >
+              <View style={styles.avatarContainer}>
+                <View style={[styles.avatarBox, !c.avatar_url && c.source !== 'seek' && { backgroundColor: '#e7e5e4' }]}>
+                  {c.source === 'seek' ? (
+                    <AuraSphere seedText={c.name} size={64} />
+                  ) : c.avatar_url ? (
+                    <Image source={{ uri: c.avatar_url }} style={{ width: 64, height: 64 }} />
+                  ) : (
+                    <Text style={styles.avatarText}>{c.name.substring(0, 1).toUpperCase()}</Text>
+                  )}
+                </View>
+                
+                {/* 👑 渲染右上角的小红点 */}
+                {hasUnread && <View style={styles.unreadDot} />}
               </View>
-            </View>
 
-            <View style={styles.navIconBox}>
-              <ChevronRight size={18} color={THEME.colors.text_disabled} />
-            </View>
-          </TouchableOpacity>
-        ))}
+              <View style={styles.cardInfo}>
+                <Text style={styles.cardTitle}>{c.name}</Text>
+                <View style={styles.cardRoleRow}>
+                  <Activity size={12} color={THEME.colors.accent} />
+                  <Text style={styles.cardRole} numberOfLines={1}>{c.roleDisplay}</Text>
+                </View>
+              </View>
+
+              <View style={styles.navIconBox}>
+                <ChevronRight size={18} color={THEME.colors.text_disabled} />
+              </View>
+            </TouchableOpacity>
+          );
+        })}
 
       </ScrollView>
 

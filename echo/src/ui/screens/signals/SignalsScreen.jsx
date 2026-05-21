@@ -6,7 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
     ChevronRight, X, Flame, ShieldAlert, RefreshCw,
-    Images, Search, Users, Zap, Sparkles, Mic, Send, Compass, Eye
+    Images, Search, Users, Zap, Sparkles, Mic, Send, Compass, Eye, MessageCircle
 } from 'lucide-react-native';
 import Animated, { 
   FadeIn, FadeOut, FadeInDown, FadeOutUp, FadeInUp, FadeOutDown, 
@@ -14,11 +14,14 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 
+// ✅ 换成这行 (Firebase V9+ 模块化写法)
+import { getFirestore, collection, doc, query, where, orderBy, onSnapshot, deleteDoc } from 'firebase/firestore';
+
 import { BubbleAPI, ContactsAPI, FeedsAPI } from '@/api';
 import { useSignalsContext } from '@/wrappers/SignalsContext';
 import { useFirebaseAuthContext } from '@/wrappers/FirebaseAuthContext';
 
-import { useVoiceContext } from '@/wrappers/VoiceContext'; // 👑 引入语音工作站
+import { useVoiceContext } from '@/wrappers/VoiceContext'; 
 
 import { THEME } from '@/constants';
 
@@ -47,9 +50,11 @@ const BubbleItem = ({ data, onExpire, onRespond }) => {
   useEffect(() => { if (timeLeft === 0) onExpire(data.id); }, [timeLeft]);
 
   const formatTime = (totalSeconds) => {
-    const h = Math.floor(totalSeconds / 3600);
+    const d = Math.floor(totalSeconds / 86400); // 👑 V2 支持天数显示
+    const h = Math.floor((totalSeconds % 86400) / 3600);
     const m = Math.floor((totalSeconds % 3600) / 60);
     const s = totalSeconds % 60;
+    if (d > 0) return `${d}d ${h}h`;
     if (h > 0) return `${h}h ${m}m`;
     if (m >= 10) return `${m}m`;
     return `${m}m ${s}s`;
@@ -60,13 +65,18 @@ const BubbleItem = ({ data, onExpire, onRespond }) => {
       case 'System Probe': return { color: THEME.colors.accent, icon: Flame };
       case 'Phantom Probe V2': 
       case 'Phantom Probe': return { color: '#8b5cf6', icon: Zap }; 
-      case 'Direct Message': return { color: '#3b82f6', icon: MessageCircle }; // 👑 直球样式
-      case 'Probe Reply': return { color: '#f59e0b', icon: Sparkles }; // 👑 神谕回复样式
+      case 'Direct Message': return { color: '#3b82f6', icon: MessageCircle }; 
+      case 'Probe Reply': return { color: '#f59e0b', icon: Sparkles }; 
       default: return { color: THEME.colors.text_primary, icon: Flame };
     }
   }, [data.type]);
 
   const IconComponent = config.icon;
+
+  // 修复 Reanimated 的进度条警告
+  const animatedLifelineStyle = useAnimatedStyle(() => ({
+    width: `${progress.value * 100}%`,
+  }));
 
   return (
     <Animated.View entering={FadeInDown} exiting={FadeOutUp} layout={Layout.springify()} style={styles.bubbleCard}>
@@ -76,7 +86,6 @@ const BubbleItem = ({ data, onExpire, onRespond }) => {
             <IconComponent size={16} color={config.color} />
           </View>
           <View style={{ flex: 1, marginLeft: 10 }}>
-            {/* DM 或 Reply 显示名字，试探显示 Prompt */}
             <Text style={styles.bubbleTitle} numberOfLines={1}>
                 {data.type === 'Direct Message' ? `Message from ${data.sender_name}` : `"${data.prompt}"`}
             </Text>
@@ -91,7 +100,7 @@ const BubbleItem = ({ data, onExpire, onRespond }) => {
         </View>
       </TouchableOpacity>
       <View style={styles.lifelineContainer}>
-        <Animated.View style={[styles.lifelineBar, { width: `${progress.value * 100}%`, backgroundColor: config.color }]} />
+        <Animated.View style={[styles.lifelineBar, animatedLifelineStyle, { backgroundColor: config.color }]} />
       </View>
     </Animated.View>
   );
@@ -106,16 +115,15 @@ const REACTION_POOLS = [
 ];
 
 // =====================================================================
-// 2. The Void (FeedItem) - 带常驻 "I wanna say" 和语音接入
+// 2. The Void (FeedItem)
 // =====================================================================
 const FeedItem = ({ data }) => {
-    const { requestVoiceInput } = useVoiceContext(); // 👑 唤醒全局耳朵
+    const { requestVoiceInput } = useVoiceContext(); 
 
     const [selectedReaction, setSelectedReaction] = useState(null);
     const [currentImageIdx, setCurrentImageIdx] = useState(0);
     const [poolIndex, setPoolIndex] = useState(() => Math.floor(Math.random() * REACTION_POOLS.length));
   
-    // 👑 新增：控制自定义输入的 UI 状态
     const [showCustomInput, setShowCustomInput] = useState(false);
     const [customText, setCustomText] = useState('');
 
@@ -123,29 +131,25 @@ const FeedItem = ({ data }) => {
       setPoolIndex(prev => (prev + 1) % REACTION_POOLS.length);
     };
 
-    // 统一下发数据的底层方法
     const submitReactionToVoid = (text, isCustom = false) => {
-        // 悄悄投递给后端，触发蓄水池逻辑
         FeedsAPI.reactToFeed({
             image_id: data.id,
             reaction: text,
-            is_custom: isCustom, // 可以给后端一个标识，说明这是用户原话
+            is_custom: isCustom, 
             context: data.subreddit 
         }).catch(err => console.log("Feed reaction silently failed", err));
     };
 
-    // 点击预设标签
     const handleReactionPress = (idx, reactionText) => {
         if (selectedReaction !== null) return; 
         setSelectedReaction(idx);
         submitReactionToVoid(reactionText, false);
     };
     
-    // 提交 "I wanna say" 的内容
     const handleCustomSubmit = () => {
         if (!customText.trim() || selectedReaction !== null) return;
-        setSelectedReaction('custom'); // 用特殊标识符占位
-        setShowCustomInput(false); // 收起输入框
+        setSelectedReaction('custom'); 
+        setShowCustomInput(false); 
         submitReactionToVoid(customText.trim(), true);
     };
   
@@ -185,8 +189,6 @@ const FeedItem = ({ data }) => {
           </View>
           
           <View style={styles.feedFooter}>
-            
-            {/* 👑 状态 A：如果处于自定义输入模式 */}
             {showCustomInput && selectedReaction === null ? (
                 <Animated.View entering={FadeInDown.duration(200)} style={styles.customInputWrapper}>
                     <TextInput
@@ -197,8 +199,6 @@ const FeedItem = ({ data }) => {
                         onChangeText={setCustomText}
                         autoFocus
                     />
-                    
-                    {/* 唤起赛博耳朵 */}
                     <TouchableOpacity 
                         style={styles.customMicBtn}
                         onPress={() => {
@@ -209,8 +209,6 @@ const FeedItem = ({ data }) => {
                     >
                         <Mic size={18} color="#fff" />
                     </TouchableOpacity>
-
-                    {/* 提交按钮 */}
                     <TouchableOpacity 
                         style={[styles.customSubmitBtn, !customText.trim() && { opacity: 0.5 }]}
                         disabled={!customText.trim()}
@@ -218,49 +216,31 @@ const FeedItem = ({ data }) => {
                     >
                         <Send size={16} color="#000" />
                     </TouchableOpacity>
-
-                    {/* 取消按钮 */}
                     <TouchableOpacity style={styles.customCancelBtn} onPress={() => setShowCustomInput(false)}>
                         <X size={18} color="rgba(255,255,255,0.6)" />
                     </TouchableOpacity>
                 </Animated.View>
             ) : (
-                // 👑 状态 B：常规的标签池 + 刷新按钮
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
                   <View style={styles.reactionsRow}>
-                    {/* 渲染抽换的预设标签 */}
                     {REACTION_POOLS[poolIndex].map((reaction, idx) => {
                       const isSelected = selectedReaction === idx;
                       const hasReacted = selectedReaction !== null;
                       const isDimmed = hasReacted && !isSelected; 
-
                       return (
                         <TouchableOpacity 
-                          key={idx} 
-                          activeOpacity={0.6} 
-                          disabled={hasReacted} 
+                          key={idx} activeOpacity={0.6} disabled={hasReacted} 
                           onPress={() => handleReactionPress(idx, reaction)}
-                          style={[
-                              styles.reactionBtn, 
-                              isSelected && styles.reactionBtnActive,
-                              isDimmed && { opacity: 0.3, borderColor: 'transparent' }
-                          ]}
+                          style={[styles.reactionBtn, isSelected && styles.reactionBtnActive, isDimmed && { opacity: 0.3, borderColor: 'transparent' }]}
                         >
-                          <Text style={[styles.reactionText, isSelected && styles.reactionTextActive]}>
-                            {reaction}
-                          </Text>
+                          <Text style={[styles.reactionText, isSelected && styles.reactionTextActive]}>{reaction}</Text>
                         </TouchableOpacity>
                       );
                     })}
-
-                    {/* 👑 常驻的 "I wanna say..." 按钮 */}
                     <TouchableOpacity 
-                        activeOpacity={0.6} 
-                        disabled={selectedReaction !== null} 
-                        onPress={() => setShowCustomInput(true)}
+                        activeOpacity={0.6} disabled={selectedReaction !== null} onPress={() => setShowCustomInput(true)}
                         style={[
-                            styles.reactionBtn, 
-                            { backgroundColor: 'rgba(255,255,255,0.05)', borderStyle: 'dashed' }, // 特殊外观
+                            styles.reactionBtn, { backgroundColor: 'rgba(255,255,255,0.05)', borderStyle: 'dashed' },
                             selectedReaction === 'custom' && styles.reactionBtnActive,
                             (selectedReaction !== null && selectedReaction !== 'custom') && { opacity: 0.3, borderColor: 'transparent' }
                         ]}
@@ -283,9 +263,7 @@ const FeedItem = ({ data }) => {
               {selectedReaction !== null ? (
                 <Animated.View entering={FadeInDown.duration(300)} style={styles.privacyRow}>
                   <Zap size={14} color={THEME.colors.accent} />
-                  <Text style={[styles.privacyText, { color: THEME.colors.accent, fontWeight: '700' }]}>
-                    Signal captured.
-                  </Text>
+                  <Text style={[styles.privacyText, { color: THEME.colors.accent, fontWeight: '700' }]}>Signal captured.</Text>
                 </Animated.View>
               ) : (
                 <View style={styles.privacyRow}>
@@ -307,7 +285,6 @@ export const SignalsScreen = () => {
   const navigation = useNavigation();
   const { firebaseUser: currentUser } = useFirebaseAuthContext();
   const { waitForSignal } = useSignalsContext();
-  
   const { requestVoiceInput } = useVoiceContext();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -321,14 +298,12 @@ export const SignalsScreen = () => {
   const [isLoadingBubbles, setIsLoadingBubbles] = useState(true);
   const [activeSignal, setActiveSignal] = useState(null);
 
-  // 👑 V2 专属状态：表层话术与底层潜台词
+  // 状态：V2 专属状态
   const [surfaceText, setSurfaceText] = useState('');
   const [subtextText, setSubtextText] = useState('');
   
-  // 👑 状态：潜意识弹窗
+  // 状态：潜意识弹窗
   const [vibeAlert, setVibeAlert] = useState(null);
-
-  const [inputText, setInputText] = useState('');
 
   // 状态：瀑布流
   const [feedData, setFeedData] = useState([]);
@@ -336,70 +311,115 @@ export const SignalsScreen = () => {
   const [isLoadingFeed, setIsLoadingFeed] = useState(false);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
 
-  // --- 初始化与监听 ---
+  // --- 👑 初始化与 Firestore 实时风铃监听 (Web SDK 版) ---
   useEffect(() => {
-    fetchBubbles();
+    if (!currentUser?.uid) {
+        setBubbles([]);
+        setIsLoadingBubbles(false);
+        return;
+    }
 
-    if (currentUser?.uid) {
-        // 👑 架构升级：监听器只做状态感知 (风铃)
-        const unsubscribe = FeedsAPI.subscribeToInterestAlert(currentUser.uid, async (exists) => {
-            if (exists) {
-                // 风铃响了！信箱里有加密的数据，立刻去调接口拉取明文
-                try {
-                    const res = await FeedsAPI.getInterestAlert();
-                    // 接口返回 { status: 'success', has_alert: true, data: {...} }
-                    if (res && res.has_alert && res.data) {
-                        setVibeAlert(res.data);
-                    }
-                } catch (error) {
-                    console.error("The void obscured the message:", error);
+    setIsLoadingBubbles(true);
+    const userId = currentUser.uid;
+    const db = getFirestore(); // 获取 Firestore 实例
+
+    // 👑 构建查询 Query
+    const queueCollectionRef = collection(db, 'BubbleQuestions', userId, 'QuestionsQueue');
+    const nowISO = new Date().toISOString();
+    
+    const q = query(
+      queueCollectionRef,
+      where('expiresAt', '>', nowISO),
+      orderBy('expiresAt', 'asc') // Firestore 复合查询要求：先排 where 中的字段
+    );
+
+    // 👑 挂载全双工风铃监听
+    const unsubscribeBubbles = onSnapshot(
+        q,
+        (querySnapshot) => {
+          const activeList = [];
+          
+          querySnapshot.forEach((docSnap) => {
+            activeList.push({ id: docSnap.id, ...docSnap.data() });
+          });
+
+          // 👑 内存二次排序：优先级高的在最前面
+          activeList.sort((a, b) => {
+            const pA = a.priority || 0;
+            const pB = b.priority || 0;
+            if (pB !== pA) return pB - pA;
+            return a.expiresAt.localeCompare(b.expiresAt); 
+          });
+
+          setBubbles(activeList);
+          setIsLoadingBubbles(false);
+        },
+        (error) => {
+          console.error("❌ 气泡监听风铃碎了:", error);
+          setIsLoadingBubbles(false);
+        }
+    );
+
+    // Vibe Alert 弹窗监听 (保持不变)
+    const unsubscribeAlerts = FeedsAPI.subscribeToInterestAlert(userId, async (exists) => {
+        if (exists) {
+            try {
+                const res = await FeedsAPI.getInterestAlert();
+                if (res && res.has_alert && res.data) {
+                    setVibeAlert(res.data);
                 }
-            } else {
-                // 如果后端阅后即焚（删除了文档），这里也会触发，正好把弹窗收起
-                setVibeAlert(null); 
+            } catch (error) {
+                console.error("The void obscured the message:", error);
             }
-        });
-        
-        return () => unsubscribe();
+        } else {
+            setVibeAlert(null); 
+        }
+    });
+    
+    // 卸载时彻底斩断监听线
+    return () => {
+        unsubscribeBubbles();
+        unsubscribeAlerts();
+    };
+  }, [currentUser]);
+
+  // 👑 倒计时物理超时的清理 (Web SDK 版)
+  const handleBubbleExpire = useCallback((id) => {
+    // 乐观更新：本地瞬间抹除
+    setBubbles(p => p.filter(x => x.id !== id));
+    // 同步去 Firestore 销毁
+    if (currentUser?.uid) {
+        const db = getFirestore();
+        const bubbleDocRef = doc(db, 'BubbleQuestions', currentUser.uid, 'QuestionsQueue', id);
+        deleteDoc(bubbleDocRef).catch(() => {});
     }
   }, [currentUser]);
 
-  const fetchBubbles = async () => {
-    try {
-      setIsLoadingBubbles(true);
-      const response = await BubbleAPI.getBubbles();
-      if (response && response.bubbles) setBubbles(response.bubbles);
-    } catch (error) {} finally { setIsLoadingBubbles(false); }
-  };
-
-  // 👑 智能路由拦截：点击气泡的瞬间判断去哪
   const handleBubblePress = (bubble) => {
-    // 1. 如果是私信 (DM) 或者神谕已经解析完的回复 (Probe Reply)
     if (bubble.type === 'Direct Message' || bubble.type === 'Probe Reply') {
-        // 在本地 UI 抹除
+        // 乐观更新抹除
         setBubbles(prev => prev.filter(b => b.id !== bubble.id));
-        // 通知后端标记已读销毁 (不阻塞跳转)
-        if (BubbleAPI.dismissBubble) {
-            BubbleAPI.dismissBubble(bubble.id).catch(e => console.log("Dismiss failed"));
-        }
         // 瞬间跳入 ChatRoom
         navigation.navigate('ChatRoomScreen', { 
             user: { id: bubble.sender_uid, name: bubble.sender_name || 'Connection' },
             autoFocus: bubble.type === 'Direct Message' 
         });
-    } 
-    // 2. 如果是 V2 幽灵试探或系统题，弹出本地弹窗
-    else {
+        // 异步请求后端标记已读销毁
+        if (BubbleAPI.dismissBubble) {
+            BubbleAPI.dismissBubble(bubble.id).catch(e => console.log("Dismiss failed"));
+        }
+    } else {
         setActiveSignal(bubble);
         setSurfaceText('');
         setSubtextText('');
     }
 };
 
-// 👑 处理弹窗的最终提交
 const handleBubbleSubmit = async () => {
   const signalToProcess = activeSignal; 
   setActiveSignal(null);
+  
+  // 乐观更新：在等待网络请求时，界面上瞬间消失，极致流畅
   setBubbles(prev => prev.filter(b => b.id !== signalToProcess.id));
 
   try {
@@ -409,13 +429,12 @@ const handleBubbleSubmit = async () => {
          verdict: verdict, target_raw_reply: surfaceText 
       });
     } else {
-      // 👑 V2 核心：拼接两段话发给后端
       let finalAnswerText = surfaceText.trim();
       if (subtextText.trim()) {
-          // 用特定格式组装，大模型一看就懂！
           finalAnswerText = `[What I said]: ${surfaceText.trim()}\n[What I actually thought but hid]: ${subtextText.trim()}`;
       }
       
+      // 提交给后端，后端会自动删除数据库中的节点，进一步触发 onSnapshot 确认
       await BubbleAPI.submitBubbleAnswer(signalToProcess.id, finalAnswerText);
     }
   } catch (error) {
@@ -425,8 +444,7 @@ const handleBubbleSubmit = async () => {
 
   const handleVibeAlertAnswer = async (answer) => {
       const alertId = vibeAlert.id;
-      setVibeAlert(null); // 乐观更新，瞬间收起
-
+      setVibeAlert(null); 
       try {
           await FeedsAPI.submitAlertAnswer(alertId, answer);
       } catch (e) {
@@ -502,7 +520,6 @@ const handleBubbleSubmit = async () => {
     setSearchKeywords(prev => prev.filter((_, idx) => idx !== indexToRemove));
   };
 
-  // 👑 JSX 变量防焦点丢失
   const listHeaderElement = (
     <View>
       <View style={styles.sectionHeader}>
@@ -514,7 +531,7 @@ const handleBubbleSubmit = async () => {
         <View style={styles.emptyBubbles}><ActivityIndicator size="small" color={THEME.colors.accent} /></View>
       ) : bubbles.length > 0 ? (
         bubbles.map(b => (
-          <BubbleItem key={b.id} data={b} onExpire={(id) => setBubbles(p => p.filter(x => x.id !== id))} onRespond={handleBubblePress} />
+          <BubbleItem key={b.id} data={b} onExpire={handleBubbleExpire} onRespond={handleBubblePress} />
         ))
       ) : (
         <View style={styles.emptyBubbles}><Text style={styles.emptyBubblesText}>Clear.</Text></View>
@@ -529,7 +546,6 @@ const handleBubbleSubmit = async () => {
         
         <TextInput 
           style={[styles.searchInput, (isTranslating || isDiscovering) && { color: THEME.colors.accent }]}
-          // 👑 修复点 1：极致契合应用调性的全英文占位符
           placeholder={isDiscovering ? "Echo is probing your soul..." : isTranslating ? "Translating intent..." : "Whisper your intent to the Void..."}
           placeholderTextColor={(isTranslating || isDiscovering) ? THEME.colors.accent : THEME.colors.text_disabled}
           value={searchQuery} 
@@ -539,15 +555,13 @@ const handleBubbleSubmit = async () => {
           editable={!isTranslating && !isDiscovering}
         />
 
-        {/* 👑 修复点 2：无缝嵌入的搜索栏麦克风 */}
         {!(isTranslating || isDiscovering) && (
           <TouchableOpacity 
             style={{ padding: 4, marginLeft: 8 }}
             onPress={() => {
-              Keyboard.dismiss(); // 老规矩：防键盘冲突
+              Keyboard.dismiss(); 
               setTimeout(() => {
                 requestVoiceInput((text) => {
-                  // 把语音识别出来的词直接填进搜索框
                   setSearchQuery(prev => prev ? `${prev} ${text}` : text);
                 });
               }, 100);
@@ -627,7 +641,7 @@ const handleBubbleSubmit = async () => {
         windowSize={5}
       />
 
-      {/* 👑 1. V2 赛博告解室 Modal */}
+      {/* 1. V2 赛博告解室 Modal */}
       {activeSignal && (
         <>
           <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={styles.modalBackdrop}>
@@ -645,7 +659,6 @@ const handleBubbleSubmit = async () => {
             <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
               <Text style={styles.modalPrompt}>"{activeSignal.prompt}"</Text>
               
-              {/* V1 兼容：如果有单选 Options */}
               {activeSignal.options && activeSignal.options.length > 0 ? (
                   <View style={styles.optionsWrapper}>
                       {activeSignal.options.map((opt, idx) => (
@@ -655,10 +668,7 @@ const handleBubbleSubmit = async () => {
                       ))}
                   </View>
               ) : (
-                  /* 👑 V2 告解室双输入框 */
                   <View style={styles.openEndedWrapper}>
-                      
-                      {/* 第一层：表面回复 */}
                       <Text style={styles.inputLabel}>What you would say:</Text>
                       <View style={[styles.inputRow, { minHeight: 80, marginBottom: 16 }]}>
                           <TextInput 
@@ -668,7 +678,6 @@ const handleBubbleSubmit = async () => {
                           />
                       </View>
 
-                      {/* 第二层：隐藏的潜台词 (视觉上做成幽灵/日记风格) */}
                       <Text style={[styles.inputLabel, { color: '#8b5cf6' }]}>What you really thought (Hidden):</Text>
                       <View style={[styles.inputRow, { minHeight: 80, backgroundColor: '#f5f3ff', borderColor: '#ddd6fe' }]}>
                           <TextInput 
@@ -695,7 +704,7 @@ const handleBubbleSubmit = async () => {
         </>
       )}
 
-      {/* 👑 2. 潜意识气泡专属 Modal (Vibe Alert) */}
+      {/* 2. 潜意识气泡专属 Modal (Vibe Alert) */}
       {vibeAlert && (
         <>
           <Animated.View entering={FadeIn.duration(300)} exiting={FadeOut.duration(300)} style={styles.vibeBackdrop}>
@@ -786,7 +795,6 @@ const styles = StyleSheet.create({
   privacyRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   privacyText: { color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: '500' },
   
-  // 常规 Modal
   modalBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)', zIndex: 999 },
   modalContainer: { position: 'absolute', bottom: 0, left: 0, right: 0, top: 'auto', backgroundColor: '#fff', borderTopLeftRadius: 32, borderTopRightRadius: 32, zIndex: 1000, paddingBottom: 40 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 20, borderBottomWidth: 1, borderBottomColor: THEME.colors.border },
@@ -805,7 +813,6 @@ const styles = StyleSheet.create({
   submitBtnDisabled: { backgroundColor: THEME.colors.bg_disabled },
   submitBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
 
-  // --- 👑 新增：潜意识弹窗专属样式 ---
   vibeBackdrop: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     backgroundColor: 'rgba(15, 15, 20, 0.85)', 
@@ -861,11 +868,10 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.3)', fontSize: 13, fontWeight: '600'
   },
 
-    // --- 👑 新增：The Void 自定义输入框样式 ---
     customInputWrapper: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: 'rgba(0,0,0,0.7)', // 深色毛玻璃感
+        backgroundColor: 'rgba(0,0,0,0.7)', 
         borderWidth: 1,
         borderColor: 'rgba(255,255,255,0.2)',
         borderRadius: 24,

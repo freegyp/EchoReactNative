@@ -8,19 +8,20 @@ import {
 } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { 
-  Users, UserCircle, MessageSquare, Activity // 👑 预留了一个消息图标，未来你加聊天页可以用
+  Users, UserCircle, MessageSquare, Activity 
 } from 'lucide-react-native';
 
 import { ConnectionsScreen } from '@/ui/screens/contacts/ConnectionsScreen';
 import { ProfileSettingsScreen } from '@/ui/screens/profile/ProfileSettingsScreen';
 import { SignalsScreen } from '@/ui/screens/signals/SignalsScreen';
 
+// 👑 引入 ContactsContext 来获取全局未读总数
+import { useContactsContext } from '@/wrappers/ContactsContext';
 import { THEME } from '@/constants';
 
 const Tab = createBottomTabNavigator();
 
 const styles = StyleSheet.create({
-  // TabBar
   tabBar: { 
     height: 80, 
     backgroundColor: 'rgba(255,255,255,0.95)', 
@@ -34,6 +35,32 @@ const styles = StyleSheet.create({
   tabItem: { alignItems: 'center', justifyContent: 'center', width: 64 },
   tabIconWrapper: { padding: 8, borderRadius: 16, marginBottom: 4 },
   tabLabel: { fontSize: 10, fontWeight: 'bold' },
+  
+  // Signals 预留的红点
+  redDot: { position: 'absolute', top: -2, right: -2, width: 8, height: 8, borderRadius: 4, backgroundColor: '#ef4444', borderWidth: 1, borderColor: '#fff' },
+  
+  // 👑 新增：数字角标的样式 (用于 Connections)
+  badgeContainer: {
+    position: 'absolute',
+    top: -6,
+    right: -8,
+    backgroundColor: '#ef4444',
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: '#fff',
+    paddingHorizontal: 4,
+    zIndex: 10,
+  },
+  badgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+  },
 });
 
 const CustomTabBar = ({ state, descriptors, navigation }) => {
@@ -55,7 +82,8 @@ const CustomTabBar = ({ state, descriptors, navigation }) => {
         const iconElement = Icon ? Icon({
           color: isFocused ? THEME.colors.accent : THEME.colors.text_secondary,
           size: 24,
-          strokeWidth: isFocused ? 2.5 : 2
+          strokeWidth: isFocused ? 2.5 : 2,
+          focused: isFocused // 👑 修复：把 focused 状态传给渲染函数
         }) : null;
 
         return (
@@ -74,23 +102,24 @@ const CustomTabBar = ({ state, descriptors, navigation }) => {
 };
 
 export default function BottomTabs() {
+  // 👑 获取全局未读消息总数
+  const { totalUnread } = useContactsContext();
+
   return (
     <Tab.Navigator
       tabBar={(props) => <CustomTabBar {...props} />} 
       screenOptions={{
-        headerShown: false, // 👑 彻底干掉全局 Header
+        headerShown: false, 
         sceneStyle: { backgroundColor: THEME.colors.bg_paper } 
       }}
     >
-      
       <Tab.Screen 
         name="Signals" 
         component={SignalsScreen} 
         options={{ 
-          tabBarIcon: ({ color, focused }) => (
+          tabBarIcon: ({ color, strokeWidth, focused }) => (
             <View>
-              <Activity size={24} color={color} />
-              {/* 这里可以加个小红点，如果有未处理的冒泡 */}
+              <Activity size={24} color={color} strokeWidth={strokeWidth} />
               {!focused && <View style={styles.redDot} />}
             </View>
           )
@@ -101,7 +130,19 @@ export default function BottomTabs() {
         component={ConnectionsScreen} 
         options={{ 
           tabBarLabel: 'Contacts', 
-          tabBarIcon: (props) => <Users {...props} /> 
+          tabBarIcon: ({ color, strokeWidth }) => (
+            <View>
+              <Users size={24} color={color} strokeWidth={strokeWidth} />
+              {/* 👑 渲染未读数字角标 */}
+              {totalUnread > 0 && (
+                <View style={styles.badgeContainer}>
+                  <Text style={styles.badgeText}>
+                    {totalUnread > 9 ? '9+' : totalUnread}
+                  </Text>
+                </View>
+              )}
+            </View>
+          ) 
         }}
       />
       <Tab.Screen 
@@ -109,7 +150,7 @@ export default function BottomTabs() {
         component={ProfileSettingsScreen} 
         options={{ 
           tabBarLabel: 'Profile', 
-          tabBarIcon: (props) => <UserCircle {...props} />
+          tabBarIcon: ({ color, strokeWidth }) => <UserCircle size={24} color={color} strokeWidth={strokeWidth} />
         }}
       />
     </Tab.Navigator>
