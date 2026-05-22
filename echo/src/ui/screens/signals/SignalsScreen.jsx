@@ -429,13 +429,13 @@ const handleBubbleSubmit = async () => {
          verdict: verdict, target_raw_reply: surfaceText 
       });
     } else {
-      let finalAnswerText = surfaceText.trim();
-      if (subtextText.trim()) {
-          finalAnswerText = `[What I said]: ${surfaceText.trim()}\n[What I actually thought but hid]: ${subtextText.trim()}`;
-      }
+      // 👑 直接组装 JSON Payload，不再拼接字符串
+      const payload = {
+        surface_text: surfaceText.trim(),
+        hidden_subtext: subtextText.trim()
+      };
       
-      // 提交给后端，后端会自动删除数据库中的节点，进一步触发 onSnapshot 确认
-      await BubbleAPI.submitBubbleAnswer(signalToProcess.id, finalAnswerText);
+      await BubbleAPI.submitBubbleAnswer(signalToProcess.id, payload);
     }
   } catch (error) {
     console.error("Answer submission failed", error);
