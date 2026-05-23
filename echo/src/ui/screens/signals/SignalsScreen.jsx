@@ -668,36 +668,58 @@ const handleBubbleSubmit = async () => {
                       ))}
                   </View>
               ) : (
-                  <View style={styles.openEndedWrapper}>
-                      <Text style={styles.inputLabel}>What you would say:</Text>
-                      <View style={[styles.inputRow, { minHeight: 80, marginBottom: 16 }]}>
-                          <TextInput 
-                              style={styles.openEndedInput} placeholder="Type your response..."
-                              placeholderTextColor={THEME.colors.text_disabled} multiline
-                              value={surfaceText} onChangeText={setSurfaceText} autoFocus
-                          />
-                      </View>
+                <View style={styles.openEndedWrapper}>
+                    <Text style={styles.inputLabel}>What you would say:</Text>
+                    <View style={[styles.inputRow, { minHeight: 80, marginBottom: 16 }]}>
+                        <TextInput 
+                            style={styles.openEndedInput} placeholder="Type your response..."
+                            placeholderTextColor={THEME.colors.text_disabled} multiline
+                            value={surfaceText} onChangeText={setSurfaceText} autoFocus
+                        />
+                        {/* 👑 新增：表面回答的麦克风按钮 */}
+                        <TouchableOpacity 
+                            style={styles.micBtn}
+                            onPress={() => {
+                                requestVoiceInput((text) => {
+                                    setSurfaceText(prev => prev ? `${prev} ${text}` : text);
+                                });
+                            }}
+                        >
+                            <Mic size={18} color={THEME.colors.text_secondary} />
+                        </TouchableOpacity>
+                    </View>
 
-                      <Text style={[styles.inputLabel, { color: '#8b5cf6' }]}>What you really thought (Hidden):</Text>
-                      <View style={[styles.inputRow, { minHeight: 80, backgroundColor: '#f5f3ff', borderColor: '#ddd6fe' }]}>
-                          <TextInput 
-                              style={[styles.openEndedInput, { color: '#6d28d9' }]} placeholder="Confess to the void..."
-                              placeholderTextColor="#c4b5fd" multiline
-                              value={subtextText} onChangeText={setSubtextText}
-                          />
-                      </View>
-                      
-                      <Text style={styles.confessionHint}>* Echo will use your hidden thoughts to build a more profound resonance map. The asker will NOT see this text directly.</Text>
+                    <Text style={[styles.inputLabel, { color: '#8b5cf6' }]}>What you really thought (Hidden):</Text>
+                    <View style={[styles.inputRow, { minHeight: 80, backgroundColor: '#f5f3ff', borderColor: '#ddd6fe' }]}>
+                        <TextInput 
+                            style={[styles.openEndedInput, { color: '#6d28d9' }]} placeholder="Confess to the void..."
+                            placeholderTextColor="#c4b5fd" multiline
+                            value={subtextText} onChangeText={setSubtextText}
+                        />
+                        {/* 👑 新增：潜台词的麦克风按钮（适配了紫色的UI主题） */}
+                        <TouchableOpacity 
+                            style={[styles.micBtn, { backgroundColor: '#ede9fe', shadowOpacity: 0 }]}
+                            onPress={() => {
+                                requestVoiceInput((text) => {
+                                    setSubtextText(prev => prev ? `${prev} ${text}` : text);
+                                });
+                            }}
+                        >
+                            <Mic size={18} color="#8b5cf6" />
+                        </TouchableOpacity>
+                    </View>
+                    
+                    <Text style={styles.confessionHint}>* Echo will use your hidden thoughts to build a more profound resonance map. The asker will NOT see this text directly.</Text>
 
-                      <TouchableOpacity 
-                          style={[styles.submitBtn, !surfaceText.trim() && styles.submitBtnDisabled]}
-                          disabled={!surfaceText.trim()}
-                          onPress={handleBubbleSubmit}
-                      >
-                          <Text style={styles.submitBtnText}>Submit to Oracle</Text>
-                          <Send size={16} color="#fff" style={{ marginLeft: 8 }} />
-                      </TouchableOpacity>
-                  </View>
+                    <TouchableOpacity 
+                        style={[styles.submitBtn, !surfaceText.trim() && styles.submitBtnDisabled]}
+                        disabled={!surfaceText.trim()}
+                        onPress={handleBubbleSubmit}
+                    >
+                        <Text style={styles.submitBtnText}>Submit to Oracle</Text>
+                        <Send size={16} color="#fff" style={{ marginLeft: 8 }} />
+                    </TouchableOpacity>
+                </View>
               )}
             </ScrollView>
           </Animated.View>
