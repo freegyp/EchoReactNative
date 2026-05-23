@@ -220,28 +220,37 @@ export const SignalLostModal = ({ isOpen, onClose }) => {
         </SafeAreaView>
         <Animated.View entering={FadeInDown.springify().damping(25).stiffness(200)} style={styles.bcCardContainer}>
           <View ref={posterRef} collapsable={false} style={styles.posterInner}>
-            <View style={styles.contextHeader}><Text style={styles.contextHeaderText}>Seeking My Anomaly</Text></View>
+            {/* 👑 替换 1：顶部标签 (雷达扫描已启动) */}
+            <View style={styles.contextHeader}><Text style={styles.contextHeaderText}>Radar Sweep Initiated</Text></View>
             <View style={styles.indicatorRow}>
               <Animated.View style={[pulseStyle]}><Search size={14} color="#FFCC99" /></Animated.View>
-              <Text style={styles.indicatorText}>Matching Probability: 0.003%</Text>
+              {/* 👑 替换 2：概率匹配 -> 未知特征 */}
+              <Text style={styles.indicatorText}>Target Signature: Unknown</Text>
             </View>
             <View style={styles.bcCardSolid}>
               <Animated.View style={[styles.bcOrb1, orbStyle]} />
               <View style={styles.iconWrapper}>
                 <Animated.View style={[pulseStyle]}><Map size={24} color="#FFCC99" /></Animated.View>
               </View>
-              <Text style={styles.bcTitle}>A Missed Connection</Text>
-              <Text style={styles.descriptionText}>Echo searched the campus grid. The frequency you requested is currently undetected. You are looking for a <Text style={styles.highlightText}>rare resonance</Text>.</Text>
+              {/* 👑 替换 3：标题 -> 信号已投放 */}
+              <Text style={styles.bcTitle}>Signal Deployed in the Void</Text>
+              {/* 👑 替换 4：文案 -> 悬念挑战 */}
+              <Text style={styles.descriptionText}>
+                A blind signal has been cast into the network. <Text style={styles.highlightText}>Will you be the one to decode it?</Text>
+              </Text>
               <View style={styles.tagsArea}>
-                <View style={styles.rareBadge}><Text style={styles.rareBadgeText}>[ UNDISCOVERED VIBE ]</Text></View>
+                {/* 👑 替换 5：未知频率 -> 盲盒探针 */}
+                <View style={styles.rareBadge}><Text style={styles.rareBadgeText}>[ BLIND PROBE ACTIVE ]</Text></View>
                 <View style={styles.redactedRow}>
-                  <View style={styles.redactedBox}><Text style={styles.redactedText}>A hidden preference...</Text></View>
-                  <View style={styles.redactedBox}><Text style={styles.redactedText}>A specific memory...</Text></View>
+                  {/* 👑 替换 6：黑盒文字 -> 挑衅与安全感 */}
+                  <View style={styles.redactedBox}><Text style={styles.redactedText}>Dare to answer...</Text></View>
+                  <View style={styles.redactedBox}><Text style={styles.redactedText}>No tracks left behind...</Text></View>
                 </View>
               </View>
               <View style={styles.watermarkContainer}>
                  <View style={styles.watermarkTextWrapper}>
-                    <Text style={styles.watermarkSubtitle}>Scan to decode this rarity:</Text>
+                    {/* 👑 替换 7：扫码文案 */}
+                    <Text style={styles.watermarkSubtitle}>Scan to enter the grid:</Text>
                     <Text style={styles.watermarkTitle}>FOLLOWECHO.COM</Text>
                  </View>
                  <View style={styles.qrWrapper}>
@@ -253,7 +262,8 @@ export const SignalLostModal = ({ isOpen, onClose }) => {
           <View style={styles.bcActionArea}>
             <TouchableOpacity style={styles.bcIgBtn} activeOpacity={0.8} onPress={handleShare}>
               <InstagramSvg size={18} color="#2A1D16" />
-              <Text style={styles.bcIgBtnText}>Send a Flare (IG Story)</Text>
+              {/* 👑 替换 8：IG分享按钮文字 */}
+              <Text style={styles.bcIgBtnText}>Drop to IG Story</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.dismissBtn} onPress={onClose}>
               <Text style={styles.dismissBtnText}>Abandon Search</Text>

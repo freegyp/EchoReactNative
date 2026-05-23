@@ -84,8 +84,9 @@ export const MyQRCodeScreen = () => {
             />
           </View>
 
+          {/* 👑 核心替换：抛弃“揭露身份”的压迫感，换成带有诱惑性的私密邀请 */}
           <Text style={styles.instructionText}>
-            Scan the QR code to securely initiate a connection and reveal your identity.
+            Scan to enter my radar and drop a blind signal. No tracks left behind.
           </Text>
         </View>
       </View>
