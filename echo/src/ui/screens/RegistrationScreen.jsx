@@ -3,9 +3,10 @@ import {
   StyleSheet, Text, View, ScrollView, TextInput, 
   TouchableOpacity, Image,
   Platform, ActivityIndicator, Alert,
-  Keyboard, TouchableWithoutFeedback
+  Keyboard, //TouchableWithoutFeedback
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+// import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
   ArrowRight, Cpu, Compass, BrainCircuit, Sparkles, MapPin, BatteryCharging, ShieldAlert,
@@ -327,253 +328,256 @@ export const RegistrationScreen = () => {
   
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: THEME.colors.bg_paper}}>
-      <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-          <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.onboardingContainer}>
-            
-            <View style={styles.onboardingProgressHeader}>
-              <View style={{flexDirection: 'row', gap: 8}}>
-                {Array.from({length: TOTAL_STEPS}).map((_, i) => {
-                  const displayIndex = i + 1;
-                  return (
-                    <View key={displayIndex} style={[styles.onboardingDot, displayIndex === step ? styles.onboardingDotActive : (displayIndex < step ? styles.onboardingDotPast : styles.onboardingDotFuture)]} />
-                  );
-                })}
-              </View>
-              <Text style={styles.onboardingProgressText}>
-                {step === 1 ? 'Identity' : 'Calibration'}
-              </Text>
+      <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.onboardingContainer}>
+        <KeyboardAwareScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.onboardingContainer} // flexGrow: 1 会在这里生效
+          keyboardShouldPersistTaps="handled" // 点击输入框外自动收起键盘
+          bottomOffset={20} // 键盘弹起时，焦点输入框距离键盘的额外安全距离
+          showsVerticalScrollIndicator={false}
+        >
+
+          <View style={styles.onboardingProgressHeader}>
+            <View style={{flexDirection: 'row', gap: 8}}>
+              {Array.from({length: TOTAL_STEPS}).map((_, i) => {
+                const displayIndex = i + 1;
+                return (
+                  <View key={displayIndex} style={[styles.onboardingDot, displayIndex === step ? styles.onboardingDotActive : (displayIndex < step ? styles.onboardingDotPast : styles.onboardingDotFuture)]} />
+                );
+              })}
             </View>
-  
-            <View style={styles.onboardingContent}>
-              {step === 1 && (
-                <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainer}>
-                  
-                  {/* 👑 Avatar Section */}
-                  <View style={styles.avatarSection}>
-                    <TouchableOpacity onPress={handlePickAvatar} style={styles.avatarWrapper} activeOpacity={0.8}>
-                      {formData.avatarUri ? (
-                        <Image source={{ uri: formData.avatarUri }} style={styles.avatarImage} />
-                      ) : (
-                        <Text style={styles.avatarPlaceholderText}>
-                          {formData.name ? formData.name.charAt(0).toUpperCase() : '?'}
-                        </Text>
+            <Text style={styles.onboardingProgressText}>
+              {step === 1 ? 'Identity' : 'Calibration'}
+            </Text>
+          </View>
+
+          <View style={styles.onboardingContent}>
+            {step === 1 && (
+              <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainer}>
+                
+                {/* 👑 Avatar Section */}
+                <View style={styles.avatarSection}>
+                  <TouchableOpacity onPress={handlePickAvatar} style={styles.avatarWrapper} activeOpacity={0.8}>
+                    {formData.avatarUri ? (
+                      <Image source={{ uri: formData.avatarUri }} style={styles.avatarImage} />
+                    ) : (
+                      <Text style={styles.avatarPlaceholderText}>
+                        {formData.name ? formData.name.charAt(0).toUpperCase() : '?'}
+                      </Text>
+                    )}
+                    <View style={styles.cameraBadge}>
+                      <Camera size={14} color="#fff" />
+                    </View>
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={[styles.stepTitle, {textAlign: 'center'}]}>Establish Presence</Text>
+                <Text style={[styles.stepSubtitle, {textAlign: 'center', marginBottom: 32}]}>
+                  Echo requires a clear identity to navigate your social network.
+                </Text>
+                
+                <View style={{gap: 20}}>
+                  {/* Name Input */}
+                  <View>
+                    <Text style={styles.labelText}>Display Name</Text>
+                    <View style={[styles.obInputBox, formData.name ? styles.obInputBoxActive : {}]}>
+                      <TextInput 
+                        value={formData.name} 
+                        onChangeText={t => setFormData({...formData, name: t})} 
+                        placeholder="What do your friends call you?" 
+                        placeholderTextColor={THEME.colors.text_disabled} 
+                        style={styles.obInput} 
+                      />
+                    </View>
+                  </View>
+
+                  {/* 👑 Echo ID / Handle Input */}
+                  <View>
+                    <View style={[styles.labelRow, {justifyContent: 'space-between', marginBottom: 0}]}>
+                      <Text style={styles.labelText}>Echo ID</Text>
+                      <Text style={{fontSize: 10, color: THEME.colors.text_disabled}}>Optional</Text>
+                    </View>
+                    
+                    <View style={[
+                      styles.obInputBox, 
+                      formData.handle ? styles.obInputBoxActive : {},
+                      handleAvailable === false ? { borderColor: '#ef4444', backgroundColor: '#fef2f2' } : {} // 报错标红
+                    ]}>
+                      <Text style={styles.obInputPrefix}>@</Text>
+                      <TextInput 
+                        value={formData.handle} 
+                        onChangeText={t => setFormData({...formData, handle: t.replace(/\s/g, '')})} 
+                        placeholder="Unique identifier for discovery" 
+                        placeholderTextColor={THEME.colors.text_disabled} 
+                        autoCapitalize="none"
+                        style={styles.obInput} 
+                      />
+                      
+                      {/* 👑 实时状态 UI 反馈 */}
+                      {handleCheckLoading && (
+                        <ActivityIndicator size="small" color={THEME.colors.accent} style={{marginLeft: 8}} />
                       )}
-                      <View style={styles.cameraBadge}>
-                        <Camera size={14} color="#fff" />
-                      </View>
+                      {!handleCheckLoading && handleAvailable === true && (
+                        <CheckCircle size={20} color="#22c55e" style={{marginLeft: 8}} />
+                      )}
+                      {!handleCheckLoading && handleAvailable === false && (
+                        <X size={20} color="#ef4444" style={{marginLeft: 8}} />
+                      )}
+                    </View>
+
+                    {/* 错误提示文字 */}
+                    {!handleCheckLoading && handleAvailable === false && (
+                      <Text style={{color: '#ef4444', fontSize: 12, marginTop: 6, fontWeight: '500'}}>
+                        {formData.handle.length < 3 ? "Handle must be at least 3 characters." : "This Echo ID is already taken."}
+                      </Text>
+                    )}
+                  </View>
+
+                  {/* Gender Selection */}
+                  <View>
+                    <Text style={styles.labelText}>Biological / Identified Gender</Text>
+                    <View style={{flexDirection: 'row', gap: 12, marginTop: 8}}>
+                      {['Male', 'Female', 'Other'].map(g => (
+                        <TouchableOpacity key={g} onPress={() => setFormData({...formData, gender: g})} style={[styles.obGenderBtn, formData.gender === g ? styles.obGenderBtnActive : {}]}>
+                          <Text style={[styles.obGenderBtnText, formData.gender === g ? styles.obGenderBtnTextActive : {}]}>{g}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+
+                  {/* DOB Input */}
+                  <View>
+                    <Text style={styles.labelText}>Date of Birth</Text>
+                    <View style={[styles.obInputBox, formData.dob.length === 10 ? styles.obInputBoxActive : {}]}>
+                      <TextInput 
+                        value={formData.dob} 
+                        onChangeText={handleDobChange} 
+                        placeholder="YYYY-MM-DD" 
+                        placeholderTextColor={THEME.colors.text_disabled} 
+                        keyboardType="numeric" 
+                        maxLength={10} 
+                        style={styles.obInput} 
+                      />
+                    </View>
+                  </View>
+                </View>
+              </Animated.View>
+            )}
+
+            {step > 1 && currentQuestion && (
+              <View style={styles.stepContainerCenter}>
+                <View style={styles.labelRow}>
+                  <CurrentIcon size={16} color={THEME.colors.accent} />
+                  <Text style={[styles.labelText, {color: THEME.colors.accent}]}>{currentQuestion.label}</Text>
+                </View>
+                
+                <View style={styles.chatBubble}>
+                  <Text style={styles.chatBubbleText}>{currentQuestion.question}</Text>
+                </View>
+
+                {currentQuestion.type === 'text' ? (
+                  // 👑 改进后的带麦克风输入区
+                  <View style={{ position: 'relative' }}>
+                    <TextInput 
+                      value={surveyData[currentQuestion.id]} 
+                      onChangeText={t => setSurveyData({...surveyData, [currentQuestion.id]: t})} 
+                      placeholder={currentQuestion.placeholder} 
+                      placeholderTextColor="rgba(156, 137, 128, 0.4)" 
+                      multiline 
+                      autoFocus 
+                      style={[styles.obTextArea, { paddingRight: 50 }]} // 给右边留出按钮空间
+                    />
+                    
+                    <TouchableOpacity 
+                      style={{
+                        position: 'absolute',
+                        right: 8,
+                        bottom: 16, // 对齐底部下划线
+                        backgroundColor: '#fff',
+                        padding: 10,
+                        borderRadius: 20,
+                        shadowColor: '#000',
+                        shadowOffset: { width: 0, height: 2 },
+                        shadowOpacity: 0.05,
+                        shadowRadius: 4,
+                        elevation: 2,
+                      }}
+                      onPress={() => {
+                        Keyboard.dismiss(); // 1. 先收起软键盘
+                        setTimeout(() => {
+                          requestVoiceInput((text) => {
+                            // 2. 将语音识别结果追加到当前输入框
+                            setSurveyData(prev => {
+                              const oldText = prev[currentQuestion.id] || '';
+                              return {
+                                ...prev,
+                                [currentQuestion.id]: oldText ? `${oldText} ${text}` : text
+                              };
+                            });
+                          });
+                        }, 100);
+                      }}
+                    >
+                      <Mic size={20} color={THEME.colors.accent} />
                     </TouchableOpacity>
                   </View>
 
-                  <Text style={[styles.stepTitle, {textAlign: 'center'}]}>Establish Presence</Text>
-                  <Text style={[styles.stepSubtitle, {textAlign: 'center', marginBottom: 32}]}>
-                    Echo requires a clear identity to navigate your social network.
-                  </Text>
-                  
-                  <View style={{gap: 20}}>
-                    {/* Name Input */}
-                    <View>
-                      <Text style={styles.labelText}>Display Name</Text>
-                      <View style={[styles.obInputBox, formData.name ? styles.obInputBoxActive : {}]}>
-                        <TextInput 
-                          value={formData.name} 
-                          onChangeText={t => setFormData({...formData, name: t})} 
-                          placeholder="What do your friends call you?" 
-                          placeholderTextColor={THEME.colors.text_disabled} 
-                          style={styles.obInput} 
-                        />
-                      </View>
-                    </View>
-
-                    {/* 👑 Echo ID / Handle Input */}
-                    <View>
-                      <View style={[styles.labelRow, {justifyContent: 'space-between', marginBottom: 0}]}>
-                        <Text style={styles.labelText}>Echo ID</Text>
-                        <Text style={{fontSize: 10, color: THEME.colors.text_disabled}}>Optional</Text>
-                      </View>
-                      
-                      <View style={[
-                        styles.obInputBox, 
-                        formData.handle ? styles.obInputBoxActive : {},
-                        handleAvailable === false ? { borderColor: '#ef4444', backgroundColor: '#fef2f2' } : {} // 报错标红
-                      ]}>
-                        <Text style={styles.obInputPrefix}>@</Text>
-                        <TextInput 
-                          value={formData.handle} 
-                          onChangeText={t => setFormData({...formData, handle: t.replace(/\s/g, '')})} 
-                          placeholder="Unique identifier for discovery" 
-                          placeholderTextColor={THEME.colors.text_disabled} 
-                          autoCapitalize="none"
-                          style={styles.obInput} 
-                        />
-                        
-                        {/* 👑 实时状态 UI 反馈 */}
-                        {handleCheckLoading && (
-                          <ActivityIndicator size="small" color={THEME.colors.accent} style={{marginLeft: 8}} />
-                        )}
-                        {!handleCheckLoading && handleAvailable === true && (
-                          <CheckCircle size={20} color="#22c55e" style={{marginLeft: 8}} />
-                        )}
-                        {!handleCheckLoading && handleAvailable === false && (
-                          <X size={20} color="#ef4444" style={{marginLeft: 8}} />
-                        )}
-                      </View>
-
-                      {/* 错误提示文字 */}
-                      {!handleCheckLoading && handleAvailable === false && (
-                        <Text style={{color: '#ef4444', fontSize: 12, marginTop: 6, fontWeight: '500'}}>
-                          {formData.handle.length < 3 ? "Handle must be at least 3 characters." : "This Echo ID is already taken."}
-                        </Text>
-                      )}
-                    </View>
-  
-                    {/* Gender Selection */}
-                    <View>
-                      <Text style={styles.labelText}>Biological / Identified Gender</Text>
-                      <View style={{flexDirection: 'row', gap: 12, marginTop: 8}}>
-                        {['Male', 'Female', 'Other'].map(g => (
-                          <TouchableOpacity key={g} onPress={() => setFormData({...formData, gender: g})} style={[styles.obGenderBtn, formData.gender === g ? styles.obGenderBtnActive : {}]}>
-                            <Text style={[styles.obGenderBtnText, formData.gender === g ? styles.obGenderBtnTextActive : {}]}>{g}</Text>
+                ) : (
+                  <>
+                    <Text style={[styles.labelText, {marginBottom: 16, marginTop: -8}]}>Select up to 3 tags</Text>
+                    <View style={styles.tagsContainer}>
+                      {AVAILABLE_TAGS.map(tag => {
+                        const isSelected = surveyData.stateTags.includes(tag);
+                        return (
+                          <TouchableOpacity key={tag} onPress={() => handleTagToggle(tag)} style={[styles.obTagBtn, isSelected ? styles.obTagBtnActive : {}]}>
+                            <Text style={[styles.obTagBtnText, isSelected ? styles.obTagBtnTextActive : {}]}>{tag}</Text>
                           </TouchableOpacity>
-                        ))}
-                      </View>
+                        )
+                      })}
                     </View>
-  
-                    {/* DOB Input */}
-                    <View>
-                      <Text style={styles.labelText}>Date of Birth</Text>
-                      <View style={[styles.obInputBox, formData.dob.length === 10 ? styles.obInputBoxActive : {}]}>
-                        <TextInput 
-                          value={formData.dob} 
-                          onChangeText={handleDobChange} 
-                          placeholder="YYYY-MM-DD" 
-                          placeholderTextColor={THEME.colors.text_disabled} 
-                          keyboardType="numeric" 
-                          maxLength={10} 
-                          style={styles.obInput} 
-                        />
-                      </View>
-                    </View>
-                  </View>
-                </Animated.View>
-              )}
-  
-              {step > 1 && currentQuestion && (
-                <View style={styles.stepContainerCenter}>
-                  <View style={styles.labelRow}>
-                    <CurrentIcon size={16} color={THEME.colors.accent} />
-                    <Text style={[styles.labelText, {color: THEME.colors.accent}]}>{currentQuestion.label}</Text>
-                  </View>
-                  
-                  <View style={styles.chatBubble}>
-                    <Text style={styles.chatBubbleText}>{currentQuestion.question}</Text>
-                  </View>
-  
-                  {currentQuestion.type === 'text' ? (
-                    // 👑 改进后的带麦克风输入区
-                    <View style={{ position: 'relative' }}>
-                      <TextInput 
-                        value={surveyData[currentQuestion.id]} 
-                        onChangeText={t => setSurveyData({...surveyData, [currentQuestion.id]: t})} 
-                        placeholder={currentQuestion.placeholder} 
-                        placeholderTextColor="rgba(156, 137, 128, 0.4)" 
-                        multiline 
-                        autoFocus 
-                        style={[styles.obTextArea, { paddingRight: 50 }]} // 给右边留出按钮空间
-                      />
-                      
-                      <TouchableOpacity 
-                        style={{
-                          position: 'absolute',
-                          right: 8,
-                          bottom: 16, // 对齐底部下划线
-                          backgroundColor: '#fff',
-                          padding: 10,
-                          borderRadius: 20,
-                          shadowColor: '#000',
-                          shadowOffset: { width: 0, height: 2 },
-                          shadowOpacity: 0.05,
-                          shadowRadius: 4,
-                          elevation: 2,
-                        }}
-                        onPress={() => {
-                          Keyboard.dismiss(); // 1. 先收起软键盘
-                          setTimeout(() => {
-                            requestVoiceInput((text) => {
-                              // 2. 将语音识别结果追加到当前输入框
-                              setSurveyData(prev => {
-                                const oldText = prev[currentQuestion.id] || '';
-                                return {
-                                  ...prev,
-                                  [currentQuestion.id]: oldText ? `${oldText} ${text}` : text
-                                };
-                              });
-                            });
-                          }, 100);
-                        }}
-                      >
-                        <Mic size={20} color={THEME.colors.accent} />
-                      </TouchableOpacity>
-                    </View>
-
-                  ) : (
-                    <>
-                      <Text style={[styles.labelText, {marginBottom: 16, marginTop: -8}]}>Select up to 3 tags</Text>
-                      <View style={styles.tagsContainer}>
-                        {AVAILABLE_TAGS.map(tag => {
-                          const isSelected = surveyData.stateTags.includes(tag);
-                          return (
-                            <TouchableOpacity key={tag} onPress={() => handleTagToggle(tag)} style={[styles.obTagBtn, isSelected ? styles.obTagBtnActive : {}]}>
-                              <Text style={[styles.obTagBtnText, isSelected ? styles.obTagBtnTextActive : {}]}>{tag}</Text>
-                            </TouchableOpacity>
-                          )
-                        })}
-                      </View>
-                    </>
-                  )}
-                </View>
-              )}
-            </View>
-  
-            {/* Footer Actions */}
-            <View style={styles.onboardingFooter}>
-              {step > 1 ? (
-                <TouchableOpacity onPress={() => setStep(step - 1)} style={styles.obBackBtn}>
-                  <Text style={styles.obBackBtnText}>Back</Text>
-                </TouchableOpacity>
-              ) : <View />}
-              
-              <TouchableOpacity 
-                onPress={nextStep} 
-                disabled={!isStepValid} 
-                style={[
-                  styles.obNextBtn, 
-                  !isStepValid && styles.disabledBtn,
-                  step > 1 && !hasInputForCurrentStep && styles.skipBtn
-                ]}
-              >
-                <Text style={[
-                  styles.obNextBtnText, 
-                  !isStepValid && styles.disabledBtnText,
-                  step > 1 && !hasInputForCurrentStep && styles.skipBtnText
-                ]}>
-                  {step === 1 
-                    ? 'Continue' 
-                    : (!hasInputForCurrentStep 
-                        ? 'Skip' 
-                        : (step === TOTAL_STEPS ? 'Complete' : 'Continue') 
-                      )
-                  }
-                </Text>
-                {step < TOTAL_STEPS && hasInputForCurrentStep && (
-                  <ArrowRight size={18} color={isStepValid ? '#fff' : THEME.colors.text_disabled} />
+                  </>
                 )}
+              </View>
+            )}
+          </View>
+
+          {/* Footer Actions */}
+          <View style={styles.onboardingFooter}>
+            {step > 1 ? (
+              <TouchableOpacity onPress={() => setStep(step - 1)} style={styles.obBackBtn}>
+                <Text style={styles.obBackBtnText}>Back</Text>
               </TouchableOpacity>
-            </View>
-  
-          </Animated.View>
-        </TouchableWithoutFeedback>
-      </KeyboardAvoidingView>
+            ) : <View />}
+            
+            <TouchableOpacity 
+              onPress={nextStep} 
+              disabled={!isStepValid} 
+              style={[
+                styles.obNextBtn, 
+                !isStepValid && styles.disabledBtn,
+                step > 1 && !hasInputForCurrentStep && styles.skipBtn
+              ]}
+            >
+              <Text style={[
+                styles.obNextBtnText, 
+                !isStepValid && styles.disabledBtnText,
+                step > 1 && !hasInputForCurrentStep && styles.skipBtnText
+              ]}>
+                {step === 1 
+                  ? 'Continue' 
+                  : (!hasInputForCurrentStep 
+                      ? 'Skip' 
+                      : (step === TOTAL_STEPS ? 'Complete' : 'Continue') 
+                    )
+                }
+              </Text>
+              {step < TOTAL_STEPS && hasInputForCurrentStep && (
+                <ArrowRight size={18} color={isStepValid ? '#fff' : THEME.colors.text_disabled} />
+              )}
+            </TouchableOpacity>
+          </View>
+        </KeyboardAwareScrollView>
+      </Animated.View>
     </SafeAreaView>
   );
 };
