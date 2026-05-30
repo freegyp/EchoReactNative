@@ -185,12 +185,19 @@ export const RegistrationScreen = () => {
   const handleComplete = useCallback(async (is_full_survey = true) => {
     try {
       // 👑 1. 首先提交基础文本资料
-      await updateProfile({
-          nickname: formData.name,
-          handle: formData.handle.toLowerCase().trim(),
-          gender: formData.gender.toLowerCase(),
-          dob: formData.dob,
-      });
+      const payload = {
+        nickname: formData.name.trim(),
+        gender: formData.gender.toLowerCase(), // 确保后端的 GenderEnum 接受全小写
+        dob: formData.dob,
+      };
+
+      // 只有当 handle 真正有内容时，才附带上去
+      const cleanedHandle = formData.handle.toLowerCase().trim();
+      if (cleanedHandle.length >= 3) {
+        payload.handle = cleanedHandle;
+      }
+
+      await updateProfile(payload);
 
       // 👑 2. 如果用户选择了头像，则调用专用通道上传
       if (formData.avatarUri) {
@@ -386,6 +393,7 @@ export const RegistrationScreen = () => {
                         onChangeText={t => setFormData({...formData, name: t})} 
                         placeholder="What do your friends call you?" 
                         placeholderTextColor={THEME.colors.text_disabled} 
+                        maxLength={20} // 👑 新增：直接对齐后端的 max_length=20
                         style={styles.obInput} 
                       />
                     </View>
@@ -406,10 +414,12 @@ export const RegistrationScreen = () => {
                       <Text style={styles.obInputPrefix}>@</Text>
                       <TextInput 
                         value={formData.handle} 
-                        onChangeText={t => setFormData({...formData, handle: t.replace(/\s/g, '')})} 
+                        // 👑 修改：只允许字母、数字、下划线，直接从源头掐断其他字符
+                        onChangeText={t => setFormData({...formData, handle: t.replace(/[^a-zA-Z0-9_]/g, '')})} 
                         placeholder="Unique identifier for discovery" 
                         placeholderTextColor={THEME.colors.text_disabled} 
                         autoCapitalize="none"
+                        maxLength={20} // 👑 新增：对齐后端的 max_length=20
                         style={styles.obInput} 
                       />
                       
