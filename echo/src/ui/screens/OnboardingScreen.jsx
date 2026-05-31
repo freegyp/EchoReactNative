@@ -49,7 +49,7 @@ export function OnboardingScreen({ finishOnboarding }) {
   const [step, setStep] = useState(0);
   const [selectedVibe, setSelectedVibe] = useState(null);
 
-  const VIBES = ["Neon Isolation", "Craving Chaos", "Existential Wanderlust", "Strictly Business", "Looking For Trouble"];
+  const VIBES = ["Feeling Petty", "Craving Drama", "Looking for Gym Buddy", "Just Want to Vent", "Bored Out of My Mind"];
 
   const handleNext = () => {
     if (step < 3) setStep(step + 1);
@@ -77,9 +77,9 @@ export function OnboardingScreen({ finishOnboarding }) {
               <View style={styles.introIconBox}>
                 <Eye size={48} color={THEME.colors.accent} strokeWidth={1.5} />
               </View>
-              <Text style={styles.introTitle}>Enter The Void.</Text>
+              <Text style={styles.introTitle}>Say What You Feel.</Text>
               <Text style={styles.introDesc}>
-                Echo doesn't ask who you want to date. It watches what your subconscious craves. No faces, no swiping, just pure aesthetic resonance.
+                No fake profiles. No endless swiping. Just drop your honest voice notes, reveal hidden traits, and connect through real vibes.
               </Text>
             </Animated.View>
           )}
@@ -87,36 +87,35 @@ export function OnboardingScreen({ finishOnboarding }) {
           {/* 👑 Step 1: Core Mechanics (Updated with Direct Action & AI Broker) */}
           {step === 1 && (
             <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.introStep}>
-              <Text style={[styles.introTitle, { marginBottom: 32 }]}>The Protocol</Text>
+              <Text style={[styles.introTitle, { marginBottom: 32 }]}>How It Works</Text>
               <View style={{ gap: 24, paddingHorizontal: 16 }}>
                 
-                {/* 1. 更直白的 Visual Radar */}
+                {/* 1. 吐槽照片墙 */}
                 <View style={styles.introFeatureRow}>
                   <View style={styles.introFeatureIcon}><Images size={20} color={THEME.colors.accent} /></View>
                   <Text style={styles.introFeatureText}>
-                    <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Visual Radar: </Text> 
-                    React to a stream of images. Echo translates your aesthetic instincts into a deep psychological map.
+                    <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Vent & React: </Text> 
+                    Tap reactions or drop voice memos on daily photos. Our AI learns your real taste from your raw rants.
                   </Text>
                 </View>
                 
-                {/* 2. 高级且有用的 AI Broker */}
+                {/* 2. 秘密印象 (明暗交织) */}
                 <View style={styles.introFeatureRow}>
                   <View style={styles.introFeatureIcon}><Search size={20} color={THEME.colors.accent} /></View>
                   <Text style={styles.introFeatureText}>
-                    <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>The AI Broker: </Text> 
-                    Whisper your ideal connection to the AI—a co-founder, a gym buddy, or a date. It will scour the hidden graph to find your exact match.
+                    <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Secret Impressions: </Text> 
+                    Add friends by username or QR. Anonymously view what they really think about you, and leave your own honest reviews.
                   </Text>
                 </View>
 
-                {/* 3. 悬案试探 */}
+                {/* 3. 匿名精神试探 */}
                 <View style={styles.introFeatureRow}>
                   <View style={styles.introFeatureIcon}><Zap size={20} color={THEME.colors.accent} /></View>
                   <Text style={styles.introFeatureText}>
-                    <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Phantom Probes: </Text> 
-                    Test the waters with someone in your circle using camouflaged AI questions. Plausible deniability is strictly guaranteed.
+                    <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Anonymous Probing: </Text> 
+                    Want to test the waters? Use our AI channel to send anonymous, playful voice questions to your circle. 
                   </Text>
                 </View>
-
               </View>
             </Animated.View>
           )}
@@ -143,7 +142,7 @@ export function OnboardingScreen({ finishOnboarding }) {
               <View style={{ height: 80, justifyContent: 'center', marginTop: 16, paddingHorizontal: 16 }}>
                 {selectedVibe && (
                   <Animated.Text entering={FadeInDown} style={styles.introVibeFeedback}>
-                    Signal captured. The Void is calibrating to your frequency...
+                    Vibe captured. Prepping your anonymous radar...
                   </Animated.Text>
                 )}
               </View>
@@ -156,12 +155,12 @@ export function OnboardingScreen({ finishOnboarding }) {
               <View style={[styles.introIconBox, { borderRadius: 24, padding: 20 }]}>
                 <Shield size={40} color={THEME.colors.accent} strokeWidth={1.5} />
               </View>
-              <Text style={styles.introTitle}>Zero-Trust Privacy</Text>
+              <Text style={styles.introTitle}>You Are Incognito</Text>
               <Text style={[styles.introDesc, { marginBottom: 48 }]}>
-                Your subconscious is locked behind KMS encryption. You are a ghost in the machine until you choose to materialize.
+                Your real identity is safe. Speak freely, test boundaries, and show your real self without any social awkwardness.
               </Text>
               <TouchableOpacity onPress={finishOnboarding} style={styles.introEnterBtn} activeOpacity={0.8}>
-                <Text style={styles.introEnterBtnText}>Initiate Sequence</Text>
+                <Text style={styles.introEnterBtnText}>Start Echolocating</Text>
               </TouchableOpacity>
             </Animated.View>
           )}
