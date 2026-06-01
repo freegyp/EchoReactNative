@@ -3,17 +3,18 @@ import {
   StyleSheet, Text, View, TouchableOpacity, 
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+// 引入更符合“面具/读心”调性的原生矢量图标
 import { 
-  Shield, Images, Zap, Eye, Search
+  Smile, Brain, VenetianMask, Sparkles
 } from 'lucide-react-native';
 
 // --- Reanimated Imports ---
 import Animated, { FadeInDown, FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 
+// 假设 THEME 在你的 constants 里已经定义好
 import { THEME } from '@/constants';
 
 const styles = StyleSheet.create({
-    // --- Intro Screen Styles ---
     introContainer: { flex: 1, backgroundColor: THEME.colors.bg_paper },
     introOrb: { position: 'absolute', borderRadius: 200 },
     introOrbTop: { top: '-5%', right: '-20%', width: 350, height: 350, backgroundColor: '#ffedd5', opacity: 0.6 },
@@ -23,12 +24,11 @@ const styles = StyleSheet.create({
     introSkipText: { fontSize: 14, fontWeight: 'bold', color: THEME.colors.text_secondary },
     introContent: { flex: 1, justifyContent: 'center', paddingHorizontal: 24 },
     introStep: { alignItems: 'center' },
+    // 图标容器：增加了一点上浮的阴影，让它像塔罗牌一样悬浮
     introIconBox: { width: 112, height: 112, backgroundColor: '#fff', borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 40, borderWidth: 2, borderColor: '#fff0e6', transform: [{ rotate: '3deg' }], shadowColor: '#fed7aa', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.5, shadowRadius: 24, elevation: 12 },
-    introTitle: { fontSize: 32, fontWeight: '900', color: THEME.colors.text_primary, textAlign: 'center', marginBottom: 16, lineHeight: 38 },
-    introDesc: { fontSize: 16, color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 24, fontWeight: '500', paddingHorizontal: 8 },
-    introFeatureRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
-    introFeatureIcon: { flexShrink: 1, padding: 12, backgroundColor: '#fff7ed', borderRadius: 16 },
-    introFeatureText: { flexShrink: 1, fontSize: 14, color: THEME.colors.text_secondary, lineHeight: 22 },
+    // 标题：字号拉大，符合“大字报”策略
+    introTitle: { fontSize: 36, fontWeight: '900', color: THEME.colors.text_primary, textAlign: 'center', marginBottom: 16, lineHeight: 42 },
+    introDesc: { fontSize: 18, color: THEME.colors.text_secondary, textAlign: 'center', lineHeight: 28, fontWeight: '500', paddingHorizontal: 8 },
     introVibesGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 },
     introVibePill: { paddingHorizontal: 20, paddingVertical: 12, backgroundColor: '#fff', borderRadius: 24, borderWidth: 1, borderColor: THEME.colors.border, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2 },
     introVibePillActive: { backgroundColor: THEME.colors.bg_contrast, borderColor: THEME.colors.accent, shadowColor: THEME.colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
@@ -49,7 +49,8 @@ export function OnboardingScreen({ finishOnboarding }) {
   const [step, setStep] = useState(0);
   const [selectedVibe, setSelectedVibe] = useState(null);
 
-  const VIBES = ["Feeling Petty", "Craving Drama", "Looking for Gym Buddy", "Just Want to Vent", "Bored Out of My Mind"];
+  // 稍微把 Vibe 改得更符合“读心/找朋友”的语境
+  const VIBES = ["Craving Deep Talks", "Just Wanna Play", "Feeling Mysterious", "Need a Vibe Check", "Looking for My Crowd"];
 
   const handleNext = () => {
     if (step < 3) setStep(step + 1);
@@ -71,59 +72,52 @@ export function OnboardingScreen({ finishOnboarding }) {
 
         <View style={styles.introContent}>
           
-          {/* Step 0: The Hook */}
+          {/* Step 0: 破除尴尬 */}
           {step === 0 && (
             <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.introStep}>
               <View style={styles.introIconBox}>
-                <Eye size={48} color={THEME.colors.accent} strokeWidth={1.5} />
+                <Smile size={48} color={THEME.colors.accent} strokeWidth={1.5} />
               </View>
-              <Text style={styles.introTitle}>Say What You Feel.</Text>
+              <Text style={styles.introTitle}>Don't worry about embarrassment!</Text>
               <Text style={styles.introDesc}>
-                No fake profiles. No endless swiping. Just drop your honest voice notes, reveal hidden traits, and connect through real vibes.
+                Leave your social anxiety at the door. No fake profiles, no pressure. Just a safe space to be completely yourself.
               </Text>
             </Animated.View>
           )}
 
-          {/* 👑 Step 1: Core Mechanics (Updated with Direct Action & AI Broker) */}
+          {/* Step 1: 趣味读心 */}
           {step === 1 && (
             <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.introStep}>
-              <Text style={[styles.introTitle, { marginBottom: 32 }]}>How It Works</Text>
-              <View style={{ gap: 24, paddingHorizontal: 16 }}>
-                
-                {/* 1. 吐槽照片墙 */}
-                <View style={styles.introFeatureRow}>
-                  <View style={styles.introFeatureIcon}><Images size={20} color={THEME.colors.accent} /></View>
-                  <Text style={styles.introFeatureText}>
-                    <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Vent & React: </Text> 
-                    Tap reactions or drop voice memos on daily photos. Our AI learns your real taste from your raw rants.
-                  </Text>
-                </View>
-                
-                {/* 2. 秘密印象 (明暗交织) */}
-                <View style={styles.introFeatureRow}>
-                  <View style={styles.introFeatureIcon}><Search size={20} color={THEME.colors.accent} /></View>
-                  <Text style={styles.introFeatureText}>
-                    <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Secret Impressions: </Text> 
-                    Add friends by username or QR. Anonymously view what they really think about you, and leave your own honest reviews.
-                  </Text>
-                </View>
-
-                {/* 3. 匿名精神试探 */}
-                <View style={styles.introFeatureRow}>
-                  <View style={styles.introFeatureIcon}><Zap size={20} color={THEME.colors.accent} /></View>
-                  <Text style={styles.introFeatureText}>
-                    <Text style={{fontWeight: 'bold', color: THEME.colors.text_primary}}>Anonymous Probing: </Text> 
-                    Want to test the waters? Use our AI channel to send anonymous, playful voice questions to your circle. 
-                  </Text>
-                </View>
+              <View style={[styles.introIconBox, { transform: [{ rotate: '-3deg' }] }]}>
+                <Brain size={48} color={THEME.colors.accent} strokeWidth={1.5} />
               </View>
+              <Text style={styles.introTitle}>We read you in fun ways~</Text>
+              <Text style={styles.introDesc}>
+                Flip through visual cards, drop anonymous whispers, and answer quirky questions to map your unique mind.
+              </Text>
             </Animated.View>
           )}
 
-          {/* Step 2: Interaction / Hook */}
+          {/* Step 2: 面具下的共鸣 (核心高潮) */}
           {step === 2 && (
             <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.introStep}>
-              <Text style={[styles.introTitle, { marginBottom: 32, paddingHorizontal: 16 }]}>What resonates with you tonight?</Text>
+               <View style={[styles.introIconBox, { borderRadius: 56 }]}>
+                <VenetianMask size={48} color={THEME.colors.accent} strokeWidth={1.5} />
+              </View>
+              <Text style={styles.introTitle}>And you'll find minds alike under masks~</Text>
+              <Text style={styles.introDesc}>
+                Connect with the coolest crowd based on pure resonance, ready to bring your vibe to offline masked socials.
+              </Text>
+            </Animated.View>
+          )}
+
+          {/* Step 3: 登机前的仪式感 (原封不动保留，极其出彩) */}
+          {step === 3 && (
+            <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.introStep}>
+               <View style={[styles.introIconBox, { height: 80, width: 80, borderRadius: 40, marginBottom: 24, borderWidth: 0, backgroundColor: 'transparent', shadowOpacity: 0 }]}>
+                 <Sparkles size={40} color={THEME.colors.accent} />
+               </View>
+              <Text style={[styles.introTitle, { marginBottom: 32, paddingHorizontal: 16, fontSize: 32 }]}>What's on your mind right now?</Text>
               <View style={styles.introVibesGrid}>
                 {VIBES.map(vibe => {
                   const isSelected = selectedVibe === vibe;
@@ -142,55 +136,37 @@ export function OnboardingScreen({ finishOnboarding }) {
               <View style={{ height: 80, justifyContent: 'center', marginTop: 16, paddingHorizontal: 16 }}>
                 {selectedVibe && (
                   <Animated.Text entering={FadeInDown} style={styles.introVibeFeedback}>
-                    Vibe captured. Prepping your anonymous radar...
+                    Mask secured. Prepping your radar...
                   </Animated.Text>
                 )}
               </View>
-            </Animated.View>
-          )}
-
-          {/* Step 3: Privacy & Entry */}
-          {step === 3 && (
-            <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.introStep}>
-              <View style={[styles.introIconBox, { borderRadius: 24, padding: 20 }]}>
-                <Shield size={40} color={THEME.colors.accent} strokeWidth={1.5} />
-              </View>
-              <Text style={styles.introTitle}>You Are Incognito</Text>
-              <Text style={[styles.introDesc, { marginBottom: 48 }]}>
-                Your real identity is safe. Speak freely, test boundaries, and show your real self without any social awkwardness.
-              </Text>
-              <TouchableOpacity onPress={finishOnboarding} style={styles.introEnterBtn} activeOpacity={0.8}>
-                <Text style={styles.introEnterBtnText}>Start Echolocating</Text>
-              </TouchableOpacity>
+              
+              {/* 仅当选了 Vibe 之后才浮现最终的进入按钮，游戏化拉满 */}
+              {selectedVibe && (
+                 <Animated.View entering={FadeInDown} style={{ width: '100%', marginTop: 24 }}>
+                   <TouchableOpacity onPress={finishOnboarding} style={styles.introEnterBtn} activeOpacity={0.8}>
+                     <Text style={styles.introEnterBtnText}>Put on the Mask</Text>
+                   </TouchableOpacity>
+                 </Animated.View>
+              )}
             </Animated.View>
           )}
         </View>
 
+        {/* Footer 进度条 */}
         <View style={styles.introFooter}>
           {step < 3 && (
             <View style={styles.introDots}>
-              {[0, 1, 2, 3].map(i => (
+              {[0, 1, 2].map(i => (
                 <View key={i} style={[styles.introDot, i === step && styles.introDotActive]} />
               ))}
             </View>
           )}
 
-          {step < 2 && (
+          {step < 3 && (
             <TouchableOpacity onPress={handleNext} style={styles.introNextBtn} activeOpacity={0.8}>
               <Text style={styles.introNextBtnText}>Continue</Text>
             </TouchableOpacity>
-          )}
-
-          {step === 2 && (
-            <View style={{ height: 56, width: '100%' }}>
-              {selectedVibe && (
-                <Animated.View entering={FadeInDown}>
-                  <TouchableOpacity onPress={handleNext} style={styles.introNextBtn} activeOpacity={0.8}>
-                    <Text style={styles.introNextBtnText}>Continue</Text>
-                  </TouchableOpacity>
-                </Animated.View>
-              )}
-            </View>
           )}
         </View>
       </SafeAreaView>
