@@ -14,6 +14,8 @@ import {
 import { ConnectionsScreen } from '@/ui/screens/contacts/ConnectionsScreen';
 import { ProfileSettingsScreen } from '@/ui/screens/profile/ProfileSettingsScreen';
 import { SignalsScreen } from '@/ui/screens/signals/SignalsScreen';
+// 🎬 引入刚刚加进去的全新游戏剧场屏幕
+import { StoryGameSessionsScreen } from '@/ui/screens/storygame/StoryGameSessionsScreen';
 
 // 👑 引入 ContactsContext 来获取全局未读总数
 import { useContactsContext } from '@/wrappers/ContactsContext';
@@ -83,12 +85,18 @@ const CustomTabBar = ({ state, descriptors, navigation }) => {
           color: isFocused ? THEME.colors.accent : THEME.colors.text_secondary,
           size: 24,
           strokeWidth: isFocused ? 2.5 : 2,
-          focused: isFocused // 👑 修复：把 focused 状态传给渲染函数
+          focused: isFocused
         }) : null;
+
+        // 🎨 动态调整高亮背景：让 Theaters (MessageSquare) 激活时带有高级的淡紫色，延续你的暗爽视觉
+        const getActiveBgColor = (routeName) => {
+          if (routeName === 'Theaters') return '#f5f3ff'; // 优雅的淡紫色，对应剧场人设色系
+          return '#ffefe9'; // 沿用原本的浅橘色
+        };
 
         return (
           <TouchableOpacity key={route.key} onPress={onPress} style={styles.tabItem} activeOpacity={0.7}>
-            <View style={[styles.tabIconWrapper, isFocused && { backgroundColor: '#ffefe9' }]}>
+            <View style={[styles.tabIconWrapper, isFocused && { backgroundColor: getActiveBgColor(route.name) }]}>
               {iconElement}
             </View>
             <Text style={[styles.tabLabel, { color: isFocused ? THEME.colors.accent : THEME.colors.text_secondary }]}>
@@ -125,6 +133,22 @@ export default function BottomTabs() {
           )
         }} 
       />
+      
+      {/* 🎬 全新插队：游戏会话剧场 (Theaters) */}
+      <Tab.Screen 
+        name="Theaters" 
+        component={StoryGameSessionsScreen} 
+        options={{ 
+          tabBarLabel: 'Theaters', 
+          tabBarIcon: ({ color, strokeWidth }) => (
+            <View>
+              <MessageSquare size={24} color={color} strokeWidth={strokeWidth} />
+              {/* 💡 未来如果剧场里有“轮到我施法”的未读提示，也可以在这里挂红点 */}
+            </View>
+          )
+        }} 
+      />
+
       <Tab.Screen 
         name="Connections"
         component={ConnectionsScreen} 

@@ -12,7 +12,7 @@ import { EditProfileScreen } from '@/ui/screens/profile/EditProfileScreen';
 import { MyQRCodeScreen } from '@/ui/screens/profile/MyQRCodeScreen';
 import { SeekScreen } from '@/ui/screens/contacts/SeekScreen';
 
-// 👑 引入新加的精确搜索页面 (确认一下你的实际存放路径)
+// 👑 引入新加的精确搜索页面 
 import { SearchHandleScreen } from '@/ui/screens/contacts/SearchHandleScreen';
 import { ScanEchoCodeScreen } from '@/ui/screens/contacts/ScanEchoCodeScreen';
 import { PendingSparksScreen } from '@/ui/screens/contacts/PendingSparksScreen';
@@ -20,6 +20,9 @@ import { MatchedProfileScreen } from '@/ui/screens/contacts/MatchedProfileScreen
 import { ChatRoomScreen } from '@/ui/screens/contacts/ChatRoomScreen';
 import { SyncImpressionScreen } from '@/ui/screens/contacts/SyncImpressionScreen';
 import { DeepProbeScreen } from '@/ui/screens/contacts/DeepProbeScreen';
+
+// 👑 引入刚刚加的剧场对局详情页
+import { StoryGameDetailScreen } from '@/ui/screens/storygame/StoryGameDetailScreen';
 
 import { THEME } from '@/constants';
 import { useRegInfoContext } from '@/wrappers/RegInfoContext';
@@ -34,7 +37,6 @@ type RootStackParamList = {
   EditProfile: undefined;
   MyQRCode: undefined;
   SeekScreen: undefined;
-  // 👑 声明 SearchHandleScreen，并允许接受可选的 handle 字符串参数
   SearchHandleScreen: { handle?: string } | undefined;
   ScanEchoCode: undefined;
   PendingSparks: undefined;
@@ -42,27 +44,15 @@ type RootStackParamList = {
   ChatRoomScreen: { user: any, autoFocus?: boolean };
   SyncImpressionScreen: { user: any };
   DeepProbeScreen: { user: any };
+  
+  // 👑 声明剧场详情页的参数类型，目前先允许不传或传可选参数（方便后续接数据扩展）
+  StoryGameDetailScreen: { sessionId?: string } | undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function MainStack() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  // const { subscriptionMarked } = useRegInfoContext();
-
-  // useEffect(() => {
-  //   if (subscriptionMarked) {
-  //     navigation.reset({
-  //       index: 0,
-  //       routes: [{ name: 'MainTabs' }],
-  //     });
-  //   } else {
-  //     navigation.reset({
-  //       index: 0,
-  //       routes: [{ name: 'Subscription' }],
-  //     });
-  //   }
-  // }, [subscriptionMarked]);
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME.colors.bg_paper } }}>
@@ -75,18 +65,16 @@ export default function MainStack() {
       <Stack.Screen name="MyQRCode" component={MyQRCodeScreen} />
       <Stack.Screen name="SeekScreen" component={SeekScreen} />
       
-      {/* 👑 将 SearchHandleScreen 注册进 Stack */}
       <Stack.Screen name="SearchHandleScreen" component={SearchHandleScreen} />
       <Stack.Screen name="ScanEchoCode" component={ScanEchoCodeScreen} />
       <Stack.Screen name="PendingSparks" component={PendingSparksScreen} />
       <Stack.Screen name="MatchedProfileScreen" component={MatchedProfileScreen} />
       <Stack.Screen name="ChatRoomScreen" component={ChatRoomScreen} />
-      <Stack.Screen 
-        name="SyncImpressionScreen" 
-        component={SyncImpressionScreen} 
-        // options={{ presentation: 'formSheet' }} // 👑 iOS 上会自动变成优雅的卡片式弹窗抽屉
-      />
+      <Stack.Screen name="SyncImpressionScreen" component={SyncImpressionScreen} />
       <Stack.Screen name="DeepProbeScreen" component={DeepProbeScreen} />
+      
+      {/* 👑 将剧场详情页正式注册进全局 Stack */}
+      <Stack.Screen name="StoryGameDetailScreen" component={StoryGameDetailScreen} />
     </Stack.Navigator>
   );
 }
