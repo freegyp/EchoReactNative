@@ -149,7 +149,7 @@ export default function BottomTabs() {
         }} 
       />
 
-      <Tab.Screen 
+      {/* <Tab.Screen 
         name="Connections"
         component={ConnectionsScreen} 
         options={{ 
@@ -157,7 +157,6 @@ export default function BottomTabs() {
           tabBarIcon: ({ color, strokeWidth }) => (
             <View>
               <Users size={24} color={color} strokeWidth={strokeWidth} />
-              {/* 👑 渲染未读数字角标 */}
               {totalUnread > 0 && (
                 <View style={styles.badgeContainer}>
                   <Text style={styles.badgeText}>
@@ -168,7 +167,8 @@ export default function BottomTabs() {
             </View>
           ) 
         }}
-      />
+      /> */}
+      
       <Tab.Screen 
         name="Profile" 
         component={ProfileSettingsScreen} 
