@@ -1,0 +1,27 @@
+{
+  "default_branch": "main",
+  "branches": [
+    "dev",
+    "main",
+    "origin",
+    "preview",
+    "preview_june_v2",
+    "preview_may_v2"
+  ],
+  "parent": {
+    "dev": "main",
+    "main": null,
+    "origin": "main",
+    "preview": "main",
+    "preview_june_v2": "main",
+    "preview_may_v2": "main"
+  },
+  "order": [
+    "main",
+    "dev",
+    "origin",
+    "preview",
+    "preview_june_v2",
+    "preview_may_v2"
+  ]
+}
