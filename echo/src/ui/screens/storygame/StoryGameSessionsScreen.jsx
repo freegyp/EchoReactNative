@@ -29,9 +29,12 @@ const GENDER_ENUMS = [
 ];
 
 // =====================================================================
-// 🎭 子组件：Session 卡片
+// 🎭 子组件：Session 卡片 (支持 AI Seed Agent 视觉高亮)
 // =====================================================================
 const SessionCard = ({ data, isActive, onPress }) => {
+  const isSeedAgent = !!data.is_seed_agent; // 👑 判断是否为 AI Seed Agent
+  const archetype = data.agent_archetype || 'Echo Resonance';
+
   const targetGenderStr = Array.isArray(data.matchCriteria?.targetGender) 
     ? data.matchCriteria.targetGender.join(', ') 
     : 'Anyone';
@@ -43,16 +46,37 @@ const SessionCard = ({ data, isActive, onPress }) => {
   ];
 
   return (
-    <Animated.View entering={FadeInDown} exiting={FadeOutUp} layout={Layout.springify()} style={styles.bubbleCard}>
+    <Animated.View entering={FadeInDown} exiting={FadeOutUp} layout={Layout.springify()} style={[styles.bubbleCard, isSeedAgent && styles.seedAgentCardBorder]}>
       <TouchableOpacity activeOpacity={0.7} onPress={() => onPress(data)} style={styles.bubbleContent}>
         <View style={styles.bubbleLeft}>
-          <View style={[styles.iconWrapper, { backgroundColor: isActive ? THEME.colors.accent + '15' : '#8b5cf615' }]}>
-            {isActive ? <Layers size={18} color={THEME.colors.accent} /> : <User size={18} color="#8b5cf6" />}
+          {/* 👑 1. 图标差异化：AI 专属紫色微光背景 */}
+          <View style={[
+            styles.iconWrapper, 
+            { backgroundColor: isActive ? THEME.colors.accent + '15' : (isSeedAgent ? '#8b5cf625' : '#64748b15') }
+          ]}>
+            {isActive ? (
+              <Layers size={18} color={THEME.colors.accent} />
+            ) : isSeedAgent ? (
+              <Sparkles size={18} color="#8b5cf6" /> // AI Seed 使用 Sparkles 发光星号
+            ) : (
+              <User size={18} color="#64748b" />    
+            )}
           </View>
+
           <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={styles.bubbleTitle} numberOfLines={1}>
-              {data.scenarioSetting || 'Unknown Location'}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.bubbleTitle} numberOfLines={1}>
+                {data.scenarioSetting || 'Unknown Location'}
+              </Text>
+              
+              {/* 👑 2. Title 旁边的 AI 专属微光 Badge */}
+              {isSeedAgent && (
+                <View style={styles.seedBadge}>
+                  <Zap size={10} color="#8b5cf6" />
+                  <Text style={styles.seedBadgeText}>AI Seed</Text>
+                </View>
+              )}
+            </View>
             
             {isActive ? (
               <View style={styles.personaPreview}>
@@ -62,7 +86,7 @@ const SessionCard = ({ data, isActive, onPress }) => {
               </View>
             ) : (
               <Text style={styles.compactContextText}>
-                Looking for: {targetGenderStr}
+                {isSeedAgent ? `Archetype: ${archetype}` : `Looking for: ${targetGenderStr}`}
               </Text>
             )}
           </View>
@@ -74,7 +98,7 @@ const SessionCard = ({ data, isActive, onPress }) => {
                <Text style={[styles.compactContextText, { color: THEME.colors.accent, fontWeight: '700' }]}>Enter</Text>
             </View>
           ) : (
-             <View style={styles.joinBadge}>
+             <View style={[styles.joinBadge, isSeedAgent && { backgroundColor: '#7c3aed' }]}>
                <Text style={styles.joinBadgeText}>Join</Text>
              </View>
           )}
@@ -82,7 +106,8 @@ const SessionCard = ({ data, isActive, onPress }) => {
         </View>
       </TouchableOpacity>
 
-      <View style={styles.tagsContainer}>
+      {/* 👑 3. 底部 Tags 差异化 */}
+      <View style={[styles.tagsContainer, isSeedAgent && { backgroundColor: '#f5f3ff' }]}>
         {isActive ? (
           <>
             <MapPin size={12} color={THEME.colors.text_secondary} style={{ marginRight: 4 }} />
@@ -90,10 +115,14 @@ const SessionCard = ({ data, isActive, onPress }) => {
           </>
         ) : (
           <>
-            <Eye size={12} color="#8b5cf6" style={{ marginRight: 4 }} />
-            <Text style={[styles.tagText, { color: '#8b5cf6' }]}>Ego Snapshot: </Text>
+            <Eye size={12} color={isSeedAgent ? "#8b5cf6" : "#64748b"} style={{ marginRight: 4 }} />
+            <Text style={[styles.tagText, { color: isSeedAgent ? "#8b5cf6" : "#64748b" }]}>
+              {isSeedAgent ? "Seed Archetype: " : "Ego Snapshot: "}
+            </Text>
             {creatorFeatures.map((tag, idx) => (
-              <View key={idx} style={styles.miniPill}><Text style={styles.miniPillText}>{tag}</Text></View>
+              <View key={idx} style={[styles.miniPill, isSeedAgent && { backgroundColor: '#ddd6fe' }]}>
+                <Text style={[styles.miniPillText, isSeedAgent && { color: '#5b21b6' }]}>{tag}</Text>
+              </View>
             ))}
           </>
         )}
@@ -249,6 +278,7 @@ export const StoryGameSessionsScreen = () => {
     }
   }, [activeTab, fetchOpenCastings]);
 
+  // 👑 自动 Tab 路由重定向：如果我的剧场为空，自动切到 Open Castings
   useEffect(() => {
     if (!safeUid) return;
 
@@ -256,23 +286,29 @@ export const StoryGameSessionsScreen = () => {
       try {
         const decryptedListRes = await StoryGameAPI.getMyActiveSessions(20);
         if (decryptedListRes?.status === "success") {
-          setMySessions(decryptedListRes.sessions || []);
+          const list = decryptedListRes.sessions || [];
+          setMySessions(list);
+          
+          // 💡 关键逻辑：如果活跃列表为空，瞬间自动跳转到 Open Castings Tab
+          if (list.length === 0) {
+            setActiveTab('available');
+          }
         }
       } catch (err) {
         console.error("❌ 拉取解密对局列表失败", err);
       } finally {
         if (activeTab === 'active') {
-            setIsListLoading(false);
+          setIsListLoading(false);
         }
       }
     };
 
     const unsubscribe = StoryGameAPI.subscribeToMySessions(safeUid, () => {
-        fetchDecryptedMySessions();
+      fetchDecryptedMySessions();
     });
 
     return () => unsubscribe();
-  }, [safeUid, activeTab]);
+  }, [safeUid]);
 
   const initiateAlignment = async (isJoin) => {
     Keyboard.dismiss();
@@ -693,5 +729,28 @@ const styles = StyleSheet.create({
   inlineMicBtn: { padding: 4, marginLeft: 8 },
   voiceToolbarWrapper: { alignItems: 'flex-end', marginTop: 6, marginBottom: 12 },
   dictateBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f5f3ff', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: '#ddd6fe' },
-  dictateBtnText: { fontSize: 11, fontWeight: 'bold', color: '#8b5cf6' }
+  dictateBtnText: { fontSize: 11, fontWeight: 'bold', color: '#8b5cf6' },
+
+  // 👑 AI Seed 卡片专属微光边框与 Badge 样式
+  seedAgentCardBorder: {
+    borderColor: '#c4b5fd', // 浅紫微光边框
+    borderWidth: 1.5,
+  },
+  seedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: '#f5f3ff',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#ddd6fe',
+  },
+  seedBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#8b5cf6',
+    textTransform: 'uppercase',
+  },
 });

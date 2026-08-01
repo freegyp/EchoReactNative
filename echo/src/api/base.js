@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // 移除: import firestore from '@react-native-firebase/firestore';
 // 移除: import auth from '@react-native-firebase/auth';
 import { getAuth, getIdToken, onAuthStateChanged } from 'firebase/auth';
-import { getFirestore, doc, collection, onSnapshot, getDoc } from 'firebase/firestore';
+import { getFirestore, doc, collection, onSnapshot, getDoc, query } from 'firebase/firestore';
 
 import { THEME, StageName } from '@/constants';
 
@@ -320,30 +320,46 @@ export function subscribeToFirestoreDoc(docPath, { onData, onUpdated } = {}) {
   return unsubscribe;
 }
 
-export function subscribeToFirestoreCollection(collectionPath, { onData, onUpdated } = {}) {
+export function subscribeToFirestoreCollection(
+  collectionPath, 
+  { queryConstraints = [], onData, onDataChanges, onUpdated } = {}
+) {
   const db = getFirestore();
-  const collectionRef = collection(db, collectionPath); // JS SDK 创建引用方式
+  const baseCollectionRef = collection(db, collectionPath);
   
-  const unsubscribe = onSnapshot(collectionRef, (querySnapshot) => {
+  // 💡 如果传入了 queryConstraints，则构建组合 query；否则保持原样使用 baseCollectionRef
+  const finalQuery = (Array.isArray(queryConstraints) && queryConstraints.length > 0)
+    ? query(baseCollectionRef, ...queryConstraints)
+    : baseCollectionRef;
+  
+  const unsubscribe = onSnapshot(finalQuery, (querySnapshot) => {
     
-    // 场景 A：如果业务需要完整的列表数据
+    // 场景 A：如果业务需要完整的列表数据 (保持旧接口行径)
     if (typeof onData === 'function') {
       const items = [];
-      querySnapshot.forEach((doc) => {
+      querySnapshot.forEach((docSnap) => {
         // 👑 最佳实践：强行把 Firestore 原生的 doc.id 塞进对象里
-        items.push({ id: doc.id, ...doc.data() });
+        items.push({ id: docSnap.id, ...docSnap.data() });
       });
       onData(items);
     }
+
+    // 场景 B (新扩展)：如果业务只关心增量变化（如只捕获新增的 verdict 事件）
+    if (typeof onDataChanges === 'function') {
+      const changes = querySnapshot.docChanges().map((change) => ({
+        type: change.type, // 'added' | 'modified' | 'removed'
+        doc: { id: change.doc.id, ...change.doc.data() }
+      }));
+      onDataChanges(changes);
+    }
     
-    // 场景 B：如果业务只关心这个集合“有没有东西”或“发生了变化”
+    // 场景 C：如果业务只关心这个集合/查询是否有数据
     if (typeof onUpdated === 'function') {
-      // empty 属性表示这个集合是不是空的
       onUpdated(!querySnapshot.empty); 
     }
     
   }, (error) => {
-    console.log('Collection subscription error', error);
+    console.log('[Firestore Collection Error]', error);
     if (typeof handleRegistrationError === 'function') {
       handleRegistrationError(`${error}`);
     }

@@ -1,15 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  StyleSheet, Text, View, ScrollView, TouchableOpacity, 
+  StyleSheet, Text, View, ScrollView, TouchableOpacity, Linking, Image,
   TextInput, ActivityIndicator, Keyboard, Dimensions, Platform, KeyboardAvoidingView, Alert
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { 
-  ArrowLeft, ShieldAlert, Sparkles, Fingerprint, 
-  Clock, MapPin, X, ArrowRightLeft, User, Mic
+  ArrowLeft, ShieldAlert, Sparkles, Fingerprint, BrainCircuit, ExternalLink,
+  Clock, MapPin, X, ArrowRightLeft, User, Mic, Lock, LinkIcon, Camera, Zap
 } from 'lucide-react-native';
+// 修改第 12 行的引入
 import Animated, { 
-  FadeIn, FadeOut, FadeInDown, FadeInUp, FadeOutDown
+  FadeIn, FadeOut, FadeInDown, FadeInUp, FadeOutDown,
+  useSharedValue, useAnimatedStyle, withRepeat, withSequence, withTiming // 👑 补上这几个核心钩子
 } from 'react-native-reanimated';
 
 import { StoryGameAPI } from '@/api'; 
@@ -39,20 +41,53 @@ export function StoryGameDetailScreen({ route, navigation }) {
   
   const { sessionId } = route?.params || { sessionId: "session_001" };
 
+  // 👑 修复：把缺失的呼吸灯共享变量和动效样式补齐
+  const pulseOpacity = useSharedValue(1);
+  useEffect(() => {
+    pulseOpacity.value = withRepeat(
+      withSequence(withTiming(0.4, { duration: 800 }), withTiming(1, { duration: 800 })), 
+      -1, 
+      true
+    );
+  }, []);
+  const animatedPulse = useAnimatedStyle(() => ({ opacity: pulseOpacity.value }));
+
+  // 1. 先把基础上下文和 Uid 提上来
   const { firebaseUser } = useFirebaseAuthContext();
   const safeUid = firebaseUser?.uid; 
+
+  // 2. 状态机控制箱
+  const [session, setSession] = useState(null);
+  const [historyLogs, setHistoryLogs] = useState([]);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [turnState, setTurnState] = useState('my_turn'); 
+
+  // 3. 👑 将清洗逻辑移到这里！确保此时 safeUid 和 session 已经全量就绪
+  const isMeAlpha = session?.uid_alpha === safeUid;
+  const myGameCode = isMeAlpha ? "PLAYER_ALPHA" : "PLAYER_OMEGA";
+  const targetGameCode = isMeAlpha ? "PLAYER_OMEGA" : "PLAYER_ALPHA";
+  const hasRevealed = session?.sceneState?.hasRevealed || false;
+
+  const myRealHandle = isMeAlpha 
+    ? session?.sceneState?.alphaRealHandle 
+    : session?.sceneState?.omegaRealHandle;
+
+  const targetRealHandle = isMeAlpha 
+    ? session?.sceneState?.omegaRealHandle 
+    : session?.sceneState?.alphaRealHandle;
+
+  const targetUnlockedLinks = isMeAlpha
+    ? session?.sceneState?.omegaLinks
+    : session?.sceneState?.alphaLinks;
 
   // 👑 提取风铃监听器与语音控制器
   const { waitForSignal } = useSignalsContext();
   const { requestVoiceInput } = useVoiceContext();
 
-  // =====================================================================
-  // ⚙️ 状态机
-  // =====================================================================
-  const [session, setSession] = useState(null);
-  const [historyLogs, setHistoryLogs] = useState([]);
-  const [pageLoading, setPageLoading] = useState(true);
-  const [turnState, setTurnState] = useState('my_turn'); 
+
+  // 👑 新增：双盲揭盲控制舱
+  const [isRevealModalOpen, setIsRevealModalOpen] = useState(false);
+  const [revealLoading, setRevealLoading] = useState(false);
   
   // Modals 控制箱
   const [isPersonaModalOpen, setIsPersonaModalOpen] = useState(false);
@@ -94,6 +129,19 @@ export function StoryGameDetailScreen({ route, navigation }) {
             const lastLog = timelineRes.turns[0]; 
             setTurnState(lastLog.speaker_uid === safeUid ? 'opponent' : 'my_turn');
           }
+
+          // 在 syncStageTimeline 的 currentStage 判定里追加：
+          const pendingReveal = currentStage?.sceneState?.pendingRevealProposal || currentStage?.pending_reveal_proposal;
+
+          if (pendingReveal) {
+            // 👑 如果有人发起了揭盲，并且自己还没做过决断，立刻弹起双盲抉择舱
+            const hasIResponded = pendingReveal.responded_uids?.includes(safeUid);
+            if (!hasIResponded) {
+              setIsRevealModalOpen(true);
+            }
+          } else {
+            setIsRevealModalOpen(false);
+          }
         }
       }
     } catch (err) {
@@ -124,22 +172,106 @@ export function StoryGameDetailScreen({ route, navigation }) {
         syncStageTimeline();
     });
 
+    // 👑 挂载常驻 Ephemeral 看门狗：响应判词与剧照草稿
+    const unsubscribeEphemeral = StoryGameAPI.subscribeToEphemeralTurnVerdict(
+      safeUid,
+      sessionId,
+      async (verdictSignal) => {
+        console.log("⚡ [Ephemeral-Signal-Captured]:", verdictSignal);
+
+        if (
+          verdictSignal.type === "turn_verdict_ready" || 
+          verdictSignal.type === "turn_action_verdict" ||
+          verdictSignal.type === "visual_snapshot_draft_ready" || 
+          verdictSignal.has_visual_snapshot
+        ) {
+          try {
+            const draftRes = await StoryGameAPI.fetchActionVerdictResult(verdictSignal.taskId);
+            
+            if (draftRes) {
+              setOracleVerdict(draftRes);
+              setOracleLoading(false);
+            }
+
+            // 👑 如果是专门点击 "Capture Moment" 触发生成的，抓到结果后自动关闭 Loading Modal
+            if (draftRes?.visual_snapshot) {
+              setSnapshotLoading(false);
+              setIsVisualSnapshotModalOpen(false); // 提示完成，关闭过场动画
+            }
+          } catch (err) {
+            console.error("❌ 提取判词/视觉草稿失败:", err);
+            setOracleLoading(false);
+            setSnapshotLoading(false);
+            setIsVisualSnapshotModalOpen(false);
+            Alert.alert("神谕静默", "未能提取场景定格草稿或判词。");
+          }
+        } 
+        else if (verdictSignal.type === "turn_verdict_error") {
+          setOracleLoading(false);
+          setSnapshotLoading(false);
+          setIsVisualSnapshotModalOpen(false);
+          Alert.alert("渲染异常", verdictSignal.message || "神谕画师感知到了时空扭曲。");
+        }
+      }
+    );
+
     return () => {
         console.log(`🔌 [Watchdog-Unmount] Purging real-time snapping hooks for Session: ${sessionId}`);
         unsubscribeStage();
         unsubscribeTurns();
+        unsubscribeEphemeral();
     };
   }, [sessionId, safeUid]);
 
   const [currentActionTaskId, setCurrentActionTaskId] = useState(null);
 
   // =====================================================================
-  // 🎲 动作发牌博弈线
+  // 🎭 宿命解密揭盲线 (The Blind Reveal Phase)
+  // =====================================================================
+  const handleProposeReveal = async () => {
+    setRevealLoading(true);
+    try {
+      const res = await StoryGameAPI.proposeIdentityReveal(sessionId);
+      if (res?.status === "success") {
+        Alert.alert("Signals Sent", "Identity decryption request broadcasted into the void.");
+        await syncStageTimeline();
+      }
+    } catch (err) {
+      console.error("揭盲请求失败:", err);
+    } finally {
+      setRevealLoading(false);
+    }
+  };
+
+  const handleRespondReveal = async (isAccept) => {
+    setRevealLoading(true);
+    try {
+      const res = await StoryGameAPI.respondToRevealProposal(sessionId, isAccept);
+      if (res?.status === "success") {
+        setIsRevealModalOpen(false);
+        if (isAccept && res?.all_accepted) {
+          Alert.alert("🌟 MATRIX SHATTERED", "Both dimensions synced! Surface archive is now fully unlocked.");
+        } else if (!isAccept) {
+          Alert.alert("Mask Maintained", "You declined the decrypt. The simulation continues smoothly.");
+        }
+        await syncStageTimeline();
+      }
+    } catch (err) {
+      console.error("回应揭盲失败:", err);
+    } finally {
+      setRevealLoading(false);
+    }
+  };
+
+  // =====================================================================
+  // 🎲 动作发牌博弈线 (纯起搏触发器)
   // =====================================================================
   const handleActionSubmit = async () => {
     if (!actionInput.trim()) return;
     const rawInput = actionInput.trim();
+    
     Keyboard.dismiss();
+    setActionInput('');
     setIsActionModalOpen(false); 
     setIsOracleModalOpen(true);  
     setOracleLoading(true);
@@ -152,39 +284,35 @@ export function StoryGameDetailScreen({ route, navigation }) {
       if (reqId) {
         setCurrentActionTaskId(reqId);
 
-        waitForSignal(reqId, async (payload, eventType) => {
-          if (eventType === "story_action_verdict_ready") {
-            setTimeout(async () => {
-              try {
-                const verdictRes = await StoryGameAPI.fetchActionVerdictResult(reqId);
-                setOracleVerdict(verdictRes);
-                setOracleLoading(false);
-              } catch (err) {
-                setOracleLoading(false);
-                setIsOracleModalOpen(false);
-                Alert.alert("神谕错乱", "提取判词失败。");
-              }
-            }, 150);
-          } else if (eventType === "story_action_verdict_error") {
-            setOracleLoading(false);
-            setIsOracleModalOpen(false);
-            Alert.alert("神谕静默", payload.message || "环境感知传感器崩溃。");
-          }
-        });
+        // 🛡️ 防御性超时Guard：如果 Cloud Tasks/LLM 15秒内没在 Firestore 刷出信号，自动降级
+
+        // setTimeout(() => {
+        //   setOracleLoading((loading) => {
+        //     if (loading) {
+        //       setIsOracleModalOpen(false);
+        //       Alert.alert("神谕静默", "环境感知传感器响应超时。");
+        //     }
+        //     return false;
+        //   });
+        // }, 15000);
+      } else {
+        throw new Error("未能获取 Request ID");
       }
     } catch (err) {
       setOracleLoading(false);
       setIsOracleModalOpen(false);
+      Alert.alert("提交失败", err?.message || "无法连接至神谕通道。");
     }
   };
 
   const handleExecuteTurn = async () => {
     if (!oracleVerdict || !currentActionTaskId) return;
+    
+    // 立即关闭 Modal，将控制权还给主时间线
     setIsOracleModalOpen(false);
     setPageLoading(true);
 
     try {
-      // 内存平铺垫片（Polyfill），确保包含毁灭判定的核心元数据精准灌入后端
       const fullyAlignedVerdictPayload = {
         bold_title: oracleVerdict.bold_title || oracleVerdict.boldTitle || "Movement Clear",
         actions_summary: oracleVerdict.actions_summary || oracleVerdict.actionsSummary || "Behavior updated.",
@@ -196,9 +324,12 @@ export function StoryGameDetailScreen({ route, navigation }) {
         lose_penalty: oracleVerdict.lose_penalty ?? oracleVerdict.losePenalty ?? 0,
         scenario_event: oracleVerdict.scenario_event || oracleVerdict.scenarioEvent || null,
         
-        // 👑 强行对齐下划线与驼峰字段，将大模型的决裂判决大棒精准向下输送
         is_termination_turn: oracleVerdict.is_termination_turn ?? oracleVerdict.isTerminationTurn ?? false,
         termination_reason: oracleVerdict.termination_reason || oracleVerdict.terminationReason || null,
+
+        // 👑 关键：直接将大模型产出的 visual_snapshot（若有）原封不动传递给后端，
+        // 后端逻辑会自动识别并异步触发 Cloud Tasks Worker 25 绘图！
+        visual_snapshot: oracleVerdict.visual_snapshot || null
       };
 
       const rollRes = await StoryGameAPI.executeActionRoll(
@@ -211,12 +342,14 @@ export function StoryGameDetailScreen({ route, navigation }) {
         setActionInput('');
         setOracleVerdict(null);
         setCurrentActionTaskId(null); 
-        await syncStageTimeline();
+        await syncStageTimeline(); // 秒级刷新时间线（文字已落盘）
       } else {
-        setPageLoading(false);
         Alert.alert("Execution Denied", rollRes?.message || "Oracle refused to commit branch.");
       }
     } catch (err) {
+      console.error("❌ 回合执行失败:", err);
+      Alert.alert("系统震荡", "回合落盘响应超时，请重试。");
+    } finally {
       setPageLoading(false);
     }
   };
@@ -307,6 +440,66 @@ export function StoryGameDetailScreen({ route, navigation }) {
     }
   };
 
+
+  // 🖼️ 视觉快照 (Visual Snapshot) 专属控制舱
+  const [isVisualSnapshotModalOpen, setIsVisualSnapshotModalOpen] = useState(false);
+  const [snapshotLoading, setSnapshotLoading] = useState(false);
+  const [stagedSnapshotDraft, setStagedSnapshotDraft] = useState(null); // 暂存 OpenAI 提纯出来的 caption 草稿
+  const [activeMessageIdForSnap, setActiveMessageIdForSnap] = useState(null); // 当前想要挂载剧照的回合消息 ID
+
+  // 🎬 步骤 1：玩家点击“生成剧照”按钮，发起起搏器请求 (已升级双角色支持)
+  const handleInitiateSnapshot = async (targetMessageId, verdictResponse) => {
+    setActiveMessageIdForSnap(targetMessageId);
+    setIsVisualSnapshotModalOpen(true);
+    setSnapshotLoading(true);
+    setStagedSnapshotDraft(null);
+
+    try {
+      const currentMap = session?.sceneState?.currentLocation || session?.scenarioSetting || "";
+      
+      // 👑 提取双角色人设蓝图 (User + Target)
+      const isCreatorMe = session?.creator_uid === safeUid;
+      const userPersonaObj = isCreatorMe ? session?.creatorPersona : session?.opponentPersona;
+      const targetPersonaObj = isCreatorMe ? session?.opponentPersona : session?.creatorPersona;
+
+      // 🛡️ 防御性检查：确保传进来的是有效的判词对象，避免为空崩溃
+      if (!verdictResponse) {
+        throw new Error("缺少当前回合的完整判定数据，无法生成剧照。");
+      }
+
+      // 调起双角色起搏器 API
+      const initiateRes = await StoryGameAPI.initiateVisualSnapshot(
+        sessionId,
+        userPersonaObj,
+        targetPersonaObj,
+        currentMap,
+        verdictResponse
+      );
+
+      console.log("🚀 双角色视觉起搏器响应成功, RequestID:", initiateRes?.request_id);
+
+      // 🛡️ 防御性超时 Guard：15秒内如果看门狗没拿到推送，提示超时
+      setTimeout(() => {
+        setSnapshotLoading((loading) => {
+          if (loading) {
+            setIsVisualSnapshotModalOpen(false);
+            Alert.alert("神谕超时", "场景捕捉超时，请重试。");
+            return false;
+          }
+          return loading;
+        });
+      }, 15000);
+
+    } catch (err) {
+      console.error("❌ 发起视觉起搏失败:", err);
+      setSnapshotLoading(false);
+      setIsVisualSnapshotModalOpen(false);
+      Alert.alert("捕捉失败", err?.message || "无法连接至神谕画师。");
+    }
+  };
+
+
+
   if (pageLoading && !session) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
@@ -325,6 +518,10 @@ export function StoryGameDetailScreen({ route, navigation }) {
   
   const selectedPersona = activePersonaTab === 'me' ? myPersona : opponentPersona;
 
+  // 👑 计算 Target 是否为 AI Seed Agent
+  const isTargetAiSeed = !!session?.is_seed_agent;
+  const targetArchetype = session?.agent_archetype || "Echo Resonance";
+
   // 👑 计算当前状态标志
   const isSessionTerminated = session?.sceneState?.isTerminated || session?.status === 'terminated';
   const isTerminatedAlert = oracleVerdict?.is_termination_turn || oracleVerdict?.isTerminationTurn;
@@ -341,29 +538,93 @@ export function StoryGameDetailScreen({ route, navigation }) {
         <TouchableOpacity style={styles.iconBtn} onPress={() => navigation?.goBack()}>
           <ArrowLeft size={20} color={THEME.colors.text_primary} />
         </TouchableOpacity>
+        
         <View style={styles.headerTitleCenter}>
           <Text style={styles.headerTitle}>THEATER #{session?.id?.slice(-4) || '001'}</Text>
           <Text style={[styles.headerSubtitle, isSessionTerminated && { color: '#ef4444' }]}>
             {isSessionTerminated ? "MATRIX COLLAPSED" : "Simulation Active"}
           </Text>
         </View>
-        <TouchableOpacity style={[styles.iconBtn, { borderColor: '#c4b5fd' }]} onPress={() => { setActivePersonaTab('opponent'); setIsPersonaModalOpen(true); }}>
-          <User size={18} color="#8b5cf6" />
+
+        {/* 👑 揭盲后，Header 右侧的 Persona 按钮形态发生质变 */}
+        <TouchableOpacity 
+          style={[
+            styles.iconBtn, 
+            hasRevealed ? styles.unmaskedIconBtn : { borderColor: '#c4b5fd' }
+          ]} 
+          onPress={() => { setActivePersonaTab('opponent'); setIsPersonaModalOpen(true); }}
+        >
+          {hasRevealed ? (
+            <Sparkles size={18} color="#10b981" />
+          ) : (
+            <User size={18} color="#8b5cf6" />
+          )}
         </TouchableOpacity>
       </View>
 
-      {/* 🔮 VS BANNER */}
-      <View style={styles.versusBanner}>
-        <TouchableOpacity style={styles.versusRoleBox} onPress={() => { setActivePersonaTab('me'); setIsPersonaModalOpen(true); }}>
-          <Text style={styles.roleTitle}>You</Text>
-          <Text style={styles.miniIdentityLink}>View Blueprint</Text>
-        </TouchableOpacity>
-        <View style={[styles.vsCircle, { backgroundColor: isSessionTerminated ? '#ef4444' : '#8b5cf6' }]}>
-          <Fingerprint size={16} color="#fff" />
+      {/* 🔮 VERSUS BANNER (支持 AI Seed Agent 专属霓虹适配) */}
+      <View style={[styles.versusBanner, isTargetAiSeed && styles.versusBannerAiGlow]}>
+        {/* 左侧：玩家自己 */}
+        <View style={styles.versusRoleBox}>
+          <Text style={styles.roleTitle} numberOfLines={1}>
+            {hasRevealed ? "You" : myGameCode}
+          </Text>
+          <Text style={styles.realNameSubtitle} numberOfLines={1}>
+            {hasRevealed ? `@${myRealHandle}` : "Identity Masked"}
+          </Text>
         </View>
-        <TouchableOpacity style={[styles.versusRoleBox, { alignItems: 'flex-end' }]} onPress={() => { setActivePersonaTab('opponent'); setIsPersonaModalOpen(true); }}>
-          <Text style={[styles.roleTitle, { color: isSessionTerminated ? '#ef4444' : '#8b5cf6' }]}>{opponentPersona ? "Target" : "Casting..."}</Text>
-          <Text style={[styles.miniIdentityLink, { color: isSessionTerminated ? '#fca5a5' : '#c4b5fd' }]}>View Blueprint</Text>
+        
+        {/* 中间：指纹/AI 元素图标 */}
+        <View style={[
+          styles.vsCircle, 
+          { backgroundColor: hasRevealed ? '#10b981' : (isTargetAiSeed ? '#8b5cf6' : '#64748b') }
+        ]}>
+          {isTargetAiSeed ? (
+            <Sparkles size={14} color="#fff" />
+          ) : (
+            <Fingerprint size={14} color="#fff" />
+          )}
+        </View>
+
+        {/* 右侧：Target 目标 (AI / 真人 差异化渲染) */}
+        <TouchableOpacity 
+          style={[styles.versusRoleBox, { alignItems: 'flex-end' }]}
+          activeOpacity={0.7}
+          onPress={() => { setActivePersonaTab('opponent'); setIsPersonaModalOpen(true); }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            {hasRevealed ? (
+              <Sparkles size={11} color="#10b981" />
+            ) : isTargetAiSeed ? (
+              <Zap size={11} color="#8b5cf6" />
+            ) : null}
+            
+            <Text 
+              style={[
+                styles.roleTitle, 
+                hasRevealed && { color: '#10b981' },
+                isTargetAiSeed && !hasRevealed && { color: '#8b5cf6' }
+              ]} 
+              numberOfLines={1}
+            >
+              {hasRevealed 
+                ? (isTargetAiSeed ? "Synthetic Core" : "Target Unmasked") 
+                : (isTargetAiSeed ? targetArchetype : targetGameCode)}
+            </Text>
+          </View>
+
+          <Text 
+            style={[
+              styles.realNameSubtitle, 
+              hasRevealed && { color: '#059669', fontWeight: '700' },
+              isTargetAiSeed && !hasRevealed && { color: '#7c3aed' }
+            ]} 
+            numberOfLines={1}
+          >
+            {hasRevealed 
+              ? (isTargetAiSeed ? "AI Entity Unlocked • Tap Blueprint" : `@${targetRealHandle} • Tap Blueprint`) 
+              : (isTargetAiSeed ? "⚡ AI Seed Active" : "Resonance Active")}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -422,6 +683,21 @@ export function StoryGameDetailScreen({ route, navigation }) {
         ref={scrollViewRef} 
         onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })} 
       >
+
+        {!isSessionTerminated && !session?.sceneState?.hasRevealed && (
+          <View style={styles.revealTriggerBanner}>
+            <Sparkles size={14} color="#a78bfa" />
+            <Text style={styles.revealBannerText}>Ready to tear down the mask and sync real-world blueprints?</Text>
+            <TouchableOpacity 
+              style={styles.miniRevealBtn} 
+              onPress={handleProposeReveal}
+              disabled={revealLoading}
+            >
+              <Text style={styles.miniRevealBtnText}>Initiate Reveal</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {historyLogs.slice().reverse().map((log, idx) => {
           const isMe = log.speaker_uid === safeUid;
           const isSystem = log.speaker_uid === "system_oracle";
@@ -436,6 +712,7 @@ export function StoryGameDetailScreen({ route, navigation }) {
                 isSystem && { alignSelf: 'center', width: '100%', backgroundColor: THEME.colors.bg_warm, borderColor: '#fde68a' }
               ]}
             >
+              {/* 1. Header Row */}
               <View style={styles.turnHeaderRow}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Text style={[styles.turnNumText, isMe && { color: THEME.colors.accent }]}>#Turn {log.turn}</Text>
@@ -445,17 +722,46 @@ export function StoryGameDetailScreen({ route, navigation }) {
                 </View>
               </View>
               
+              {/* 2. Title */}
               <Text style={styles.logBoldTitle}>{log.title}</Text>
               
+              {/* 3. Actions Feed */}
               <View style={styles.logSectionBox}>
                 <Text style={styles.logSectionLabel}>⚡ ACTIONS FEED</Text>
                 <Text style={styles.logSectionContent}>{log.actions}</Text>
               </View>
 
+              {/* 4. Language Intent (如果有) */}
               {log.language && log.language !== "N/A" && (
                 <View style={styles.logSectionBox}>
                   <Text style={styles.logSectionLabel}>💬 LANGUAGE</Text>
                   <Text style={styles.logSectionContentItalic}>{log.language}</Text>
+                </View>
+              )}
+
+              {/* 👑 5. 动态视觉快照 (Visual Snapshot) - 压阵在卡片最底部 */}
+              {log.visual_snapshot && (
+                <View style={styles.snapshotCardWrapper}>
+                  {log.visual_snapshot.image_url ? (
+                    <Image 
+                      source={{ uri: log.visual_snapshot.image_url }} 
+                      style={styles.snapshotImage} 
+                      resizeMode="cover" 
+                    />
+                  ) : (
+                    /* 异步生图中的骨架加载态 */
+                    <View style={styles.snapshotSkeletonBox}>
+                      <ActivityIndicator size="small" color="#8b5cf6" />
+                      <Text style={styles.snapshotSkeletonText}>Oracle Painter is framing scene...</Text>
+                    </View>
+                  )}
+
+                  {/* 剧照字幕/画面白描 */}
+                  {log.visual_snapshot.caption && (
+                    <Text style={styles.snapshotCaptionText}>
+                      "{log.visual_snapshot.caption}"
+                    </Text>
+                  )}
                 </View>
               )}
             </Animated.View>
@@ -514,17 +820,106 @@ export function StoryGameDetailScreen({ route, navigation }) {
             <ScrollView contentContainerStyle={{ padding: 24 }} showsVerticalScrollIndicator={false}>
               {selectedPersona ? (
                 <>
+                  {/* 👑 1. 如果选中 Target 且为 AI Seed Agent，渲染 AI 专属 Badge */}
+                  {activePersonaTab === 'opponent' && isTargetAiSeed && (
+                    <Animated.View entering={FadeInDown} style={styles.aiPersonaHeaderBox}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Sparkles size={16} color="#8b5cf6" />
+                        <Text style={styles.aiPersonaHeaderTitle}>SYNTHETIC RESONA COMPANION</Text>
+                      </View>
+                      <Text style={styles.aiPersonaHeaderSub}>
+                        Archetype: <Text style={{ fontWeight: '800', color: '#5b21b6' }}>{targetArchetype}</Text>
+                      </Text>
+                    </Animated.View>
+                  )}
+
+                  {/* 👑 2. 如果选中 Target，且维度已解密 (hasRevealed)，根据 AI vs 真人分支展示 */}
+                  {activePersonaTab === 'opponent' && hasRevealed && (
+                    <Animated.View entering={FadeInDown} style={[
+                      styles.modalArchiveSection,
+                      isTargetAiSeed && { backgroundColor: '#f5f3ff', borderColor: '#ddd6fe' }
+                    ]}>
+                      <View style={styles.modalArchiveHeader}>
+                        <Sparkles size={16} color={isTargetAiSeed ? "#8b5cf6" : "#10b981"} />
+                        <Text style={[styles.modalArchiveTitle, isTargetAiSeed && { color: '#6d28d9' }]}>
+                          {isTargetAiSeed ? "SYNTHETIC CORE ARCHIVE (UNMASKED)" : "SURFACE ARCHIVES (UNLOCKED)"}
+                        </Text>
+                      </View>
+
+                      {isTargetAiSeed ? (
+                        /* 🤖 AI 专属揭盲信息 */
+                        <View style={styles.aiUnmaskedBox}>
+                          <View style={styles.aiUnmaskedRow}>
+                            <BrainCircuit size={18} color="#8b5cf6" />
+                            <View style={{ flex: 1, marginLeft: 10 }}>
+                              <Text style={styles.aiUnmaskedTitle}>Autonomous Seed Entity</Text>
+                              <Text style={styles.aiUnmaskedSub}>
+                                This traveler is an AI-native archetype running in Fast-Path zero-latency mode.
+                              </Text>
+                            </View>
+                          </View>
+                          <View style={[styles.aiUnmaskedRow, { marginTop: 10 }]}>
+                            <Lock size={18} color="#8b5cf6" />
+                            <View style={{ flex: 1, marginLeft: 10 }}>
+                              <Text style={styles.aiUnmaskedTitle}>No Surface Footprint</Text>
+                              <Text style={styles.aiUnmaskedSub}>
+                                Physical ties are synthetic. Exclusive to your private Echo simulation.
+                              </Text>
+                            </View>
+                          </View>
+                        </View>
+                      ) : targetUnlockedLinks && targetUnlockedLinks.length > 0 ? (
+                        /* 🙋‍♂️ 真人玩家的 Handles 链接 */
+                        targetUnlockedLinks.map((link) => (
+                          <TouchableOpacity 
+                            key={link.id || link.platform} 
+                            style={styles.modalLinkCard} 
+                            onPress={() => Linking.openURL(`https://${link.platform}.com/${link.handle}`)}
+                          >
+                            <View style={styles.linkIconBox}>
+                              <LinkIcon size={16} color="#10b981" />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.linkPlatformText}>{link.platform}</Text>
+                              <Text style={styles.linkHandleText}>@{link.handle}</Text>
+                            </View>
+                            <ExternalLink size={16} color="#10b981" />
+                          </TouchableOpacity>
+                        ))
+                      ) : (
+                        <View style={styles.modalEmptyLinkBox}>
+                          <Text style={styles.modalEmptyLinkTitle}>Dimensions Synced</Text>
+                          <Text style={styles.modalEmptyLinkSub}>
+                            This traveler hasn't bound any digital surface archives yet. Connect directly in physical reality!
+                          </Text>
+                        </View>
+                      )}
+                      <View style={[styles.sectionDivider, isTargetAiSeed && { backgroundColor: '#c4b5fd' }]} />
+                    </Animated.View>
+                  )}
+
+                  {/* 🧬 常规蓝图属性 (Anatomy, Attire, Assets) */}
                   <Text style={styles.blueprintLabel}>Biological Anatomy & Flesh</Text>
                   <View style={styles.traitsGrid}>
-                    {selectedPersona.anatomy?.map((t, i) => (<View key={i} style={styles.traitBadge}><Text style={styles.traitBadgeText}>{t}</Text></View>)) || <Text style={styles.emptyText}>None</Text>}
+                    {selectedPersona.anatomy?.map((t, i) => (
+                      <View key={i} style={[styles.traitBadge, isTargetAiSeed && { borderColor: '#ddd6fe', backgroundColor: '#fdfcff' }]}>
+                        <Text style={[styles.traitBadgeText, isTargetAiSeed && { color: '#5b21b6' }]}>{t}</Text>
+                      </View>
+                    )) || <Text style={styles.emptyText}>None</Text>}
                   </View>
+
                   <Text style={[styles.blueprintLabel, { marginTop: 20 }]}>Attire & Style</Text>
                   <View style={styles.traitsGrid}>
-                    {selectedPersona.attire?.map((t, i) => (<View key={i} style={styles.traitBadge}><Text style={styles.traitBadgeText}>{t}</Text></View>)) || <Text style={styles.emptyText}>None</Text>}
+                    {selectedPersona.attire?.map((t, i) => (
+                      <View key={i} style={styles.traitBadge}><Text style={styles.traitBadgeText}>{t}</Text></View>
+                    )) || <Text style={styles.emptyText}>None</Text>}
                   </View>
+
                   <Text style={[styles.blueprintLabel, { marginTop: 20 }]}>Luxury Assets & Brands</Text>
                   <View style={styles.traitsGrid}>
-                    {selectedPersona.assets?.map((t, i) => (<View key={i} style={styles.traitBadge}><Text style={styles.traitBadgeText}>{t}</Text></View>)) || <Text style={styles.emptyText}>None</Text>}
+                    {selectedPersona.assets?.map((t, i) => (
+                      <View key={i} style={styles.traitBadge}><Text style={styles.traitBadgeText}>{t}</Text></View>
+                    )) || <Text style={styles.emptyText}>None</Text>}
                   </View>
                 </>
               ) : (
@@ -586,7 +981,7 @@ export function StoryGameDetailScreen({ route, navigation }) {
         </>
       )}
 
-      {/* 🎰 MODAL 3: Oracle Verdict 面板 */}
+      {/* 🎰 MODAL 3: Oracle Verdict & Visual Snapshot 面板 (双阶确认版) */}
       {isOracleModalOpen && (
         <>
           <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={styles.modalBackdrop} />
@@ -596,10 +991,22 @@ export function StoryGameDetailScreen({ route, navigation }) {
                 <Sparkles size={18} color="#8b5cf6" />
                 <Text style={styles.modalTitle}>Oracle's Turn Verdict</Text>
               </View>
+              <TouchableOpacity 
+                style={styles.closeBtn} 
+                onPress={() => setIsOracleModalOpen(false)}
+              >
+                <X size={18} color={THEME.colors.text_secondary} />
+              </TouchableOpacity>
             </View>
-            <View style={{ padding: 24 }}>
+
+            <ScrollView contentContainerStyle={{ padding: 24 }} showsVerticalScrollIndicator={false}>
               {oracleLoading ? (
-                <View style={styles.loadingCenter}><ActivityIndicator size="large" color="#8b5cf6" /></View>
+                <View style={styles.loadingCenter}>
+                  <ActivityIndicator size="large" color="#8b5cf6" />
+                  <Text style={{ marginTop: 12, color: '#8b5cf6', fontWeight: '700' }}>
+                    {oracleVerdict ? "Oracle is painting the cinematic frame..." : "Oracle is distilling the reality Matrix..."}
+                  </Text>
+                </View>
               ) : oracleVerdict?.isViolation ? (
                 <View style={styles.violationWrapper}>
                   <ShieldAlert size={36} color="#ef4444" />
@@ -607,33 +1014,95 @@ export function StoryGameDetailScreen({ route, navigation }) {
                 </View>
               ) : (
                 <Animated.View entering={FadeInDown}>
+                  {/* 1. 核心判词标题 */}
                   <Text style={styles.oracleBoldTitle}>{oracleVerdict?.bold_title}</Text>
 
-                  {/* 👑 终止性视觉血红警报盒 */}
+                  {/* 👑 终止性警报 */}
                   {isTerminatedAlert && (
                     <View style={styles.terminationAlertBox}>
                       <ShieldAlert size={20} color="#ef4444" style={{ marginRight: 8, marginTop: 2 }} />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.terminationAlertTitle}>CRITICAL CONSEQUENCE</Text>
                         <Text style={styles.terminationAlertText}>
-                          {oracleVerdict?.termination_reason || oracleVerdict?.terminationReason || "Committing this action will permanently shatter the Matrix and close this theater."}
+                          {oracleVerdict?.termination_reason || oracleVerdict?.terminationReason || "Committing this action will permanently shatter the Matrix."}
                         </Text>
                       </View>
                     </View>
                   )}
 
-                  <View style={styles.verdictSectionBox}><Text style={styles.verdictSectionLabel}>⚡ ACTIONS SUMMARY</Text><Text style={styles.verdictSectionContent}>{oracleVerdict?.actions_summary}</Text></View>
-                  <View style={styles.verdictSectionBox}><Text style={styles.verdictSectionLabel}>💬 INTENT LANGUAGE</Text><Text style={styles.verdictSectionContentItalic}>{oracleVerdict?.language_intent}</Text></View>
+                  {/* 2. 判词拆解文本 */}
+                  <View style={styles.verdictSectionBox}>
+                    <Text style={styles.verdictSectionLabel}>⚡ ACTIONS SUMMARY</Text>
+                    <Text style={styles.verdictSectionContent}>{oracleVerdict?.actions_summary}</Text>
+                  </View>
                   
-                  <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
-                    <TouchableOpacity style={styles.btnSecondary} onPress={() => { setIsOracleModalOpen(false); setIsActionModalOpen(true); }}><Text style={styles.btnSecondaryText}>Modify</Text></TouchableOpacity>
-                    <TouchableOpacity style={[styles.btnPrimary, isTerminatedAlert && { backgroundColor: '#ef4444' }]} onPress={handleExecuteTurn}>
-                      <Text style={styles.btnPrimaryText}>{isTerminatedAlert ? "End Matrix" : "Roll & Execute"}</Text>
-                    </TouchableOpacity>
+                  {oracleVerdict?.language_intent && oracleVerdict.language_intent !== "N/A" && (
+                    <View style={styles.verdictSectionBox}>
+                      <Text style={styles.verdictSectionLabel}>💬 INTENT LANGUAGE</Text>
+                      <Text style={styles.verdictSectionContentItalic}>{oracleVerdict?.language_intent}</Text>
+                    </View>
+                  )}
+
+                  {/* 🖼️ 3. 动态视觉快照草稿卡片 (若已生成 Caption 则展示) */}
+                  {oracleVerdict?.visual_snapshot ? (
+                    <Animated.View entering={FadeInUp} style={styles.visualDraftCard}>
+                      <View style={styles.visualDraftHeader}>
+                        <Sparkles size={14} color="#8b5cf6" />
+                        <Text style={styles.visualDraftTitle}>CINEMATIC FRAME DRAFT</Text>
+                      </View>
+                      
+                      <Text style={styles.visualDraftCaption}>
+                        "{oracleVerdict.visual_snapshot.caption}"
+                      </Text>
+
+                      <Text style={styles.visualDraftSub}>
+                        Confirming this will trigger Flux image generation for this turn.
+                      </Text>
+                    </Animated.View>
+                  ) : null}
+
+                  {/* 4. 底部动作控制组（分栏垂直优化布局） */}
+                  <View style={{ marginTop: 20, gap: 10 }}>
+                    
+                    {/* 如果还没发起过 Snapshot 草稿，提供“起搏器”入口按钮 */}
+                    {!oracleVerdict?.visual_snapshot && (
+                      <TouchableOpacity 
+                        style={[styles.btnSecondary, { borderColor: '#8b5cf6', borderWidth: 1 }]} 
+                        onPress={() => handleInitiateSnapshot(currentActionTaskId, oracleVerdict)}
+                      >
+                        <Camera size={16} color="#8b5cf6" style={{ marginRight: 6 }} />
+                        <Text style={[styles.btnSecondaryText, { color: '#8b5cf6' }]}>
+                          Capture Moment (Draft Frame)
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {/* 4. 底部动作控制组（极简双按钮布局） */}
+                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
+                      {/* 修改按钮：打回重新输入 */}
+                      <TouchableOpacity 
+                        style={[styles.btnSecondary, { flex: 1 }]} 
+                        onPress={() => { setIsOracleModalOpen(false); setIsActionModalOpen(true); }}
+                      >
+                        <Text style={styles.btnSecondaryText}>Modify</Text>
+                      </TouchableOpacity>
+
+                      {/* 确认执行按钮：一键完成文字落盘 + (若有)后台异步触发绘图 */}
+                      <TouchableOpacity 
+                        style={[styles.btnPrimary, { flex: 2, backgroundColor: oracleVerdict?.visual_snapshot ? '#8b5cf6' : '#475569' }]} 
+                        onPress={handleExecuteTurn}
+                      >
+                        <Sparkles size={16} color="#fff" style={{ marginRight: 6 }} />
+                        <Text style={styles.btnPrimaryText}>
+                          {oracleVerdict?.visual_snapshot ? "Commit & Render Frame" : "Execute Turn"}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+
                   </View>
                 </Animated.View>
               )}
-            </View>
+            </ScrollView>
           </Animated.View>
         </>
       )}
@@ -727,6 +1196,71 @@ export function StoryGameDetailScreen({ route, navigation }) {
         </>
       )}
 
+      {/* 🖼️ MODAL 5: 动态视觉快照生成过渡舱 */}
+      {isVisualSnapshotModalOpen && snapshotLoading && (
+        <>
+          <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={styles.modalBackdrop}>
+            <View style={{ flex: 1 }} />
+          </Animated.View>
+
+          <Animated.View entering={FadeInUp.springify().damping(18)} exiting={FadeOutDown.duration(200)} style={styles.oracleModalContainer}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Sparkles size={18} color="#8b5cf6" />
+                <Text style={styles.modalTitle}>Oracle Lens: Frame Distillation</Text>
+              </View>
+            </View>
+
+            <View style={{ padding: 32, alignItems: 'center', justifyContent: 'center' }}>
+              <ActivityIndicator size="large" color="#8b5cf6" />
+              <Text style={{ marginTop: 16, color: '#8b5cf6', fontWeight: '700', fontSize: 15, textAlign: 'center' }}>
+                Distilling physical ambiance & rendering Flux frame...
+              </Text>
+              <Text style={{ marginTop: 8, color: THEME.colors.text_secondary, fontSize: 12, textAlign: 'center' }}>
+                Synthesizing unified turn verdict into scene geometry.
+              </Text>
+            </View>
+          </Animated.View>
+        </>
+      )}
+
+      {isRevealModalOpen && (
+        <>
+          <Animated.View entering={FadeIn.duration(200)} style={styles.modalBackdrop} />
+          <Animated.View entering={FadeInUp.springify().damping(20)} style={styles.revealModalContainer}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Fingerprint size={18} color="#8b5cf6" />
+                <Text style={styles.modalTitle}>DECRYPTION SIGNAL ENCOUNTERED</Text>
+              </View>
+            </View>
+            <View style={{ padding: 24, alignItems: 'center' }}>
+              <Animated.View style={animatedPulse}>
+                <BrainCircuit size={48} color="#8b5cf6" style={{ marginBottom: 16 }} />
+              </Animated.View>
+              <Text style={styles.oracleBoldTitle}>The Target has initiated a Reveal Request.</Text>
+              <Text style={styles.characterSubtitle}>
+                Accepting this will instantly merge your dimensions and unlock both real-world Surface Archives. 
+                Declining will maintain your protective shield. The AI game will NOT terminate if you decline.
+              </Text>
+              
+              {revealLoading ? (
+                <ActivityIndicator size="small" color="#8b5cf6" style={{ marginTop: 20 }} />
+              ) : (
+                <View style={{ flexDirection: 'row', gap: 12, marginTop: 24, width: '100%' }}>
+                  <TouchableOpacity style={[styles.btnSecondary, { borderColor: '#ef4444' }]} onPress={() => handleRespondReveal(false)}>
+                    <Text style={[styles.btnSecondaryText, { color: '#ef4444' }]}>Keep Mask On</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: '#10b981' }]} onPress={() => handleRespondReveal(true)}>
+                    <Text style={styles.btnPrimaryText}>Sync & Unmask</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          </Animated.View>
+        </>
+      )}
+
     </KeyboardAvoidingView>
   );
 }
@@ -738,11 +1272,39 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 16, fontWeight: '900', color: THEME.colors.text_primary },
   headerSubtitle: { fontSize: 12, fontWeight: '700', color: THEME.colors.text_disabled, textTransform: 'uppercase', marginTop: 2 },
   iconBtn: { padding: 8, backgroundColor: THEME.colors.bg_disabled, borderRadius: 20, borderWidth: 1, borderColor: THEME.colors.border },
-  versusBanner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', paddingHorizontal: 24, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: THEME.colors.border },
-  versusRoleBox: { flex: 1, justifyContent: 'center' },
-  roleTitle: { fontSize: 18, fontWeight: '900', color: THEME.colors.text_primary },
-  miniIdentityLink: { fontSize: 11, fontWeight: '700', color: '#8b5cf6', marginTop: 2 },
-  vsCircle: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginHorizontal: 16 },
+  versusBanner: { 
+    flexDirection: 'row', 
+    justify: 'space-between', 
+    alignItems: 'center', 
+    backgroundColor: '#fff', 
+    paddingHorizontal: 20, 
+    paddingVertical: 10, // 控制垂直内边距，保持清爽
+    borderBottomWidth: 1, 
+    borderBottomColor: THEME.colors.border 
+  },
+  versusRoleBox: { 
+    flex: 1, 
+    justifyContent: 'center' 
+  },
+  roleTitle: { 
+    fontSize: 15, // 👑 从 18 降至 15，避免字体过大
+    fontWeight: '800', 
+    color: THEME.colors.text_primary 
+  },
+  realNameSubtitle: { 
+    fontSize: 11, // 👑 保持 11px 的轻量副标题
+    fontWeight: '600', 
+    color: '#64748b', 
+    marginTop: 2 
+  },
+  vsCircle: { 
+    width: 28, 
+    height: 28, 
+    borderRadius: 14, 
+    alignItems: 'center', 
+    justifyContent: 'center', 
+    marginHorizontal: 12 
+  },
   
   logScrollContent: { padding: 20, paddingTop: 10, paddingBottom: 40 },
   
@@ -827,5 +1389,238 @@ const styles = StyleSheet.create({
   // 👑 新增录音按钮样式
   voiceToolbarWrapper: { alignItems: 'flex-end', marginTop: -8, marginBottom: 12 },
   dictateBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f5f3ff', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: '#ddd6fe' },
-  dictateBtnText: { fontSize: 12, fontWeight: 'bold', color: '#8b5cf6' }
+  dictateBtnText: { fontSize: 12, fontWeight: 'bold', color: '#8b5cf6' },
+
+  revealTriggerBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1e1b4b', paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1, borderColor: '#312e81', gap: 10 },
+  revealBannerText: { flex: 1, fontSize: 11, color: '#c4b5fd', fontWeight: '700' },
+  miniRevealBtn: { backgroundColor: '#8b5cf6', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
+  miniRevealBtnText: { color: '#fff', fontSize: 11, fontWeight: '900' },
+  revealModalContainer: { position: 'absolute', top: SCREEN_HEIGHT * 0.2, left: 24, right: 24, backgroundColor: '#fff', borderRadius: 28, zIndex: 1002, paddingBottom: 16, borderHorizontalWidth: 1, borderColor: THEME.colors.border },
+
+  realNameSubtitle: { fontSize: 12, fontWeight: '700', color: '#64748b', marginTop: 2 },
+  blindedArchiveBox: { paddingVertical: 32, alignItems: 'center', backgroundColor: '#f8fafc', borderRadius: 20, borderWidth: 1, borderColor: '#e2e8f0', borderStyle: 'dashed' },
+
+  // 👑 揭盲后 Header 按钮的超凡高亮样式
+  unmaskedIconBtn: {
+    backgroundColor: '#ecfdf5',
+    borderColor: '#6ee7b7',
+    borderWidth: 1.5,
+    shadowColor: '#10b981',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+
+  // 👑 Modal 内部解密归档卡片样式
+  modalArchiveSection: {
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 20,
+  },
+  modalArchiveHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 12,
+  },
+  modalArchiveTitle: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#047857',
+    letterSpacing: 0.8,
+  },
+  modalLinkCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+    gap: 12,
+  },
+  linkIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#ecfdf5',
+    alignItems: 'center',
+    justify: 'center',
+  },
+  linkPlatformText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#065f46',
+    textTransform: 'uppercase',
+  },
+  linkHandleText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#047857',
+  },
+  modalEmptyLinkBox: {
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  modalEmptyLinkTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#047857',
+  },
+  modalEmptyLinkSub: {
+    fontSize: 11,
+    color: '#059669',
+    textAlign: 'center',
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: '#a7f3d0',
+    marginTop: 8,
+    opacity: 0.5,
+  },
+
+  // 👑 视觉草稿卡片专属 Style
+  visualDraftCard: {
+    backgroundColor: '#f5f3ff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#ddd6fe',
+    padding: 14,
+    marginTop: 12,
+  },
+  visualDraftHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 6,
+  },
+  visualDraftTitle: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#7c3aed',
+    letterSpacing: 0.8,
+  },
+  visualDraftCaption: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#5b21b6',
+    fontStyle: 'italic',
+    lineHeight: 18,
+    marginBottom: 6,
+  },
+  visualDraftSub: {
+    fontSize: 10,
+    color: '#8b5cf6',
+    lineHeight: 14,
+  },
+
+  visualDraftDisplayCard: {
+    backgroundColor: '#f5f3ff',
+    borderWidth: 1.5,
+    borderColor: '#c4b5fd',
+    borderRadius: 16,
+    padding: 16,
+    marginVertical: 12,
+  },
+  visualDraftDisplayText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#5b21b6',
+    lineHeight: 22,
+    fontStyle: 'italic',
+  },
+
+  // 👑 视觉快照 (Snapshot) 历史卡片底端组件样式
+  snapshotCardWrapper: {
+    marginTop: 10,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: '#0f172a', // 深灰暗色背景衬托剧照
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  snapshotImage: {
+    width: '100%',
+    height: 180, // 高度适中的 16:9 / 剧照比例
+  },
+  snapshotSkeletonBox: {
+    height: 120,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#1e293b',
+    gap: 8,
+  },
+  snapshotSkeletonText: {
+    fontSize: 11,
+    color: '#94a3b8',
+    fontWeight: '600',
+    fontStyle: 'italic',
+  },
+  snapshotCaptionText: {
+    padding: 10,
+    fontSize: 12,
+    color: '#e2e8f0',
+    fontStyle: 'italic',
+    lineHeight: 16,
+    textAlign: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+  },
+
+  // 👑 AI Versus Banner 专用的紫光边框与调性
+  versusBannerAiGlow: {
+    backgroundColor: '#faf5ff',
+    borderBottomColor: '#e9d5ff',
+  },
+
+  // 👑 Modal 内 AI Header Box 样式
+  aiPersonaHeaderBox: {
+    backgroundColor: '#f5f3ff',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#ddd6fe',
+    marginBottom: 16,
+  },
+  aiPersonaHeaderTitle: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#7c3aed',
+    letterSpacing: 0.8,
+  },
+  aiPersonaHeaderSub: {
+    fontSize: 12,
+    color: '#6d28d9',
+    marginTop: 4,
+  },
+
+  // 👑 AI Unmasked 揭盲档案框
+  aiUnmaskedBox: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#ddd6fe',
+  },
+  aiUnmaskedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  aiUnmaskedTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#5b21b6',
+  },
+  aiUnmaskedSub: {
+    fontSize: 11,
+    color: '#7c3aed',
+    lineHeight: 15,
+    marginTop: 2,
+  },
 });

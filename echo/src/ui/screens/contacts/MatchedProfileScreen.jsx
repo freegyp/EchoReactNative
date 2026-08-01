@@ -153,7 +153,7 @@ export const MatchedProfileScreen = () => {
         </Animated.View>
 
         {/* 2. 操作台 */}
-        <Animated.View entering={FadeInDown.delay(200)}>
+        {/* <Animated.View entering={FadeInDown.delay(200)}>
           <View style={styles.sectionHeaderRow}>
              <Text style={styles.sectionTitle}>Engagement Core</Text>
           </View>
@@ -179,15 +179,14 @@ export const MatchedProfileScreen = () => {
               </View>
               <Text style={styles.engineTitle}>Direct</Text>
               
-              {/* 👑 神来之笔：如果有未读消息，给入口打上小红点 */}
               {hasUnread && <View style={styles.engineRedDot} />}
             </TouchableOpacity>
 
           </View>
-        </Animated.View>
+        </Animated.View> */}
 
         {/* 3. 混合时间线 */}
-        <Animated.View entering={FadeInDown.delay(300)} style={styles.timelineContainer}>
+        {/* <Animated.View entering={FadeInDown.delay(300)} style={styles.timelineContainer}>
           <View style={styles.sectionHeaderRow}>
              <Text style={styles.sectionTitle}>Recent Stream</Text>
              {timelineItems.length > 0 && (
@@ -197,7 +196,6 @@ export const MatchedProfileScreen = () => {
              )}
           </View>
 
-          {/* 👑 强烈暗示的横幅：有未读消息时出现 */}
           {hasUnread && (
               <Animated.View entering={FadeInDown} layout={Layout.springify()} style={styles.unreadAlertBanner}>
                   <Animated.View style={animatedPulse}>
@@ -296,7 +294,7 @@ export const MatchedProfileScreen = () => {
               );
             })
           )}
-        </Animated.View>
+        </Animated.View> */}
 
         {/* 4. 底层现实档案 */}
         <Animated.View entering={FadeInDown.delay(400)}>

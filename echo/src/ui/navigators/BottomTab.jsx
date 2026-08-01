@@ -121,7 +121,7 @@ export default function BottomTabs() {
         sceneStyle: { backgroundColor: THEME.colors.bg_paper } 
       }}
     >
-      <Tab.Screen 
+      {/* <Tab.Screen 
         name="Signals" 
         component={SignalsScreen} 
         options={{ 
@@ -132,7 +132,7 @@ export default function BottomTabs() {
             </View>
           )
         }} 
-      />
+      /> */}
       
       {/* 🎬 全新插队：游戏会话剧场 (Theaters) */}
       <Tab.Screen 

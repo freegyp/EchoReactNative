@@ -217,10 +217,10 @@ export const ConnectionsScreen = () => {
               <View style={{flex: 1}}><Text style={styles.linkPlatformText}>Search Handle</Text><Text style={styles.linkHandleText}>Find by exact Echo ID</Text></View>
             </TouchableOpacity>
 
-            <TouchableOpacity style={[styles.linkItemBtn, { borderColor: '#fbc2eb', backgroundColor: '#fff0f5' }]} onPress={() => { setIsAddMenuVisible(false); navigation.navigate('SeekScreen'); }}>
+            {/* <TouchableOpacity style={[styles.linkItemBtn, { borderColor: '#fbc2eb', backgroundColor: '#fff0f5' }]} onPress={() => { setIsAddMenuVisible(false); navigation.navigate('SeekScreen'); }}>
               <View style={[styles.linkPlatformIcon, { backgroundColor: '#fbc2eb' }]}><Sparkles size={22} color="#a18cd1" /></View>
               <View style={{flex: 1}}><Text style={styles.linkPlatformText}>AI Soul Seek</Text><Text style={styles.linkHandleText}>Let Echo find your resonance</Text></View>
-            </TouchableOpacity>
+            </TouchableOpacity> */}
           </View>
         </TouchableOpacity>
       </Modal>

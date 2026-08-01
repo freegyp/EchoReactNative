@@ -387,7 +387,7 @@ export const ProfileSettingsScreen = () => {
               </View>
             </View>
 
-            <CopilotStep active={tourPhase === 1} order={2} name="channels" text="Your linked identities. These are only revealed to others when a mutual resonance is confirmed.">
+            <CopilotStep active={tourPhase === 1} order={1} name="channels" text="Your linked identities. These are only revealed to others when a mutual resonance is confirmed.">
               <WalkthroughableView style={styles.section}>
                   <View style={[styles.labelRow, { marginBottom: 16 }]}>
                       <LinkIcon size={18} color={THEME.colors.accent} />
@@ -413,7 +413,7 @@ export const ProfileSettingsScreen = () => {
               </WalkthroughableView>
             </CopilotStep>
       
-            <CopilotStep active={tourPhase === 1} order={1} name="soulGraph" text="This is your Soul Graph. It evolves automatically as you write journals and make choices in the app.">
+            {/* <CopilotStep active={tourPhase === 1} order={1} name="soulGraph" text="This is your Soul Graph. It evolves automatically as you write journals and make choices in the app.">
               <WalkthroughableView
                 style={styles.section}
                 onLayout={(e) => { targetYRef.current = e.nativeEvent.layout.y; }}
@@ -453,7 +453,7 @@ export const ProfileSettingsScreen = () => {
                     ))
                 )}
               </WalkthroughableView>
-            </CopilotStep>
+            </CopilotStep> */}
       
             <View style={{ marginTop: 24 }}>
               <TouchableOpacity onPress={onLogout} style={styles.logoutBtn}>

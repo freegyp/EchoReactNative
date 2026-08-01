@@ -6,12 +6,16 @@ import {
     orderBy, 
     onSnapshot, 
     doc 
-  } from 'firebase/firestore';
+} from 'firebase/firestore';
 
 import { 
     apiGet,
     apiPost,
+    subscribeToFirestoreCollection,
 } from './base';
+
+// 👑 引入我们改造后的通用看门狗订阅工具函数
+// import { subscribeToFirestoreCollection } from './firestoreUtils'; // 👈 根据您的实际文件名修改路径
 
 export const StoryGameAPI = {
 
@@ -139,7 +143,7 @@ export const StoryGameAPI = {
     },
 
     // ==========================================
-    // 📡 7. 实时分布式看门狗网关 (Real-Time Watchdog Subscriptions - 完备修复版)
+    // 📡 7. 实时分布式看门狗网关 (Real-Time Watchdog Subscriptions)
     // ==========================================
 
     // 👑 7.1 实时大厅：监听“和我有关”的所有活动对局列表 (纯 Signal 触发器)
@@ -147,13 +151,11 @@ export const StoryGameAPI = {
         const db = getFirestore();
         const q = query(
             collection(db, "story_game_sessions"),
-            // 👑 终极超度：把下划线 array_contains 物理修正为中划线 array-contains，封死算子报错
             where("player_uids", "array-contains", currentUid),
             orderBy("updated_at", "desc")
         );
 
         return onSnapshot(q, (querySnapshot) => {
-            // 🚨 绝对不碰底层加密数据，只管敲钟！
             console.log("⚡ [Watchdog-Lobby] Session list changed. Ringing the bell...");
             onTriggerFetch();
         }, (error) => {
@@ -164,7 +166,8 @@ export const StoryGameAPI = {
     // 👑 7.2 剧场主舞台：无声监听单场 Session 核心文档的任何变动 (用于对局详情页)
     subscribeToSessionStage: (sessionId, onTriggerFetch) => {
         const db = getFirestore();
-        const docRef = doc(db, "story_game_sessions", sessionId);
+
+        const docRef = doc(db, "story_game_sessions", sessionId); 
 
         return onSnapshot(docRef, (snapshot) => {
             if (snapshot.exists()) {
@@ -189,5 +192,85 @@ export const StoryGameAPI = {
         }, (error) => {
             console.error(`❌ [Watchdog] 回合子集合监听失败 [${sessionId}]:`, error);
         });
-    }
+    },
+
+    // 👑 7.4 【新增】阅后即焚看门狗：监听当前用户的回合判词通知 (_ephemeral_storygame)
+    subscribeToEphemeralTurnVerdict: (currentUid, sessionId, onVerdictReceived) => {
+        console.log(`📡 [Watchdog-Ephemeral] Listening for user: ${currentUid}, session: ${sessionId}`);
+        
+        // 借助封装好的 subscribeToFirestoreCollection 函数，精准监听新增增量 ('added')
+        return subscribeToFirestoreCollection("_ephemeral_storygame", {
+            queryConstraints: [
+                where("user_id", "==", currentUid),
+                where("session_id", "==", sessionId),
+                where("type", "==", "turn_action_verdict")
+            ],
+            onDataChanges: (changes) => {
+                changes.forEach((change) => {
+                    // 只处理新增落盘的文档（即 Python 后端刚才 set() 进去的数据）
+                    if (change.type === 'added') {
+                        const verdictDoc = change.doc;
+                        console.log("⚡ [Watchdog-Ephemeral] New turn action verdict captured! Task ID:", verdictDoc.id);
+                        
+                        if (typeof onVerdictReceived === 'function') {
+                            // 将提取到的关键属性传给 UI 层去触发 API 解密提货（apiGet）
+                            onVerdictReceived({
+                                taskId: verdictDoc.task_id || verdictDoc.id,
+                                sessionId: verdictDoc.session_id,
+                                type: verdictDoc.type,
+                                encryptedPayload: verdictDoc.encrypted_payload
+                            });
+                        }
+                    }
+                });
+            }
+        });
+    },
+
+    // ==========================================
+    // 🔍 8. 宿命解密揭盲线 (The Blind Reveal Phase)
+    // ==========================================
+
+    // 👑 8.1 玩家在前端发起揭盲提案 (物理请求对应的 Python FastAPI 路由)
+    proposeIdentityReveal: async (session_id) => {
+        try {
+            return await apiPost(`/storygame/sessions/${session_id}/reveal/propose`);
+        } catch (error) {
+            console.error("❌ [API-Reveal] Propose identity reveal failed:", error);
+            throw error;
+        }
+    },
+
+    // 👑 8.2 另一方玩家对该揭盲提案进行双盲表态 (Accept 或 Decline)
+    respondToRevealProposal: async (session_id, is_accepted) => {
+        try {
+            return await apiPost(`/storygame/sessions/${session_id}/reveal/respond`, {
+                is_accept: is_accepted
+            });
+        } catch (error) {
+            console.error("❌ [API-Reveal] Respond to reveal proposal failed:", error);
+            throw error;
+        }
+    },
+
+    // ==========================================
+    // 🖼️ 9. 动态视觉快照线 (Visual Snapshot Lifecycle)
+    // ==========================================
+
+    // 👑 9.1 发起动态视觉快照生成请求 (起搏器：踢入 Cloud Tasks 异步队列，获取 request_id)
+    initiateVisualSnapshot: async (sessionId, userCharacter, targetCharacter, sceneUnderstanding, verdictResponse) => {
+        try {
+            return await apiPost("/storygame/visual/snapshot/initiate", {
+                session_id: sessionId,
+                user_character: userCharacter,
+                target_character: targetCharacter,
+                scene_understanding: sceneUnderstanding,
+                // 👑 透传完整的 Task 26 判词对象 (StoryActionVerdictResponse)
+                verdict_response: verdictResponse
+            });
+        } catch (error) {
+            console.error("❌ [API-Visual] Initiate visual snapshot failed:", error);
+            throw error;
+        }
+    },
 };
